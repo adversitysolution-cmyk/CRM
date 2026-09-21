@@ -100,6 +100,71 @@ docker compose ps      # app, db, caddy, backup, uptime-kuma running; migrate ex
 Point DNS `A` records at the VPS for `DOMAIN` and `STATUS_DOMAIN` before
 starting Caddy so it can issue Let's Encrypt certificates automatically.
 
+### Sharing one Postgres container between a testing and a production database
+
+If the VPS also hosts other apps and you'd rather run one Postgres container
+for LeadHub with separate `leadhub` (production) and `leadhub_test` (testing)
+databases inside it, instead of the self-contained `db` service above:
+
+```bash
+# on the VPS, one time
+docker network create leadhub-net
+
+docker run -d --name leadhub-postgres \
+  --network leadhub-net \
+  -p 127.0.0.1:5432:5432 \
+  -e POSTGRES_USER=leadhub \
+  -e POSTGRES_PASSWORD="$(openssl rand -base64 32)" \
+  -e POSTGRES_DB=leadhub \
+  -v leadhub_pgdata:/var/lib/postgresql/data \
+  --restart unless-stopped \
+  postgres:16-alpine
+
+docker exec -it leadhub-postgres psql -U leadhub -d leadhub -c "CREATE DATABASE leadhub_test;"
+```
+
+`-p 127.0.0.1:5432:5432` binds Postgres to the VPS's own loopback only — it
+is never reachable from the internet, matching Section 9's rule. Then deploy
+LeadHub against it with the override file, which drops the bundled `db` and
+`backup` services and points the app at the shared container instead:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.external-db.yml up -d --build
+```
+
+Back up `leadhub-postgres` yourself in that case (the bundled `backup`
+service is disabled by the override) — e.g. a cron job running
+`docker exec leadhub-postgres pg_dump -U leadhub leadhub | gzip > ...`.
+
+**Developing locally against the shared `leadhub_test` database:** open an
+SSH tunnel from your machine and point `DATABASE_URL` through it — Postgres's
+port is never exposed publicly, so this is the only way in from outside the
+VPS:
+
+```bash
+# on your local machine, kept running in its own terminal:
+ssh -N -L 5433:localhost:5432 <ssh-user>@<vps-ip>
+```
+
+```bash
+# in your local .env:
+DATABASE_URL=postgresql://leadhub:<password>@localhost:5433/leadhub_test
+DATABASE_URL_TEST=postgresql://leadhub:<password>@localhost:5433/leadhub_test
+```
+
+```bash
+npx prisma migrate deploy   # applies committed migrations through the tunnel
+npm run dev                 # developing locally against the real testing database
+```
+
+Always use `npx prisma migrate deploy` against both `leadhub_test` and
+`leadhub` — never `prisma db push`. `db push` skips migration files and can
+silently drop/recreate columns to force-match the schema, which risks data
+loss the moment the database and the Prisma schema drift. `migrate deploy`
+applies the same versioned, committed `.sql` files (`prisma/migrations/`) to
+both databases, so testing actually verifies the exact change production
+will get.
+
 CI (`.github/workflows/ci.yml`) runs typecheck, lint, unit + integration
 tests, build, e2e tests and `npm audit` on every push and PR. Deploy
 (`.github/workflows/deploy.yml`) runs after CI succeeds on `main`, SSHes into
