@@ -1,0 +1,149 @@
+"use server"
+
+import { z } from "zod"
+import { redirect } from "next/navigation"
+import { revalidatePath } from "next/cache"
+import { prisma } from "@/lib/db"
+import { requireOrg } from "@/lib/auth"
+import { randomToken, encrypt } from "@/lib/crypto"
+import { ingestLeads } from "@/lib/ingest"
+import { validateMetaPage, subscribePageToLeadgen } from "@/lib/meta"
+import type { ActionResult } from "@/actions/auth"
+
+const SOURCE_TYPES = [
+  "WEBHOOK",
+  "GOOGLE_FORMS",
+  "MICROSOFT_FORMS",
+  "GOOGLE_ADS",
+  "META_LEAD_ADS",
+] as const
+
+const createSchema = z.object({
+  type: z.enum(SOURCE_TYPES),
+  name: z.string().trim().min(1, "Name is required").max(100),
+  pageId: z.string().trim().optional(),
+  pageAccessToken: z.string().trim().optional(),
+})
+
+export async function createSource(_prev: unknown, formData: FormData): Promise<ActionResult> {
+  const { organization } = await requireOrg()
+
+  const parsed = createSchema.safeParse({
+    type: formData.get("type"),
+    name: formData.get("name"),
+    pageId: formData.get("pageId") ?? undefined,
+    pageAccessToken: formData.get("pageAccessToken") ?? undefined,
+  })
+  if (!parsed.success) {
+    return { ok: false, fieldErrors: parsed.error.flatten().fieldErrors }
+  }
+  const { type, name, pageId, pageAccessToken } = parsed.data
+
+  const token = randomToken(32)
+  let externalRef: string | undefined
+  let credentialsEnc: string | undefined
+
+  if (type === "META_LEAD_ADS") {
+    if (!pageId || !pageAccessToken) {
+      return { ok: false, message: "Page ID and Page access token are required" }
+    }
+    const existing = await prisma.leadSource.findFirst({
+      where: { type: "META_LEAD_ADS", externalRef: pageId },
+    })
+    if (existing) {
+      return { ok: false, message: "This Page is already connected" }
+    }
+    const page = await validateMetaPage(pageId, pageAccessToken)
+    if (!page) {
+      return { ok: false, message: "Could not verify this Page ID and access token" }
+    }
+    const subscribed = await subscribePageToLeadgen(pageId, pageAccessToken)
+    if (!subscribed) {
+      return { ok: false, message: "Could not subscribe the Page to lead events" }
+    }
+    externalRef = pageId
+    credentialsEnc = encrypt(pageAccessToken)
+  }
+
+  if (type === "GOOGLE_ADS") {
+    credentialsEnc = encrypt(randomToken(24))
+  }
+
+  const source = await prisma.leadSource.create({
+    data: {
+      organizationId: organization.id,
+      type,
+      name,
+      token,
+      externalRef,
+      credentialsEnc,
+    },
+  })
+
+  revalidatePath("/dashboard/sources")
+  redirect(`/dashboard/sources/${source.id}`)
+}
+
+const updateSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1).max(100),
+})
+
+export async function updateSource(_prev: unknown, formData: FormData): Promise<ActionResult> {
+  const { organization } = await requireOrg()
+  const parsed = updateSchema.safeParse({
+    id: formData.get("id"),
+    name: formData.get("name"),
+  })
+  if (!parsed.success) return { ok: false, fieldErrors: parsed.error.flatten().fieldErrors }
+
+  const result = await prisma.leadSource.updateMany({
+    where: { id: parsed.data.id, organizationId: organization.id },
+    data: { name: parsed.data.name },
+  })
+  if (result.count === 0) return { ok: false, message: "Source not found" }
+
+  revalidatePath(`/dashboard/sources/${parsed.data.id}`)
+  return { ok: true }
+}
+
+export async function toggleSource(id: string, active: boolean): Promise<ActionResult> {
+  const { organization } = await requireOrg()
+  const result = await prisma.leadSource.updateMany({
+    where: { id, organizationId: organization.id },
+    data: { active },
+  })
+  if (result.count === 0) return { ok: false, message: "Source not found" }
+  revalidatePath(`/dashboard/sources/${id}`)
+  revalidatePath("/dashboard/sources")
+  return { ok: true }
+}
+
+export async function deleteSource(id: string): Promise<ActionResult> {
+  const { organization } = await requireOrg()
+  const result = await prisma.leadSource.deleteMany({
+    where: { id, organizationId: organization.id },
+  })
+  if (result.count === 0) return { ok: false, message: "Source not found" }
+  revalidatePath("/dashboard/sources")
+  redirect("/dashboard/sources")
+}
+
+export async function sendTestLead(id: string): Promise<ActionResult> {
+  const { organization } = await requireOrg()
+  const source = await prisma.leadSource.findFirst({
+    where: { id, organizationId: organization.id },
+  })
+  if (!source) return { ok: false, message: "Source not found" }
+
+  await ingestLeads({
+    organizationId: organization.id,
+    source,
+    payload: { name: "Test Lead", test: "true" },
+  })
+
+  revalidatePath(`/dashboard/sources/${id}`)
+  revalidatePath("/dashboard/leads")
+  revalidatePath("/dashboard")
+  return { ok: true }
+}

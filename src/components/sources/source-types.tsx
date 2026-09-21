@@ -1,0 +1,46 @@
+import { Globe, FileSpreadsheet, ClipboardList, Megaphone, Share2 } from "lucide-react"
+import type { SourceType } from "@prisma/client"
+
+export const SOURCE_TYPE_META: Record<
+  SourceType,
+  { label: string; description: string; icon: typeof Globe }
+> = {
+  WEBHOOK: {
+    label: "Website or any app",
+    description: "Point any HTTP POST — a website form, a custom app — at your webhook URL.",
+    icon: Globe,
+  },
+  GOOGLE_FORMS: {
+    label: "Google Forms",
+    description: "A small Apps Script sends every response to LeadHub.",
+    icon: FileSpreadsheet,
+  },
+  MICROSOFT_FORMS: {
+    label: "Microsoft Forms",
+    description: "Power Automate forwards new responses through an HTTP action.",
+    icon: ClipboardList,
+  },
+  GOOGLE_ADS: {
+    label: "Google Ads lead form",
+    description: "Connect a Google Ads lead form extension via webhook integration.",
+    icon: Megaphone,
+  },
+  META_LEAD_ADS: {
+    label: "Meta Lead Ads",
+    description: "Facebook and Instagram lead ads, connected with a Page access token.",
+    icon: Share2,
+  },
+  API: {
+    label: "API",
+    description: "Leads pushed directly through the public API.",
+    icon: Globe,
+  },
+}
+
+export const SELECTABLE_SOURCE_TYPES = [
+  "WEBHOOK",
+  "GOOGLE_FORMS",
+  "MICROSOFT_FORMS",
+  "GOOGLE_ADS",
+  "META_LEAD_ADS",
+] as const

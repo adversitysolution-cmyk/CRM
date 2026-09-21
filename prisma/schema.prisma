@@ -1,0 +1,123 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MemberRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum SourceType {
+  WEBHOOK
+  GOOGLE_FORMS
+  MICROSOFT_FORMS
+  GOOGLE_ADS
+  META_LEAD_ADS
+  API
+}
+
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime     @default(now())
+  memberships  Membership[]
+  sessions     Session[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Organization {
+  id          String       @id @default(cuid())
+  name        String
+  companyType String
+  timezone    String       @default("UTC")
+  createdAt   DateTime     @default(now())
+  memberships Membership[]
+  sources     LeadSource[]
+  leads       Lead[]
+  apiKeys     ApiKey[]
+}
+
+model Membership {
+  id             String       @id @default(cuid())
+  userId         String
+  organizationId String
+  role           MemberRole   @default(MEMBER)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+}
+
+model LeadSource {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  type           SourceType
+  name           String
+  token          String       @unique
+  active         Boolean      @default(true)
+  externalRef    String?
+  credentialsEnc String?
+  lastLeadAt     DateTime?
+  createdAt      DateTime     @default(now())
+  leads          Lead[]
+
+  @@unique([type, externalRef])
+  @@index([organizationId])
+}
+
+model Lead {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sourceId       String?
+  source         LeadSource?  @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  sourceType     SourceType
+  sourceName     String
+  name           String?
+  email          String?
+  phone          String?
+  data           Json         @default("{}")
+  dedupeKey      String?
+  receivedAt     DateTime     @default(now())
+
+  @@unique([organizationId, dedupeKey])
+  @@index([organizationId, receivedAt(sort: Desc), id(sort: Desc)])
+  @@index([organizationId, sourceId])
+  @@index([organizationId, email])
+}
+
+model ApiKey {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  prefix         String
+  keyHash        String       @unique
+  lastUsedAt     DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId])
+}

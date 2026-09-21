@@ -1,0 +1,97 @@
+"use server"
+
+import { z } from "zod"
+import { revalidatePath } from "next/cache"
+import { prisma } from "@/lib/db"
+import { requireOrg } from "@/lib/auth"
+import { hashPassword, verifyPassword } from "@/lib/password"
+import { destroyAllSessions } from "@/lib/session"
+import { COMPANY_TYPES } from "@/actions/org"
+import type { ActionResult } from "@/actions/auth"
+
+const orgSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  companyType: z.enum(COMPANY_TYPES),
+  timezone: z.string().min(1),
+})
+
+export async function updateOrganization(
+  _prev: unknown,
+  formData: FormData
+): Promise<ActionResult> {
+  const { organization, membership } = await requireOrg()
+  if (membership.role !== "OWNER" && membership.role !== "ADMIN") {
+    return { ok: false, message: "Only owners and admins can edit company settings" }
+  }
+
+  const parsed = orgSchema.safeParse({
+    name: formData.get("name"),
+    companyType: formData.get("companyType"),
+    timezone: formData.get("timezone"),
+  })
+  if (!parsed.success) return { ok: false, fieldErrors: parsed.error.flatten().fieldErrors }
+
+  await prisma.organization.update({
+    where: { id: organization.id },
+    data: parsed.data,
+  })
+
+  revalidatePath("/dashboard/settings")
+  revalidatePath("/dashboard")
+  return { ok: true }
+}
+
+const profileSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+})
+
+export async function updateProfile(
+  _prev: unknown,
+  formData: FormData
+): Promise<ActionResult> {
+  const { user } = await requireOrg()
+  const parsed = profileSchema.safeParse({ name: formData.get("name") })
+  if (!parsed.success) return { ok: false, fieldErrors: parsed.error.flatten().fieldErrors }
+
+  await prisma.user.update({ where: { id: user.id }, data: { name: parsed.data.name } })
+  revalidatePath("/dashboard/settings")
+  return { ok: true }
+}
+
+const passwordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Required"),
+    newPassword: z.string().min(10, "Password must be at least 10 characters"),
+    confirmPassword: z.string().min(1, "Required"),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  })
+
+export async function changePassword(
+  _prev: unknown,
+  formData: FormData
+): Promise<ActionResult> {
+  const { user } = await requireOrg()
+  const parsed = passwordSchema.safeParse({
+    currentPassword: formData.get("currentPassword"),
+    newPassword: formData.get("newPassword"),
+    confirmPassword: formData.get("confirmPassword"),
+  })
+  if (!parsed.success) return { ok: false, fieldErrors: parsed.error.flatten().fieldErrors }
+
+  const dbUser = await prisma.user.findUnique({ where: { id: user.id } })
+  if (!dbUser) return { ok: false, message: "User not found" }
+
+  const valid = await verifyPassword(parsed.data.currentPassword, dbUser.passwordHash)
+  if (!valid) {
+    return { ok: false, fieldErrors: { currentPassword: ["Current password is incorrect"] } }
+  }
+
+  const passwordHash = await hashPassword(parsed.data.newPassword)
+  await prisma.user.update({ where: { id: user.id }, data: { passwordHash } })
+  await destroyAllSessions(user.id)
+
+  return { ok: true }
+}
