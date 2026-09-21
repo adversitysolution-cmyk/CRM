@@ -1,0 +1,82 @@
+# Standalone compose file for using a Postgres container you manage yourself
+# (e.g. one `leadhub-postgres` container holding both the `leadhub` and
+# `leadhub_test` databases) instead of the self-contained `db` service in
+# docker-compose.yml. Use this file INSTEAD of docker-compose.yml, not
+# alongside it — it defines every service LeadHub needs except Postgres.
+#
+# Setup, once:
+#   docker network create leadhub-net
+#   docker run -d --name leadhub-postgres --network leadhub-net \
+#     -p 127.0.0.1:5432:5432 \
+#     -e POSTGRES_USER=leadhub -e POSTGRES_PASSWORD=<password> \
+#     -e POSTGRES_DB=leadhub -v leadhub_pgdata:/var/lib/postgresql/data \
+#     --restart unless-stopped postgres:16-alpine
+#   docker exec -it leadhub-postgres psql -U leadhub -d leadhub \
+#     -c "CREATE DATABASE leadhub_test;"
+#
+# Deploy:
+#   docker compose -f docker-compose.external-db.yml up -d --build
+#
+# Back up `leadhub-postgres` yourself (see README) — there is no bundled
+# `backup` service here since it isn't this stack's database to manage.
+
+name: leadhub
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+services:
+  migrate:
+    build:
+      context: .
+      target: migrator
+    environment:
+      DATABASE_URL: postgresql://leadhub:${POSTGRES_PASSWORD}@leadhub-postgres:5432/leadhub
+    networks: [leadhub-net]
+    restart: "no"
+  app:
+    build:
+      context: .
+      target: runner
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://leadhub:${POSTGRES_PASSWORD}@leadhub-postgres:5432/leadhub
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [leadhub-net, web]
+    logging: *logging
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+      STATUS_DOMAIN: ${STATUS_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [app]
+    networks: [web]
+    logging: *logging
+  uptime-kuma:
+    image: louislam/uptime-kuma:1
+    restart: unless-stopped
+    volumes:
+      - kuma:/app/data
+    networks: [web]
+volumes:
+  caddy_data:
+  caddy_config:
+  kuma:
+networks:
+  leadhub-net:
+    external: true
+  web:
