@@ -12,7 +12,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { createOrganization, COMPANY_TYPES } from "@/actions/org"
+import { createOrganization } from "@/actions/org"
+import { COMPANY_TYPES } from "@/lib/company-types"
 import type { ActionResult } from "@/actions/auth"
 
 const initialState: ActionResult = { ok: false }

@@ -5,19 +5,7 @@ import { redirect } from "next/navigation"
 import { prisma } from "@/lib/db"
 import { requireUser } from "@/lib/auth"
 import type { ActionResult } from "@/actions/auth"
-
-export const COMPANY_TYPES = [
-  "Real estate",
-  "Education",
-  "Healthcare",
-  "E-commerce",
-  "Marketing agency",
-  "Software / SaaS",
-  "Finance and insurance",
-  "Travel",
-  "Automotive",
-  "Other",
-] as const
+import { COMPANY_TYPES } from "@/lib/company-types"
 
 const schema = z.object({
   name: z.string().trim().min(2, "Company name must be at least 2 characters").max(80),

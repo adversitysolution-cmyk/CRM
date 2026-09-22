@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db"
 import { requireOrg } from "@/lib/auth"
 import { hashPassword, verifyPassword } from "@/lib/password"
 import { destroyAllSessions } from "@/lib/session"
-import { COMPANY_TYPES } from "@/actions/org"
+import { COMPANY_TYPES } from "@/lib/company-types"
 import type { ActionResult } from "@/actions/auth"
 
 const orgSchema = z.object({

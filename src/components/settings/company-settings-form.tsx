@@ -14,7 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { updateOrganization } from "@/actions/settings"
-import { COMPANY_TYPES } from "@/actions/org"
+import { COMPANY_TYPES } from "@/lib/company-types"
 import type { ActionResult } from "@/actions/auth"
 
 const initialState: ActionResult = { ok: false }
