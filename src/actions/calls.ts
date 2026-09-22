@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache"
 import { prisma } from "@/lib/db"
 import { requireOrg } from "@/lib/auth"
 import { generateCallScript } from "@/lib/ai-script"
+import { assignAllUnassignedLeads } from "@/lib/assignment"
 import type { ActionResult } from "@/actions/auth"
 import type { CallOutcome, LeadStage } from "@prisma/client"
 
@@ -154,4 +155,24 @@ export async function reassignLead(_prev: unknown, formData: FormData): Promise<
   revalidatePath(`/dashboard/calls/${lead.id}`)
   revalidatePath("/dashboard/calls")
   return { ok: true }
+}
+
+export type AssignUnassignedResult = ActionResult<{ assigned: number }>
+
+/**
+ * Backfills leads that came in before any telecaller existed (or before
+ * this feature was added) — assignment normally only happens at ingest
+ * time, so these are otherwise stuck unassigned forever.
+ */
+export async function assignUnassignedLeads(): Promise<AssignUnassignedResult> {
+  const { organization, membership } = await requireOrg()
+  if (membership.role !== "OWNER" && membership.role !== "ADMIN") {
+    return { ok: false, message: "Only owners and admins can bulk-assign leads" }
+  }
+
+  const result = await assignAllUnassignedLeads(organization.id)
+
+  revalidatePath("/dashboard/calls")
+  revalidatePath("/dashboard/calls/reports")
+  return { ok: true, data: result }
 }

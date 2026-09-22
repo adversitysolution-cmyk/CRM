@@ -2,10 +2,11 @@ import Link from "next/link"
 import type { Metadata } from "next"
 import { PhoneCall, Clock } from "lucide-react"
 import { requireOrg } from "@/lib/auth"
-import { getCallQueue, getTelecallersForOrg } from "@/lib/queries/calls"
+import { getCallQueue, getTelecallersForOrg, getUnassignedLeadCount } from "@/lib/queries/calls"
 import { LEAD_STAGES } from "@/lib/lead-stage"
 import { StageBadge } from "@/components/calls/stage-badge"
 import { QueueFilterBar } from "@/components/calls/queue-filter-bar"
+import { AssignUnassignedButton } from "@/components/calls/assign-unassigned-button"
 import { EmptyState } from "@/components/empty-state"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatDistanceToNow } from "date-fns"
@@ -32,7 +33,7 @@ export default async function CallsQueuePage({
 
   const telecallerId = isTelecaller ? user.id : telecallerParam || null
 
-  const [{ leads, total }, telecallers] = await Promise.all([
+  const [{ leads, total }, telecallers, unassignedCount] = await Promise.all([
     getCallQueue(
       organization.id,
       {
@@ -43,6 +44,7 @@ export default async function CallsQueuePage({
       { page, pageSize: PAGE_SIZE }
     ),
     canSeeAll ? getTelecallersForOrg(organization.id) : Promise.resolve([]),
+    canSeeAll ? getUnassignedLeadCount(organization.id) : Promise.resolve(0),
   ])
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
@@ -61,12 +63,15 @@ export default async function CallsQueuePage({
           </p>
         </div>
         {canSeeAll && (
-          <Link
-            href="/dashboard/calls/reports"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#D8D5CD] bg-white px-3 py-2 text-xs font-semibold text-neutral-800 shadow-2xs hover:bg-[#F2EFE9] transition-colors"
-          >
-            Performance reports
-          </Link>
+          <div className="flex items-center gap-2">
+            <AssignUnassignedButton count={unassignedCount} />
+            <Link
+              href="/dashboard/calls/reports"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#D8D5CD] bg-white px-3 py-2 text-xs font-semibold text-neutral-800 shadow-2xs hover:bg-[#F2EFE9] transition-colors"
+            >
+              Performance reports
+            </Link>
+          </div>
         )}
       </div>
 

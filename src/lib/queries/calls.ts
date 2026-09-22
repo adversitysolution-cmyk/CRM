@@ -15,9 +15,16 @@ export async function getCallQueue(
   filters: CallQueueFilters,
   { page = 1, pageSize = 25 }: { page?: number; pageSize?: number } = {}
 ) {
+  const assignedToFilter =
+    filters.telecallerId === "unassigned"
+      ? { assignedToId: null }
+      : filters.telecallerId
+        ? { assignedToId: filters.telecallerId }
+        : {}
+
   const where = {
     organizationId,
-    ...(filters.telecallerId ? { assignedToId: filters.telecallerId } : {}),
+    ...assignedToFilter,
     ...(filters.stage ? { stage: filters.stage } : {}),
     ...(filters.dueFollowUpsOnly ? { nextFollowUpAt: { lte: new Date() } } : {}),
   }
@@ -119,4 +126,8 @@ export async function getFunnelCounts(organizationId: string) {
   const byStage = new Map(rows.map((r) => [r.stage, r._count._all]))
   const stages: LeadStage[] = ["NEW", "ATTEMPTED", "CONTACTED", "FOLLOW_UP", "CONVERTED", "NOT_INTERESTED", "LOST"]
   return stages.map((stage) => ({ stage, count: byStage.get(stage) ?? 0 }))
+}
+
+export async function getUnassignedLeadCount(organizationId: string) {
+  return prisma.lead.count({ where: { organizationId, assignedToId: null } })
 }

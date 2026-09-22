@@ -51,6 +51,7 @@ export function QueueFilterBar({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All telecallers</SelectItem>
+            <SelectItem value="unassigned">Unassigned</SelectItem>
             {telecallers.map((t) => (
               <SelectItem key={t.id} value={t.id}>
                 {t.name}
