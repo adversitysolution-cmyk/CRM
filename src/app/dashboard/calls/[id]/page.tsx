@@ -183,7 +183,7 @@ function LeadDetailsCard({
   lead,
   dataFields,
 }: {
-  lead: { sourceName: string; assignedTo: { name: string } | null }
+  lead: { sourceName: string; assignedTo: { name: string } | null; campaign: { name: string } | null }
   dataFields: [string, unknown][]
 }) {
   return (
@@ -203,6 +203,12 @@ function LeadDetailsCard({
             {lead.assignedTo?.name ?? "Unassigned"}
           </dd>
         </div>
+        {lead.campaign && (
+          <div className="flex justify-between">
+            <dt className="text-neutral-500">Campaign</dt>
+            <dd className="font-semibold text-neutral-900">{lead.campaign.name}</dd>
+          </div>
+        )}
         {dataFields.map(([key, value]) => (
           <div key={key} className="flex justify-between gap-3">
             <dt className="text-neutral-500 truncate">{key}</dt>

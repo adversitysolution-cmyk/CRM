@@ -61,6 +61,12 @@ enum MessageStatus {
   FAILED
 }
 
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  COMPLETED
+}
+
 model User {
   id            String          @id @default(cuid())
   email         String          @unique
@@ -107,6 +113,7 @@ model Organization {
   callLogs            CallLog[]
   messages            LeadMessage[]
   leadNotes           LeadNote[]
+  campaigns           Campaign[]
 }
 
 model Membership {
@@ -164,6 +171,8 @@ model Lead {
   convertedAt     DateTime?
   aiScript        String?
   aiScriptAt      DateTime?
+  campaignId      String?
+  campaign        Campaign?     @relation(fields: [campaignId], references: [id], onDelete: SetNull)
   callLogs        CallLog[]
   messages        LeadMessage[]
   notes           LeadNote[]
@@ -174,6 +183,25 @@ model Lead {
   @@index([organizationId, email])
   @@index([organizationId, assignedToId, stage])
   @@index([organizationId, nextFollowUpAt])
+  @@index([organizationId, campaignId])
+}
+
+/**
+ * A named push (e.g. "Diwali Offer 2026") that a set of leads is tagged into — created and assigned to manually, not auto-linked to a source.
+ */
+model Campaign {
+  id             String         @id @default(cuid())
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  description    String?
+  status         CampaignStatus @default(DRAFT)
+  startDate      DateTime?
+  endDate        DateTime?
+  createdAt      DateTime       @default(now())
+  leads          Lead[]
+
+  @@index([organizationId, status])
 }
 
 /**

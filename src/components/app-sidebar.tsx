@@ -12,6 +12,7 @@ import {
   PhoneCall,
   BarChart3,
   UserCog,
+  Megaphone,
 } from "lucide-react"
 import {
   Sidebar,
@@ -39,6 +40,7 @@ import { logOut } from "@/actions/auth"
 const STAFF_NAV_ITEMS = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/leads", label: "Leads", icon: Users },
+  { href: "/dashboard/campaigns", label: "Campaigns", icon: Megaphone },
   { href: "/dashboard/calls/reports", label: "Call Reports", icon: BarChart3 },
   { href: "/dashboard/sources", label: "Sources", icon: Radio },
   { href: "/dashboard/api-keys", label: "API keys", icon: KeyRound },
@@ -74,8 +76,8 @@ export function AppSidebar({
     ? TELECALLER_NAV_ITEMS
     : STAFF_NAV_ITEMS.filter(
         (item) =>
-          item.href !== "/dashboard/settings/telecallers" ||
-          canManageTelecallers,
+          canManageTelecallers ||
+          (item.href !== "/dashboard/settings/telecallers" && item.href !== "/dashboard/campaigns"),
       )
 
   return (

@@ -27,6 +27,7 @@ import {
 import { deleteLead } from "@/actions/leads"
 import { StageBadge } from "@/components/calls/stage-badge"
 import { ReassignLeadForm } from "@/components/calls/reassign-lead-form"
+import { LeadCampaignPicker } from "@/components/campaigns/lead-campaign-picker"
 
 export type LeadRow = {
   id: string
@@ -39,16 +40,19 @@ export type LeadRow = {
   data: Record<string, unknown>
   stage: string
   assignedTo: { id: string; name: string } | null
+  campaignId: string | null
 }
 
 export function LeadsTable({
   leads,
   canReassign,
   telecallers,
+  campaigns,
 }: {
   leads: LeadRow[]
   canReassign: boolean
   telecallers: { id: string; name: string }[]
+  campaigns: { id: string; name: string }[]
 }) {
   const router = useRouter()
   const [pendingDelete, setPendingDelete] = React.useState<LeadRow | null>(null)
@@ -77,6 +81,7 @@ export function LeadsTable({
             <TableHead>Source</TableHead>
             <TableHead>Stage</TableHead>
             <TableHead>Assigned to</TableHead>
+            <TableHead>Campaign</TableHead>
             <TableHead className="w-10" />
           </TableRow>
         </TableHeader>
@@ -109,6 +114,15 @@ export function LeadsTable({
                 ) : (
                   <span className="text-xs text-neutral-600">
                     {lead.assignedTo?.name ?? <span className="text-neutral-400">Unassigned</span>}
+                  </span>
+                )}
+              </TableCell>
+              <TableCell>
+                {canReassign ? (
+                  <LeadCampaignPicker leadId={lead.id} currentCampaignId={lead.campaignId} campaigns={campaigns} />
+                ) : (
+                  <span className="text-xs text-neutral-500">
+                    {campaigns.find((c) => c.id === lead.campaignId)?.name ?? "—"}
                   </span>
                 )}
               </TableCell>

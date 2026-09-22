@@ -5,6 +5,7 @@ import { requireOrg, requireNonTelecaller } from "@/lib/auth"
 import { listLeadsPage } from "@/lib/queries/leads"
 import { listSourcesForOrg } from "@/lib/queries/sources"
 import { getTelecallersForOrg, getUnassignedLeadCount } from "@/lib/queries/calls"
+import { listCampaignsForOrg } from "@/lib/queries/campaigns"
 import { formatInZone } from "@/lib/timezone"
 import { LeadsFilterBar } from "@/components/leads/filter-bar"
 import { LeadsTable, type LeadRow } from "@/components/leads/leads-table"
@@ -44,11 +45,12 @@ export default async function LeadsPage({
   const filters = { q, source, from, to }
   const hasFilters = !!(q || source || from || to)
 
-  const [{ leads, total }, sources, telecallers, unassignedCount] = await Promise.all([
+  const [{ leads, total }, sources, telecallers, unassignedCount, campaigns] = await Promise.all([
     listLeadsPage({ organizationId: organization.id, timeZone: organization.timezone, filters, page, pageSize: PAGE_SIZE }),
     listSourcesForOrg(organization.id),
     canReassign ? getTelecallersForOrg(organization.id) : Promise.resolve([]),
     canReassign ? getUnassignedLeadCount(organization.id) : Promise.resolve(0),
+    canReassign ? listCampaignsForOrg(organization.id) : Promise.resolve([]),
   ])
 
   const rows: LeadRow[] = leads.map((lead) => ({
@@ -62,6 +64,7 @@ export default async function LeadsPage({
     data: lead.data as Record<string, unknown>,
     stage: lead.stage,
     assignedTo: lead.assignedTo,
+    campaignId: lead.campaignId,
   }))
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
@@ -124,6 +127,7 @@ export default async function LeadsPage({
               leads={rows}
               canReassign={canReassign}
               telecallers={telecallers.map((t) => ({ id: t.userId, name: t.user.name }))}
+              campaigns={campaigns.map((c) => ({ id: c.id, name: c.name }))}
             />
           </div>
           <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">

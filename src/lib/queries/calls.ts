@@ -65,6 +65,7 @@ export async function getLeadCallDetail(
     include: {
       source: true,
       assignedTo: { select: { id: true, name: true, email: true } },
+      campaign: { select: { id: true, name: true } },
       callLogs: {
         orderBy: { createdAt: "desc" },
         include: { calledBy: { select: { id: true, name: true } } },
