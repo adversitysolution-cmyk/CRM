@@ -9,7 +9,6 @@ import {
   Radio,
   KeyRound,
   Settings,
-  LogOut,
 } from "lucide-react"
 import {
   Sidebar,
@@ -31,6 +30,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { SignOutButton } from "@/components/sign-out-button"
 import { logOut } from "@/actions/auth"
 
 const NAV_ITEMS = [
@@ -134,10 +134,9 @@ export function AppSidebar({
             <DropdownMenuSeparator className="my-1 bg-[#ECE9E2]" />
             <DropdownMenuItem asChild className="rounded-lg text-xs text-rose-600 focus:bg-rose-50 focus:text-rose-700">
               <form action={logOut} className="w-full">
-                <button type="submit" className="flex w-full items-center gap-2 cursor-pointer">
-                  <LogOut className="size-3.5" />
+                <SignOutButton className="flex w-full items-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-wait">
                   Sign out
-                </button>
+                </SignOutButton>
               </form>
             </DropdownMenuItem>
           </DropdownMenuContent>

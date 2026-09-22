@@ -3,58 +3,71 @@ import { prisma } from "@/lib/db"
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
+type PlatformStatsRow = {
+  total_clients: number
+  total_users: number
+  total_leads: number
+  total_sources: number
+  total_api_keys: number
+  api_calls_today: number
+  api_calls_last7: number
+  api_calls_last30: number
+  api_calls_all_time: number
+  avg_latency_ms: number | null
+  logins_today: number
+  failed_logins_today: number
+  signups_today: number
+}
+
+/**
+ * The DB for this project sits behind an SSH tunnel, so every round trip
+ * costs ~150-300ms regardless of how simple the query is. Firing 14 separate
+ * counts (even inside Promise.all) was serializing to 2-3s per admin page
+ * load. This packs every count into one scalar-subquery statement — one
+ * round trip instead of fourteen — plus one more for the audit log rows.
+ */
 export async function getPlatformStats() {
   const now = new Date()
   const todayStart = new Date(now.getTime() - DAY_MS)
   const last7Start = new Date(now.getTime() - 7 * DAY_MS)
   const last30Start = new Date(now.getTime() - 30 * DAY_MS)
 
-  const [
-    totalClients,
-    totalUsers,
-    totalLeads,
-    totalSources,
-    totalApiKeys,
-    apiCallsToday,
-    apiCallsLast7,
-    apiCallsLast30,
-    apiCallsAllTime,
-    avgLatency,
-    loginsToday,
-    failedLoginsToday,
-    signupsToday,
-    recentDeletions,
-  ] = await Promise.all([
-    prisma.organization.count(),
-    prisma.user.count(),
-    prisma.lead.count(),
-    prisma.leadSource.count(),
-    prisma.apiKey.count({ where: { revokedAt: null } }),
-    prisma.apiRequestLog.count({ where: { createdAt: { gte: todayStart } } }),
-    prisma.apiRequestLog.count({ where: { createdAt: { gte: last7Start } } }),
-    prisma.apiRequestLog.count({ where: { createdAt: { gte: last30Start } } }),
-    prisma.apiRequestLog.count(),
-    prisma.apiRequestLog.aggregate({
-      _avg: { latencyMs: true },
-      where: { createdAt: { gte: last7Start } },
-    }),
-    prisma.loginEvent.count({ where: { createdAt: { gte: todayStart }, success: true } }),
-    prisma.loginEvent.count({ where: { createdAt: { gte: todayStart }, success: false } }),
-    prisma.user.count({ where: { createdAt: { gte: todayStart } } }),
+  const [[row], recentDeletions] = await Promise.all([
+    prisma.$queryRaw<PlatformStatsRow[]>`
+      SELECT
+        (SELECT count(*)::int FROM "Organization") AS total_clients,
+        (SELECT count(*)::int FROM "User") AS total_users,
+        (SELECT count(*)::int FROM "Lead") AS total_leads,
+        (SELECT count(*)::int FROM "LeadSource") AS total_sources,
+        (SELECT count(*)::int FROM "ApiKey" WHERE "revokedAt" IS NULL) AS total_api_keys,
+        (SELECT count(*)::int FROM "ApiRequestLog" WHERE "createdAt" >= ${todayStart}) AS api_calls_today,
+        (SELECT count(*)::int FROM "ApiRequestLog" WHERE "createdAt" >= ${last7Start}) AS api_calls_last7,
+        (SELECT count(*)::int FROM "ApiRequestLog" WHERE "createdAt" >= ${last30Start}) AS api_calls_last30,
+        (SELECT count(*)::int FROM "ApiRequestLog") AS api_calls_all_time,
+        (SELECT avg("latencyMs")::float FROM "ApiRequestLog" WHERE "createdAt" >= ${last7Start}) AS avg_latency_ms,
+        (SELECT count(*)::int FROM "LoginEvent" WHERE "createdAt" >= ${todayStart} AND success = true) AS logins_today,
+        (SELECT count(*)::int FROM "LoginEvent" WHERE "createdAt" >= ${todayStart} AND success = false) AS failed_logins_today,
+        (SELECT count(*)::int FROM "User" WHERE "createdAt" >= ${todayStart}) AS signups_today
+    `,
     prisma.adminAuditLog.findMany({ orderBy: { createdAt: "desc" }, take: 5 }),
   ])
 
   return {
-    totalClients,
-    totalUsers,
-    totalLeads,
-    totalSources,
-    totalApiKeys,
-    apiCalls: { today: apiCallsToday, last7: apiCallsLast7, last30: apiCallsLast30, allTime: apiCallsAllTime },
-    avgLatencyMs: Math.round(avgLatency._avg.latencyMs ?? 0),
-    loginsToday,
-    failedLoginsToday,
-    signupsToday,
+    totalClients: row.total_clients,
+    totalUsers: row.total_users,
+    totalLeads: row.total_leads,
+    totalSources: row.total_sources,
+    totalApiKeys: row.total_api_keys,
+    apiCalls: {
+      today: row.api_calls_today,
+      last7: row.api_calls_last7,
+      last30: row.api_calls_last30,
+      allTime: row.api_calls_all_time,
+    },
+    avgLatencyMs: Math.round(row.avg_latency_ms ?? 0),
+    loginsToday: row.logins_today,
+    failedLoginsToday: row.failed_logins_today,
+    signupsToday: row.signups_today,
     recentDeletions,
   }
 }
@@ -86,6 +99,7 @@ export type AdminOrgListItem = Awaited<ReturnType<typeof listOrganizationsForAdm
 
 export async function listOrganizationsForAdmin(search?: string) {
   const orgs = await prisma.organization.findMany({
+    relationLoadStrategy: "join",
     where: search
       ? {
           OR: [
@@ -120,6 +134,7 @@ export async function listOrganizationsForAdmin(search?: string) {
 
 export async function getOrganizationForAdmin(orgId: string) {
   const org = await prisma.organization.findUnique({
+    relationLoadStrategy: "join",
     where: { id: orgId },
     include: {
       memberships: { include: { user: true }, orderBy: { createdAt: "asc" } },

@@ -40,44 +40,44 @@ export function DeleteClientDialog({
       <Button
         onClick={() => setOpen(true)}
         variant="outline"
-        className="rounded-xl border-rose-900/50 bg-rose-950/30 text-rose-400 hover:bg-rose-950/60 hover:text-rose-300 text-xs font-semibold h-10 px-4"
+        className="rounded-xl border border-red-200 bg-red-50/70 text-red-700 hover:bg-red-100 hover:text-red-800 text-xs font-semibold h-10 px-4 transition-colors shadow-2xs cursor-pointer"
       >
         <Trash2 className="size-3.5 mr-1.5" />
         Delete client
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="rounded-2xl border-neutral-800 bg-neutral-900 text-neutral-100 sm:max-w-md">
+        <DialogContent className="rounded-2xl border border-[#E2DFD8] bg-white text-neutral-900 sm:max-w-md shadow-xl">
           <DialogHeader>
-            <div className="flex size-10 items-center justify-center rounded-xl bg-rose-950/50 text-rose-400 mb-2">
+            <div className="flex size-10 items-center justify-center rounded-xl bg-red-50 text-red-600 mb-2 border border-red-100">
               <AlertTriangle className="size-5" />
             </div>
-            <DialogTitle className="text-white">Delete {organizationName}?</DialogTitle>
-            <DialogDescription className="text-neutral-400">
-              This permanently deletes the workspace, its leads, sources and API keys. This cannot be
+            <DialogTitle className="text-neutral-900 text-lg font-bold">Delete {organizationName}?</DialogTitle>
+            <DialogDescription className="text-neutral-600 text-xs sm:text-sm">
+              This permanently deletes the workspace, its leads, sources, and API keys. This action cannot be
               undone.
               {ownerEmail && (
                 <>
                   {" "}
-                  An email will be sent to <span className="font-mono text-neutral-300">{ownerEmail}</span>{" "}
-                  letting them know their account was deleted.
+                  An automated email will be dispatched to <span className="font-mono text-neutral-900 font-semibold">{ownerEmail}</span>{" "}
+                  confirming their workspace deletion.
                 </>
               )}
             </DialogDescription>
           </DialogHeader>
 
-          <form action={formAction} className="space-y-4">
+          <form action={formAction} className="space-y-4 pt-2">
             <input type="hidden" name="organizationId" value={organizationId} />
 
             {!state.ok && state.message && (
-              <Alert variant="destructive" className="border-rose-900/50 bg-rose-950/40 text-rose-300 text-xs">
+              <Alert variant="destructive" className="rounded-xl border border-red-200 bg-red-50/80 text-red-800 text-xs p-3">
                 <AlertDescription>{state.message}</AlertDescription>
               </Alert>
             )}
 
             <div className="space-y-1.5">
-              <Label htmlFor="confirmName" className="text-xs font-semibold text-neutral-300">
-                Type <span className="font-mono text-rose-400">{organizationName}</span> to confirm
+              <Label htmlFor="confirmName" className="text-xs font-semibold text-neutral-700">
+                Type <span className="font-mono font-bold text-red-600">{organizationName}</span> to confirm
               </Label>
               <Input
                 id="confirmName"
@@ -85,28 +85,28 @@ export function DeleteClientDialog({
                 value={confirmText}
                 onChange={(e) => setConfirmText(e.target.value)}
                 autoComplete="off"
-                className="h-10 rounded-xl border-neutral-700 bg-neutral-950 px-3 text-sm text-white placeholder:text-neutral-600 focus:border-rose-500 focus:ring-1 focus:ring-rose-500"
+                className="h-10 rounded-xl border-[#D8D5CD] bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-red-600 focus:ring-1 focus:ring-red-600 shadow-2xs"
               />
             </div>
 
-            <DialogFooter>
+            <DialogFooter className="gap-2 sm:gap-0 pt-2">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setOpen(false)}
-                className="rounded-xl border-neutral-700 bg-transparent text-neutral-300 hover:bg-neutral-800 hover:text-white"
+                className="rounded-xl border-[#D8D5CD] bg-white text-neutral-700 hover:bg-[#F4F1EA] shadow-2xs text-xs font-semibold"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={!canDelete || pending}
-                className="rounded-xl bg-rose-600 text-white hover:bg-rose-500 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="rounded-xl bg-red-600 text-white hover:bg-red-700 shadow-2xs disabled:opacity-40 disabled:cursor-not-allowed text-xs font-semibold cursor-pointer"
               >
                 {pending ? (
                   <span className="flex items-center gap-2">
                     <Loader2 className="size-4 animate-spin" />
-                    Deleting...
+                    Deleting…
                   </span>
                 ) : (
                   "Permanently delete"
