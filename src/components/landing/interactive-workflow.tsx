@@ -3,319 +3,353 @@
 import * as React from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import {
-  FileSpreadsheet,
-  Download,
-  Terminal,
+  PhoneCall,
+  Sparkles,
+  TrendingUp,
+  CheckCircle2,
+  Zap,
 } from "lucide-react"
 
 export function InteractiveWorkflow() {
-  const [activeStep, setActiveStep] = React.useState<1 | 2 | 3>(1)
-  const [selectedChannel, setSelectedChannel] = React.useState<"meta" | "gforms" | "webhook">("webhook")
-  const [testPhone, setTestPhone] = React.useState("(415) 890-2134")
+  const [activeStep, setActiveStep] = React.useState<1 | 2 | 3 | 4>(1)
 
   return (
-    <section id="how-it-works" className="py-14 sm:py-16 border-t border-[#E7E5E0] bg-[#FAF8F5]">
+    <section id="how-it-works" className="py-14 sm:py-18 border-t border-[#E7E5E0] bg-[#FAF8F5]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-3xl text-center">
-          <span className="text-xs font-bold uppercase tracking-wider text-indigo-700">
-            Interactive SaaS Walkthrough
+          <span className="text-xs font-bold uppercase tracking-wider text-violet-800">
+            Speed-To-Lead Engine
           </span>
           <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-neutral-900 sm:text-4xl">
-            How LeadHub Works in 3 Simple Steps
+            How LeadHub Turns Inquiries into Paying Customers
           </h2>
           <p className="mt-3 text-sm sm:text-base text-neutral-600">
-            Click through each phase below to see how LeadHub captures, cleans, and delivers your leads in real time.
+            From the moment a customer clicks an ad on Instagram to the final deal signed, every step is automated, AI-assisted, and prioritized.
           </p>
         </div>
 
-        {/* 3 Step Interactive Navigation Tabs */}
-        <div className="mt-10 grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-4xl mx-auto">
+        {/* 4 Interactive Step Selector Tabs */}
+        <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 max-w-5xl mx-auto">
+          {/* Step 1 */}
           <button
+            type="button"
             onClick={() => setActiveStep(1)}
-            className={`flex items-center gap-3 rounded-xl border p-4 text-left transition-all cursor-pointer ${
+            className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
               activeStep === 1
-                ? "border-neutral-900 bg-white shadow-sm ring-1 ring-neutral-900"
-                : "border-[#E2DFD8] bg-[#F4F1EA] hover:bg-white text-neutral-600"
+                ? "border-neutral-900 bg-white shadow-2xs ring-1 ring-neutral-900"
+                : "border-[#E2DFD8] bg-[#F4F1EB] hover:bg-white text-neutral-600"
             }`}
           >
-            <div className={`flex size-8 shrink-0 items-center justify-center rounded-lg font-bold text-xs ${
-              activeStep === 1 ? "bg-neutral-900 text-white" : "bg-[#E5E2DA] text-neutral-700"
-            }`}>
+            <div
+              className={`flex size-8 shrink-0 items-center justify-center rounded-xl font-bold text-xs ${
+                activeStep === 1 ? "bg-neutral-900 text-white" : "bg-[#E5E2DA] text-neutral-700"
+              }`}
+            >
               1
             </div>
             <div>
-              <div className="text-sm font-bold text-neutral-900">Connect Channel</div>
-              <div className="text-xs text-neutral-500">60-second zero-code webhook</div>
+              <div className="text-sm font-bold text-neutral-900">Instant Lead Capture</div>
+              <div className="text-xs text-neutral-500 mt-0.5">Meta, Google & Forms</div>
             </div>
           </button>
 
+          {/* Step 2 */}
           <button
+            type="button"
             onClick={() => setActiveStep(2)}
-            className={`flex items-center gap-3 rounded-xl border p-4 text-left transition-all cursor-pointer ${
+            className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
               activeStep === 2
-                ? "border-neutral-900 bg-white shadow-sm ring-1 ring-neutral-900"
-                : "border-[#E2DFD8] bg-[#F4F1EA] hover:bg-white text-neutral-600"
+                ? "border-neutral-900 bg-white shadow-2xs ring-1 ring-neutral-900"
+                : "border-[#E2DFD8] bg-[#F4F1EB] hover:bg-white text-neutral-600"
             }`}
           >
-            <div className={`flex size-8 shrink-0 items-center justify-center rounded-lg font-bold text-xs ${
-              activeStep === 2 ? "bg-neutral-900 text-white" : "bg-[#E5E2DA] text-neutral-700"
-            }`}>
+            <div
+              className={`flex size-8 shrink-0 items-center justify-center rounded-xl font-bold text-xs ${
+                activeStep === 2 ? "bg-neutral-900 text-white" : "bg-[#E5E2DA] text-neutral-700"
+              }`}
+            >
               2
             </div>
             <div>
-              <div className="text-sm font-bold text-neutral-900">Auto-Normalize</div>
-              <div className="text-xs text-neutral-500">Clean phone, name & data</div>
+              <div className="text-sm font-bold text-neutral-900">Smart Queue Routing</div>
+              <div className="text-xs text-neutral-500 mt-0.5">Fair round-robin to team</div>
             </div>
           </button>
 
+          {/* Step 3 */}
           <button
+            type="button"
             onClick={() => setActiveStep(3)}
-            className={`flex items-center gap-3 rounded-xl border p-4 text-left transition-all cursor-pointer ${
+            className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
               activeStep === 3
-                ? "border-neutral-900 bg-white shadow-sm ring-1 ring-neutral-900"
-                : "border-[#E2DFD8] bg-[#F4F1EA] hover:bg-white text-neutral-600"
+                ? "border-neutral-900 bg-white shadow-2xs ring-1 ring-neutral-900"
+                : "border-[#E2DFD8] bg-[#F4F1EB] hover:bg-white text-neutral-600"
             }`}
           >
-            <div className={`flex size-8 shrink-0 items-center justify-center rounded-lg font-bold text-xs ${
-              activeStep === 3 ? "bg-neutral-900 text-white" : "bg-[#E5E2DA] text-neutral-700"
-            }`}>
+            <div
+              className={`flex size-8 shrink-0 items-center justify-center rounded-xl font-bold text-xs ${
+                activeStep === 3 ? "bg-neutral-900 text-white" : "bg-[#E5E2DA] text-neutral-700"
+              }`}
+            >
               3
             </div>
             <div>
-              <div className="text-sm font-bold text-neutral-900">Access & Export</div>
-              <div className="text-xs text-neutral-500">Dated Excel & REST API</div>
+              <div className="text-sm font-bold text-neutral-900">AI Call Preparation</div>
+              <div className="text-xs text-neutral-500 mt-0.5">Personalized pitch & script</div>
+            </div>
+          </button>
+
+          {/* Step 4 */}
+          <button
+            type="button"
+            onClick={() => setActiveStep(4)}
+            className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition-all cursor-pointer ${
+              activeStep === 4
+                ? "border-neutral-900 bg-white shadow-2xs ring-1 ring-neutral-900"
+                : "border-[#E2DFD8] bg-[#F4F1EB] hover:bg-white text-neutral-600"
+            }`}
+          >
+            <div
+              className={`flex size-8 shrink-0 items-center justify-center rounded-xl font-bold text-xs ${
+                activeStep === 4 ? "bg-neutral-900 text-white" : "bg-[#E5E2DA] text-neutral-700"
+              }`}
+            >
+              4
+            </div>
+            <div>
+              <div className="text-sm font-bold text-neutral-900">Nurture & Close</div>
+              <div className="text-xs text-neutral-500 mt-0.5">Pipeline & ROI Analytics</div>
             </div>
           </button>
         </div>
 
-        {/* Step Content Card */}
-        <div className="mt-6 max-w-4xl mx-auto rounded-2xl border border-[#E2DFD8] bg-white p-6 sm:p-8 shadow-sm">
+        {/* Step Detail Display */}
+        <div className="mt-8 max-w-5xl mx-auto rounded-3xl border border-[#E2DFD8] bg-white p-6 sm:p-8 shadow-xs">
           <AnimatePresence mode="wait">
-            {/* Step 1 Content */}
             {activeStep === 1 && (
               <motion.div
                 key="step-1"
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.25 }}
-                className="space-y-6"
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.2 }}
+                className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
               >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-lg font-bold text-neutral-900">
-                      Step 1: Point your forms to LeadHub
-                    </h3>
-                    <p className="text-xs sm:text-sm text-neutral-600 mt-1">
-                      Choose any channel to generate a dedicated, rate-limited webhook endpoint.
-                    </p>
+                <div className="lg:col-span-6 space-y-4">
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50/70 px-3 py-1 text-xs font-bold text-indigo-800">
+                    <Zap className="size-3.5" />
+                    <span>Real-Time Ingestion Engine</span>
                   </div>
-
-                  {/* Channel picker */}
-                  <div className="flex rounded-lg border border-[#E2DFD8] bg-[#FAF8F5] p-1 self-start">
-                    <button
-                      onClick={() => setSelectedChannel("webhook")}
-                      className={`rounded-md px-3 py-1 text-xs font-medium transition-all ${
-                        selectedChannel === "webhook" ? "bg-white text-neutral-900 shadow-xs" : "text-neutral-600 hover:text-neutral-900"
-                      }`}
-                    >
-                      Website Form
-                    </button>
-                    <button
-                      onClick={() => setSelectedChannel("gforms")}
-                      className={`rounded-md px-3 py-1 text-xs font-medium transition-all ${
-                        selectedChannel === "gforms" ? "bg-white text-neutral-900 shadow-xs" : "text-neutral-600 hover:text-neutral-900"
-                      }`}
-                    >
-                      Google Forms
-                    </button>
-                    <button
-                      onClick={() => setSelectedChannel("meta")}
-                      className={`rounded-md px-3 py-1 text-xs font-medium transition-all ${
-                        selectedChannel === "meta" ? "bg-white text-neutral-900 shadow-xs" : "text-neutral-600 hover:text-neutral-900"
-                      }`}
-                    >
-                      Meta Ads
-                    </button>
-                  </div>
+                  <h3 className="text-2xl font-extrabold tracking-tight text-neutral-900">
+                    Sub-second webhook capture across all your advertising channels.
+                  </h3>
+                  <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed">
+                    Connect your Facebook Ad Account, Instagram Lead Ads, Google Forms, Microsoft Forms, and website forms in 60 seconds. Inbound leads are instantly verified, normalized into clean phone and email columns, and stripped of duplicates.
+                  </p>
+                  <ul className="space-y-2 text-xs font-semibold text-neutral-700">
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 className="size-4 text-emerald-600" />
+                      <span>Zero lost leads — real-time webhook listener with retry fallbacks.</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 className="size-4 text-emerald-600" />
+                      <span>Deduplication prevents double-calling repeat inquiries.</span>
+                    </li>
+                  </ul>
                 </div>
 
-                {/* Dynamic Configuration Box */}
-                <div className="rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-5">
-                  {selectedChannel === "webhook" && (
-                    <div className="space-y-3 text-xs">
-                      <div className="font-semibold text-neutral-800">Your Generated Webhook Endpoint:</div>
-                      <div className="flex items-center gap-2 rounded-lg border border-[#E2DFD8] bg-white p-2.5 font-mono text-xs text-neutral-800">
-                        <span className="flex-1 truncate">https://crm.yourdomain.com/api/hooks/lh_src_92k398a</span>
-                        <span className="rounded bg-neutral-100 px-2 py-0.5 text-[11px] font-sans font-medium text-neutral-600">Active</span>
-                      </div>
-                      <p className="text-neutral-500 text-[11px]">
-                        Point any HTML form POST, WordPress plugin, or custom fetch() request to this URL. CORS and rate limiting are handled automatically.
-                      </p>
+                <div className="lg:col-span-6 rounded-2xl border border-[#ECE9E2] bg-[#FAF8F5] p-5 space-y-3">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block">
+                    Supported Omnichannel Channels
+                  </span>
+                  <div className="space-y-2">
+                    <div className="rounded-xl border border-[#E2DFD8] bg-white p-3 flex items-center justify-between text-xs">
+                      <span className="font-semibold text-neutral-900 flex items-center gap-2">
+                        <span className="size-2 rounded-full bg-emerald-500" />
+                        Meta Ads (Instagram & Facebook)
+                      </span>
+                      <span className="font-mono text-[10px] text-neutral-500">Live Graph API</span>
                     </div>
-                  )}
-
-                  {selectedChannel === "gforms" && (
-                    <div className="space-y-3 text-xs">
-                      <div className="font-semibold text-neutral-800">Google Apps Script Integration:</div>
-                      <div className="rounded-lg border border-[#E2DFD8] bg-white p-3 font-mono text-[11px] text-neutral-700 overflow-x-auto">
-{`function onFormSubmit(e) {
-  UrlFetchApp.fetch("https://crm.yourdomain.com/api/hooks/lh_src_92k398a", {
-    method: "post",
-    contentType: "application/json",
-    payload: JSON.stringify(e.response.getItemResponses())
-  });
-}`}
-                      </div>
-                      <p className="text-neutral-500 text-[11px]">
-                        Paste once in your Google Form&apos;s Apps Script editor. Every form submission streams directly to your dashboard.
-                      </p>
+                    <div className="rounded-xl border border-[#E2DFD8] bg-white p-3 flex items-center justify-between text-xs">
+                      <span className="font-semibold text-neutral-900 flex items-center gap-2">
+                        <span className="size-2 rounded-full bg-emerald-500" />
+                        Google Ads & Google Forms
+                      </span>
+                      <span className="font-mono text-[10px] text-neutral-500">Apps Script Hook</span>
                     </div>
-                  )}
-
-                  {selectedChannel === "meta" && (
-                    <div className="space-y-3 text-xs">
-                      <div className="font-semibold text-neutral-800">Meta Graph API Webhook:</div>
-                      <div className="rounded-lg border border-[#E2DFD8] bg-white p-3 text-neutral-700">
-                        <div className="flex items-center justify-between py-1 border-b border-neutral-100">
-                          <span className="font-medium">Webhook Subscription:</span>
-                          <span className="font-mono text-emerald-700 font-semibold">Subscribed to leadgen</span>
-                        </div>
-                        <div className="flex items-center justify-between py-1 pt-2">
-                          <span className="font-medium">Token Security:</span>
-                          <span className="font-mono text-neutral-600">AES-256-GCM Encrypted</span>
-                        </div>
-                      </div>
-                      <p className="text-neutral-500 text-[11px]">
-                        Facebook & Instagram leads are fetched through verified Graph API calls instantly upon ad click.
-                      </p>
+                    <div className="rounded-xl border border-[#E2DFD8] bg-white p-3 flex items-center justify-between text-xs">
+                      <span className="font-semibold text-neutral-900 flex items-center gap-2">
+                        <span className="size-2 rounded-full bg-emerald-500" />
+                        Microsoft Forms & Website Forms
+                      </span>
+                      <span className="font-mono text-[10px] text-neutral-500">Universal Endpoint</span>
                     </div>
-                  )}
+                  </div>
                 </div>
               </motion.div>
             )}
 
-            {/* Step 2 Content */}
             {activeStep === 2 && (
               <motion.div
                 key="step-2"
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.25 }}
-                className="space-y-6"
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.2 }}
+                className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
               >
-                <div>
-                  <h3 className="text-lg font-bold text-neutral-900">
-                    Step 2: Intelligent Heuristic Field Cleaning
+                <div className="lg:col-span-6 space-y-4">
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50/70 px-3 py-1 text-xs font-bold text-amber-800">
+                    <PhoneCall className="size-3.5" />
+                    <span>Prioritized Telecaller Dialer Queue</span>
+                  </div>
+                  <h3 className="text-2xl font-extrabold tracking-tight text-neutral-900">
+                    Telecallers dial with clear priority instead of messy spreadsheets.
                   </h3>
-                  <p className="text-xs sm:text-sm text-neutral-600 mt-1">
-                    Forms use different naming schemes. LeadHub standardizes them into unified columns with zero data loss.
+                  <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed">
+                    Leads are automatically assigned via round-robin to active telecallers. Telecallers open their workspace to see who to call first: Overdue callbacks, Due Today reminders, then fresh uncontacted leads.
                   </p>
+                  <ul className="space-y-2 text-xs font-semibold text-neutral-700">
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 className="size-4 text-emerald-600" />
+                      <span>Data Privacy: Masked phone numbers protect customer details.</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 className="size-4 text-emerald-600" />
+                      <span>Full lead maintenance: Edit names, alternate numbers, and internal notes.</span>
+                    </li>
+                  </ul>
                 </div>
 
-                {/* Interactive Phone Formatter Tester */}
-                <div className="rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-5 space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-neutral-800">Test the Normalizer with any sample phone format:</span>
-                    <div className="flex gap-2 text-xs">
-                      <button
-                        onClick={() => setTestPhone("(415) 890-2134")}
-                        className="rounded border border-[#D8D5CD] bg-white px-2 py-0.5 text-neutral-700 hover:bg-neutral-50"
-                      >
-                        USA
-                      </button>
-                      <button
-                        onClick={() => setTestPhone("+91 98201 54321")}
-                        className="rounded border border-[#D8D5CD] bg-white px-2 py-0.5 text-neutral-700 hover:bg-neutral-50"
-                      >
-                        India
-                      </button>
-                      <button
-                        onClick={() => setTestPhone("+44 20 7946 0912")}
-                        className="rounded border border-[#D8D5CD] bg-white px-2 py-0.5 text-neutral-700 hover:bg-neutral-50"
-                      >
-                        UK
-                      </button>
+                <div className="lg:col-span-6 rounded-2xl border border-[#ECE9E2] bg-[#FAF8F5] p-5 space-y-3">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block">
+                    Daily Telecaller Priority Flow
+                  </span>
+                  <div className="space-y-2 text-xs">
+                    <div className="rounded-xl border border-red-200 bg-red-50/70 p-3 flex items-center justify-between">
+                      <span className="font-bold text-red-800">1. Overdue Callbacks</span>
+                      <span className="text-[10px] font-semibold text-red-600 uppercase">Immediate Action</span>
                     </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                    <div className="rounded-lg border border-[#E2DFD8] bg-white p-3">
-                      <span className="text-[11px] font-bold uppercase text-neutral-500">Inbound Form Input:</span>
-                      <div className="mt-2">
-                        <input
-                          type="text"
-                          value={testPhone}
-                          onChange={(e) => setTestPhone(e.target.value)}
-                          className="w-full rounded border border-[#D8D5CD] px-2.5 py-1.5 font-mono text-xs text-neutral-900 outline-none"
-                        />
-                      </div>
-                      <span className="text-[11px] text-neutral-400 mt-1 block">Type any phone format above to test</span>
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 flex items-center justify-between">
+                      <span className="font-bold text-amber-800">2. Due Today Reminders</span>
+                      <span className="text-[10px] font-semibold text-amber-600 uppercase">Scheduled Window</span>
                     </div>
-
-                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 flex flex-col justify-between">
-                      <span className="text-[11px] font-bold uppercase text-emerald-800">Clean Standardized Result:</span>
-                      <div className="mt-2 font-mono text-sm font-bold text-emerald-950">
-                        {testPhone.replace(/[^0-9+]/g, "").startsWith("+")
-                          ? testPhone.replace(/[^0-9+]/g, "")
-                          : `+1${testPhone.replace(/[^0-9]/g, "")}`}
-                      </div>
-                      <span className="text-[11px] text-emerald-700 mt-1 block">Formatted as text (safe for Excel & WhatsApp dispatch)</span>
+                    <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-3 flex items-center justify-between">
+                      <span className="font-bold text-neutral-900">3. Fresh Uncontacted Leads</span>
+                      <span className="text-[10px] font-semibold text-neutral-600 uppercase">Sub-5-Min Dial</span>
                     </div>
                   </div>
                 </div>
               </motion.div>
             )}
 
-            {/* Step 3 Content */}
             {activeStep === 3 && (
               <motion.div
                 key="step-3"
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.25 }}
-                className="space-y-6"
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.2 }}
+                className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
               >
-                <div>
-                  <h3 className="text-lg font-bold text-neutral-900">
-                    Step 3: Instant Dashboard, Excel & API
+                <div className="lg:col-span-6 space-y-4">
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-violet-200 bg-violet-50/70 px-3 py-1 text-xs font-bold text-violet-800">
+                    <Sparkles className="size-3.5" />
+                    <span>Gemini AI Pitch Assistant</span>
+                  </div>
+                  <h3 className="text-2xl font-extrabold tracking-tight text-neutral-900">
+                    Never let a telecaller stammer or guess what to say again.
                   </h3>
-                  <p className="text-xs sm:text-sm text-neutral-600 mt-1">
-                    Every lead is accessible through your secure dashboard, downloadable in 1 click, or queryable via API.
+                  <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed">
+                    Before dialing, Gemini AI analyzes your company profile, what services you sell, and previous call notes to generate a tailor-made opening line, high-impact value points, and objection responses in real time.
                   </p>
+                  <ul className="space-y-2 text-xs font-semibold text-neutral-700">
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 className="size-4 text-emerald-600" />
+                      <span>One-click copy for objection handling and talking points.</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 className="size-4 text-emerald-600" />
+                      <span>AI WhatsApp & Email follow-up composer for instant post-call quotes.</span>
+                    </li>
+                  </ul>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                  {/* Excel Box */}
-                  <div className="rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-5 space-y-3">
-                    <div className="flex items-center gap-2 text-sm font-bold text-neutral-900">
-                      <FileSpreadsheet className="size-4 text-emerald-700" />
-                      <span>Multi-Tab Excel Generation</span>
-                    </div>
-                    <p className="text-neutral-600 text-xs leading-relaxed">
-                      Exports include frozen headers, automated column sizing, clean plain-text phone numbers, and a daily aggregate summary sheet.
+                <div className="lg:col-span-6 rounded-2xl border border-[#ECE9E2] bg-[#FAF8F5] p-5 space-y-3 font-sans text-xs">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-violet-800 flex items-center gap-1">
+                    <Sparkles className="size-3" /> Live Script Breakdown
+                  </span>
+                  <div className="space-y-2 bg-white rounded-xl border border-[#E2DFD8] p-4 text-neutral-800 leading-relaxed">
+                    <p>
+                      <strong className="text-neutral-900">Opening:</strong> &ldquo;Hi Michael, calling from ABC Agency regarding your MS Forms enterprise request...&rdquo;
                     </p>
-                    <div className="pt-2">
-                      <span className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-300 bg-white px-3 py-1.5 font-medium text-neutral-800 shadow-2xs">
-                        <Download className="size-3.5" />
-                        <span>Download .xlsx sample</span>
-                      </span>
-                    </div>
+                    <p>
+                      <strong className="text-neutral-900">Talking Points:</strong> Clarify current marketing bottleneck &amp; offer a 30-day proof of concept.
+                    </p>
+                    <p>
+                      <strong className="text-neutral-900">Rebuttal (&quot;Price too high&quot;):</strong> Break down cost per acquired customer vs current ad spend.
+                    </p>
                   </div>
+                </div>
+              </motion.div>
+            )}
 
-                  {/* API Box */}
-                  <div className="rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-5 space-y-3">
-                    <div className="flex items-center gap-2 text-sm font-bold text-neutral-900">
-                      <Terminal className="size-4 text-indigo-700" />
-                      <span>REST API & Webhooks</span>
+            {activeStep === 4 && (
+              <motion.div
+                key="step-4"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.2 }}
+                className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
+              >
+                <div className="lg:col-span-6 space-y-4">
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/70 px-3 py-1 text-xs font-bold text-emerald-800">
+                    <TrendingUp className="size-3.5" />
+                    <span>Visual Pipeline & ROI Tracking</span>
+                  </div>
+                  <h3 className="text-2xl font-extrabold tracking-tight text-neutral-900">
+                    Track conversion stages and telecaller performance in real time.
+                  </h3>
+                  <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed">
+                    Every call outcome updates your funnel immediately. Log outcomes like <em>Connected</em>, <em>Callback Requested</em>, or <em>Converted</em>. Group leads into special offer campaigns and monitor telecaller leaderboards.
+                  </p>
+                  <ul className="space-y-2 text-xs font-semibold text-neutral-700">
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 className="size-4 text-emerald-600" />
+                      <span>7-stage visual pipeline: New → Attempted → Contacted → Follow-Up → Converted.</span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <CheckCircle2 className="size-4 text-emerald-600" />
+                      <span>Executive Call Reports: connection rate, dials/day, and first-call response time.</span>
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="lg:col-span-6 rounded-2xl border border-[#ECE9E2] bg-[#FAF8F5] p-5 space-y-3">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block">
+                    Pipeline Stages
+                  </span>
+                  <div className="grid grid-cols-2 gap-2 text-xs font-bold">
+                    <div className="rounded-xl border border-[#E2DFD8] bg-white p-3">
+                      <span className="text-[10px] text-neutral-400 block font-normal">Stage 1</span>
+                      NEW
                     </div>
-                    <p className="text-neutral-600 text-xs leading-relaxed">
-                      Issue scoped API keys for your sales team, internal CRM sync, or custom workflows with granular date filters.
-                    </p>
-                    <div className="rounded border border-[#E2DFD8] bg-white p-2 font-mono text-[11px] text-neutral-700">
-                      GET /api/v1/leads?format=json
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-900">
+                      <span className="text-[10px] text-amber-600 block font-normal">Stage 2</span>
+                      ATTEMPTED
+                    </div>
+                    <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-blue-900">
+                      <span className="text-[10px] text-blue-600 block font-normal">Stage 3</span>
+                      CONTACTED
+                    </div>
+                    <div className="rounded-xl border border-violet-200 bg-violet-50 p-3 text-violet-900">
+                      <span className="text-[10px] text-violet-600 block font-normal">Stage 4</span>
+                      FOLLOW UP
+                    </div>
+                    <div className="col-span-2 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-emerald-900 text-center">
+                      <span className="text-[10px] text-emerald-700 block font-normal">Stage 5 (Closed Won)</span>
+                      CONVERTED 🎉
                     </div>
                   </div>
                 </div>

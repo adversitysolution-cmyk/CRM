@@ -10,9 +10,9 @@ import { CtaSection } from "@/components/landing/cta-section"
 import { Footer } from "@/components/landing/footer"
 
 export const metadata: Metadata = {
-  title: "LeadHub CRM — Unified Real-Time Lead Collection & Normalization",
+  title: "LeadHub CRM — AI-Powered Telecaller CRM & Omnichannel Lead Capture",
   description:
-    "Aggregates Meta Ads, Google Forms, Microsoft Forms, Google Ads, and website forms into a single real-time inbox. Auto-normalized, exportable to Excel, and developer API-ready.",
+    "Stream real-time leads from Meta (Instagram & Facebook), Google Ads, and forms directly into prioritized telecaller queues with instant Gemini AI call scripts and conversion tracking.",
 }
 
 export default function LandingPage() {

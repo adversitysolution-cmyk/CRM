@@ -35,22 +35,22 @@ export function Navbar() {
             How it works
           </a>
           <a
+            href="#features"
+            className="text-sm font-medium text-neutral-600 transition-colors hover:text-neutral-950"
+          >
+            Telecaller &amp; AI
+          </a>
+          <a
             href="#integrations"
             className="text-sm font-medium text-neutral-600 transition-colors hover:text-neutral-950"
           >
             Integrations
           </a>
           <a
-            href="#features"
+            href="#comparison"
             className="text-sm font-medium text-neutral-600 transition-colors hover:text-neutral-950"
           >
-            Features
-          </a>
-          <a
-            href="#api"
-            className="text-sm font-medium text-neutral-600 transition-colors hover:text-neutral-950"
-          >
-            API
+            Why LeadHub
           </a>
         </nav>
 
@@ -98,6 +98,13 @@ export function Navbar() {
               How it works
             </a>
             <a
+              href="#features"
+              onClick={() => setMobileMenuOpen(false)}
+              className="text-base font-medium text-neutral-700 hover:text-neutral-950"
+            >
+              Telecaller &amp; AI
+            </a>
+            <a
               href="#integrations"
               onClick={() => setMobileMenuOpen(false)}
               className="text-base font-medium text-neutral-700 hover:text-neutral-950"
@@ -105,18 +112,11 @@ export function Navbar() {
               Integrations
             </a>
             <a
-              href="#features"
+              href="#comparison"
               onClick={() => setMobileMenuOpen(false)}
               className="text-base font-medium text-neutral-700 hover:text-neutral-950"
             >
-              Features
-            </a>
-            <a
-              href="#api"
-              onClick={() => setMobileMenuOpen(false)}
-              className="text-base font-medium text-neutral-700 hover:text-neutral-950"
-            >
-              API
+              Why LeadHub
             </a>
             <div className="pt-4 border-t border-[#E7E5E0] flex flex-col gap-3">
               <Link

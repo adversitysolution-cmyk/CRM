@@ -5,17 +5,17 @@ import { XCircle, CheckCircle2 } from "lucide-react"
 
 export function ComparisonSection() {
   return (
-    <section className="py-14 sm:py-16 border-t border-[#E7E5E0] bg-[#FAF8F5]">
+    <section id="comparison" className="py-14 sm:py-18 border-t border-[#E7E5E0] bg-[#FAF8F5]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-3xl text-center">
-          <span className="text-xs font-bold uppercase tracking-wider text-indigo-700">
+          <span className="text-xs font-bold uppercase tracking-wider text-violet-800">
             Efficiency Comparison
           </span>
           <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-neutral-900 sm:text-4xl">
-            Why Teams Move to LeadHub
+            Why High-Growth Sales Teams Choose LeadHub
           </h2>
           <p className="mt-3 text-sm sm:text-base text-neutral-600">
-            Compare manual spreadsheet tracking against a centralized, automated lead hub.
+            Compare manual spreadsheet chaos against an AI-powered, prioritized telecalling CRM.
           </p>
         </div>
 
@@ -30,20 +30,24 @@ export function ComparisonSection() {
 
             <ul className="mt-5 space-y-3.5 text-xs sm:text-sm text-neutral-700">
               <li className="flex items-start gap-2.5">
-                <span className="font-bold text-rose-600">—</span>
-                <span>Meta Lead Ads sit waiting in Facebook Ads Manager until someone manually downloads CSVs.</span>
+                <span className="font-bold text-rose-600 shrink-0">—</span>
+                <span>Meta and web form leads wait hours in ad managers or emails until someone manually downloads a CSV.</span>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="font-bold text-rose-600">—</span>
-                <span>Google Forms and website inquiries land in disparate inboxes and get lost or delayed.</span>
+                <span className="font-bold text-rose-600 shrink-0">—</span>
+                <span>Telecallers dial randomly without knowing who was promised a callback today or who is overdue.</span>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="font-bold text-rose-600">—</span>
-                <span>Phone numbers corrupted into scientific notation (<code>+1.415E+09</code>) when opened in Excel.</span>
+                <span className="font-bold text-rose-600 shrink-0">—</span>
+                <span>Telecallers guess what to say on the phone and fail to counter common customer objections.</span>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="font-bold text-rose-600">—</span>
-                <span>Third-party automation tools break frequently and charge expensive recurring task fees.</span>
+                <span className="font-bold text-rose-600 shrink-0">—</span>
+                <span>Follow-up messages are typed manually from personal phones with no tracking or record.</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <span className="font-bold text-rose-600 shrink-0">—</span>
+                <span>Management has zero visibility into daily dials, connection rates, or who is actually closing deals.</span>
               </li>
             </ul>
           </div>
@@ -52,25 +56,29 @@ export function ComparisonSection() {
           <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 sm:p-7 shadow-xs">
             <div className="flex items-center gap-2 text-neutral-900 text-sm font-bold uppercase tracking-wider">
               <CheckCircle2 className="size-4 text-neutral-900" />
-              <span>With LeadHub (Unified Command)</span>
+              <span>With LeadHub (AI-Powered Command)</span>
             </div>
 
             <ul className="mt-5 space-y-3.5 text-xs sm:text-sm text-neutral-800">
               <li className="flex items-start gap-2.5">
-                <span className="font-bold text-neutral-900">✓</span>
-                <span>Instant real-time capture from Meta, Google Forms, Google Ads, Microsoft Forms, and Webhooks.</span>
+                <span className="font-bold text-neutral-900 shrink-0">✓</span>
+                <span>Sub-second lead streaming from Meta (Instagram &amp; Facebook), Google, and forms into active queues.</span>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="font-bold text-neutral-900">✓</span>
-                <span>Automatic field normalization standardizes names, emails, and E.164 phone numbers with zero data loss.</span>
+                <span className="font-bold text-neutral-900 shrink-0">✓</span>
+                <span>Prioritized daily queue: Overdue callbacks first, scheduled reminders for today, and fresh inquiries.</span>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="font-bold text-neutral-900">✓</span>
-                <span>Professional Excel export with preserved text formatting, multi-tab summary sheets, and zero corruption.</span>
+                <span className="font-bold text-neutral-900 shrink-0">✓</span>
+                <span>Instant Gemini AI call scripts tailored to your company description and customer notes with objection handling.</span>
               </li>
               <li className="flex items-start gap-2.5">
-                <span className="font-bold text-neutral-900">✓</span>
-                <span>Self-contained, fast, and 100% tenant-isolated with unlimited leads and team access.</span>
+                <span className="font-bold text-neutral-900 shrink-0">✓</span>
+                <span>1-click WhatsApp and Email AI drafts sent straight from the lead card immediately after calls.</span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <span className="font-bold text-neutral-900 shrink-0">✓</span>
+                <span>Live executive call reports: daily dials, connection rate %, response times, and conversion leaderboards.</span>
               </li>
             </ul>
           </div>
