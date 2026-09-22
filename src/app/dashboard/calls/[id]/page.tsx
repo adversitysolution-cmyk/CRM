@@ -13,7 +13,7 @@ import { ActivityTimeline } from "@/components/calls/activity-timeline"
 import { maskPhone } from "@/lib/mask"
 import { formatDistanceToNow } from "date-fns"
 
-export const metadata: Metadata = { title: "Call Lead" }
+export const metadata: Metadata = { title: "Lead" }
 
 export default async function CallLeadPage({ params }: { params: Promise<{ id: string }> }) {
   const { organization, user, membership } = await requireOrg()
@@ -23,9 +23,14 @@ export default async function CallLeadPage({ params }: { params: Promise<{ id: s
   if (!lead) notFound()
 
   const canManageAll = membership.role === "OWNER" || membership.role === "ADMIN"
+  const isTelecaller = membership.role === "TELECALLER"
   const isOwnLead = lead.assignedToId === user.id
   if (!canManageAll && !isOwnLead) notFound()
 
+  // Only the assigned telecaller works the lead (calls, messages, logs outcomes).
+  // Owners/admins get a read-only history and can reassign, but don't call/message —
+  // that's the telecaller's job, not something the workspace itself does.
+  const canOperate = isTelecaller && isOwnLead
   const canSeeRawPhone = canManageAll
   const telecallers = canManageAll ? await getTelecallersForOrg(organization.id) : []
   const dataFields = Object.entries(lead.data as Record<string, unknown>).filter(
@@ -70,52 +75,78 @@ export default async function CallLeadPage({ params }: { params: Promise<{ id: s
         )}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-5">
-        <div className="lg:col-span-3 space-y-6">
-          <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-base font-bold text-neutral-900">Log a call</h3>
-              <div className="w-40">
-                <CallLeadButton leadId={lead.id} hasPhone={Boolean(lead.phone)} />
-              </div>
-            </div>
-            <LogCallForm leadId={lead.id} />
-          </div>
-
-          <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
-            <h3 className="text-base font-bold text-neutral-900 mb-4">Activity</h3>
-            <ActivityTimeline callLogs={lead.callLogs} messages={lead.messages} />
-          </div>
-        </div>
-
-        <div className="lg:col-span-2 space-y-6">
-          <AiScriptPanel leadId={lead.id} initialScript={lead.aiScript} />
-
-          <MessageLeadPanel leadId={lead.id} hasPhone={Boolean(lead.phone)} hasEmail={Boolean(lead.email)} />
-
-          <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
-            <h3 className="text-base font-bold text-neutral-900 mb-3">Lead details</h3>
-            <dl className="space-y-2 text-xs">
-              <div className="flex justify-between">
-                <dt className="text-neutral-500">Source</dt>
-                <dd className="font-semibold text-neutral-900">{lead.sourceName}</dd>
-              </div>
-              <div className="flex justify-between">
-                <dt className="text-neutral-500">Assigned to</dt>
-                <dd className="font-semibold text-neutral-900 flex items-center gap-1">
-                  <UserIcon className="size-3" /> {lead.assignedTo?.name ?? "Unassigned"}
-                </dd>
-              </div>
-              {dataFields.map(([key, value]) => (
-                <div key={key} className="flex justify-between gap-3">
-                  <dt className="text-neutral-500 truncate">{key}</dt>
-                  <dd className="font-semibold text-neutral-900 text-right truncate">{String(value)}</dd>
+      {canOperate ? (
+        <div className="grid gap-6 lg:grid-cols-5">
+          <div className="lg:col-span-3 space-y-6">
+            <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-base font-bold text-neutral-900">Log a call</h3>
+                <div className="w-40">
+                  <CallLeadButton leadId={lead.id} hasPhone={Boolean(lead.phone)} />
                 </div>
-              ))}
-            </dl>
+              </div>
+              <LogCallForm leadId={lead.id} />
+            </div>
+
+            <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
+              <h3 className="text-base font-bold text-neutral-900 mb-4">Activity</h3>
+              <ActivityTimeline callLogs={lead.callLogs} messages={lead.messages} />
+            </div>
+          </div>
+
+          <div className="lg:col-span-2 space-y-6">
+            <AiScriptPanel leadId={lead.id} initialScript={lead.aiScript} />
+
+            <MessageLeadPanel leadId={lead.id} hasPhone={Boolean(lead.phone)} hasEmail={Boolean(lead.email)} />
+
+            <LeadDetailsCard lead={lead} dataFields={dataFields} />
           </div>
         </div>
-      </div>
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-5">
+          <div className="lg:col-span-3">
+            <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
+              <h3 className="text-base font-bold text-neutral-900 mb-4">Activity</h3>
+              <ActivityTimeline callLogs={lead.callLogs} messages={lead.messages} />
+            </div>
+          </div>
+          <div className="lg:col-span-2">
+            <LeadDetailsCard lead={lead} dataFields={dataFields} />
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function LeadDetailsCard({
+  lead,
+  dataFields,
+}: {
+  lead: { sourceName: string; assignedTo: { name: string } | null }
+  dataFields: [string, unknown][]
+}) {
+  return (
+    <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
+      <h3 className="text-base font-bold text-neutral-900 mb-3">Lead details</h3>
+      <dl className="space-y-2 text-xs">
+        <div className="flex justify-between">
+          <dt className="text-neutral-500">Source</dt>
+          <dd className="font-semibold text-neutral-900">{lead.sourceName}</dd>
+        </div>
+        <div className="flex justify-between">
+          <dt className="text-neutral-500">Assigned to</dt>
+          <dd className="font-semibold text-neutral-900 flex items-center gap-1">
+            <UserIcon className="size-3" /> {lead.assignedTo?.name ?? "Unassigned"}
+          </dd>
+        </div>
+        {dataFields.map(([key, value]) => (
+          <div key={key} className="flex justify-between gap-3">
+            <dt className="text-neutral-500 truncate">{key}</dt>
+            <dd className="font-semibold text-neutral-900 text-right truncate">{String(value)}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   )
 }

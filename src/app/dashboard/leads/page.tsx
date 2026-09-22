@@ -4,10 +4,12 @@ import { Inbox, SearchX } from "lucide-react"
 import { requireOrg, requireNonTelecaller } from "@/lib/auth"
 import { listLeadsPage } from "@/lib/queries/leads"
 import { listSourcesForOrg } from "@/lib/queries/sources"
+import { getTelecallersForOrg, getUnassignedLeadCount } from "@/lib/queries/calls"
 import { formatInZone } from "@/lib/timezone"
 import { LeadsFilterBar } from "@/components/leads/filter-bar"
 import { LeadsTable, type LeadRow } from "@/components/leads/leads-table"
 import { AutoRefresh } from "@/components/leads/auto-refresh"
+import { AssignUnassignedButton } from "@/components/calls/assign-unassigned-button"
 import { EmptyState } from "@/components/empty-state"
 import { Button } from "@/components/ui/button"
 import {
@@ -30,6 +32,7 @@ export default async function LeadsPage({
 }) {
   const { organization, membership } = await requireOrg()
   requireNonTelecaller(membership)
+  const canReassign = membership.role === "OWNER" || membership.role === "ADMIN"
   const params = await searchParams
 
   const q = typeof params.q === "string" ? params.q : undefined
@@ -41,9 +44,11 @@ export default async function LeadsPage({
   const filters = { q, source, from, to }
   const hasFilters = !!(q || source || from || to)
 
-  const [{ leads, total }, sources] = await Promise.all([
+  const [{ leads, total }, sources, telecallers, unassignedCount] = await Promise.all([
     listLeadsPage({ organizationId: organization.id, timeZone: organization.timezone, filters, page, pageSize: PAGE_SIZE }),
     listSourcesForOrg(organization.id),
+    canReassign ? getTelecallersForOrg(organization.id) : Promise.resolve([]),
+    canReassign ? getUnassignedLeadCount(organization.id) : Promise.resolve(0),
   ])
 
   const rows: LeadRow[] = leads.map((lead) => ({
@@ -55,6 +60,8 @@ export default async function LeadsPage({
     sourceName: lead.sourceName,
     sourceType: lead.sourceType,
     data: lead.data as Record<string, unknown>,
+    stage: lead.stage,
+    assignedTo: lead.assignedTo,
   }))
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
@@ -64,11 +71,24 @@ export default async function LeadsPage({
   return (
     <div className="space-y-6">
       <AutoRefresh />
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-neutral-900">Leads Pipeline</h1>
-        <p className="text-xs sm:text-sm text-neutral-600 mt-1">
-          Real-time lead inbox across all connected channels.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-neutral-900">Leads Pipeline</h1>
+          <p className="text-xs sm:text-sm text-neutral-600 mt-1">
+            Real-time lead inbox, pipeline stage, and telecaller assignment across all connected channels.
+          </p>
+        </div>
+        {canReassign && (
+          <div className="flex items-center gap-2">
+            <AssignUnassignedButton count={unassignedCount} />
+            <Link
+              href="/dashboard/calls/reports"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#D8D5CD] bg-white px-3 py-2 text-xs font-semibold text-neutral-800 shadow-2xs hover:bg-[#F2EFE9] transition-colors"
+            >
+              Call reports
+            </Link>
+          </div>
+        )}
       </div>
 
       <LeadsFilterBar sources={sources.map((s) => ({ id: s.id, name: s.name }))} />
@@ -100,7 +120,11 @@ export default async function LeadsPage({
       ) : (
         <>
           <div className="overflow-hidden rounded-2xl border border-[#E2DFD8] bg-white shadow-2xs">
-            <LeadsTable leads={rows} />
+            <LeadsTable
+              leads={rows}
+              canReassign={canReassign}
+              telecallers={telecallers.map((t) => ({ id: t.userId, name: t.user.name }))}
+            />
           </div>
           <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
             <p className="text-muted-foreground text-sm">

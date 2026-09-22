@@ -39,7 +39,6 @@ import { logOut } from "@/actions/auth"
 const STAFF_NAV_ITEMS = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/leads", label: "Leads", icon: Users },
-  { href: "/dashboard/calls", label: "Call Center", icon: PhoneCall },
   { href: "/dashboard/calls/reports", label: "Call Reports", icon: BarChart3 },
   { href: "/dashboard/sources", label: "Sources", icon: Radio },
   { href: "/dashboard/api-keys", label: "API keys", icon: KeyRound },

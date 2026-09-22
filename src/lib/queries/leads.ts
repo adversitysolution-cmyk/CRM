@@ -49,8 +49,9 @@ export async function listLeadsPage({
   const where = buildWhere(organizationId, filters, timeZone)
   const [leads, total] = await Promise.all([
     prisma.lead.findMany({
+      relationLoadStrategy: "join",
       where,
-      include: { source: true },
+      include: { source: true, assignedTo: { select: { id: true, name: true } } },
       orderBy: [{ receivedAt: "desc" }, { id: "desc" }],
       skip: (page - 1) * pageSize,
       take: pageSize,
