@@ -16,6 +16,19 @@ const envSchema = z.object({
 export type Env = z.infer<typeof envSchema>
 
 function loadEnv(): Env {
+  if (process.env.SKIP_ENV_VALIDATION === "true" || process.env.SKIP_ENV_VALIDATION === "1") {
+    return {
+      DATABASE_URL: process.env.DATABASE_URL || "postgresql://dummy:dummy@localhost:5432/dummy",
+      DATABASE_URL_TEST: process.env.DATABASE_URL_TEST,
+      APP_URL: process.env.APP_URL || "https://crm.dotspeaks.com",
+      ENCRYPTION_KEY: process.env.ENCRYPTION_KEY || "0000000000000000000000000000000000000000000000000000000000000000",
+      META_APP_SECRET: process.env.META_APP_SECRET || "",
+      META_VERIFY_TOKEN: process.env.META_VERIFY_TOKEN || "",
+      META_GRAPH_VERSION: process.env.META_GRAPH_VERSION || "v23.0",
+      NODE_ENV: (process.env.NODE_ENV === "production" || process.env.NODE_ENV === "test" ? process.env.NODE_ENV : "development") as Env["NODE_ENV"],
+    }
+  }
+
   const parsed = envSchema.safeParse(process.env)
   if (!parsed.success) {
     const issues = parsed.error.issues
