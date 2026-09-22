@@ -55,6 +55,10 @@ export async function getLeadCallDetail(organizationId: string, leadId: string) 
         orderBy: { createdAt: "desc" },
         include: { calledBy: { select: { id: true, name: true } } },
       },
+      messages: {
+        orderBy: { createdAt: "desc" },
+        include: { sentBy: { select: { id: true, name: true } } },
+      },
     },
   })
 }

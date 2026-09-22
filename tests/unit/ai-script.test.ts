@@ -12,6 +12,7 @@ describe("ai-script", () => {
     data: { requirement: "CRM software", budget: 5000 },
     organizationName: "Acme Corp",
     companyType: "SaaS",
+    businessDescription: "We sell CRM software for small sales teams",
     recentNotes: ["Customer wants a demo"],
   }
 

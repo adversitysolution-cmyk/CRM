@@ -4,10 +4,10 @@ import * as React from "react"
 import { useActionState } from "react"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { FollowUpPicker } from "@/components/calls/follow-up-picker"
 import { logCall } from "@/actions/calls"
 import type { ActionResult } from "@/actions/auth"
 import { CALL_OUTCOMES, LEAD_STAGES, OUTCOME_LABEL, STAGE_LABEL } from "@/lib/lead-stage"
@@ -78,16 +78,8 @@ export function LogCallForm({ leadId }: { leadId: string }) {
 
       {showFollowUp && (
         <div className="space-y-1.5">
-          <Label htmlFor="nextFollowUpAt" className="text-xs font-semibold text-neutral-700">
-            Next follow-up date
-          </Label>
-          <Input
-            id="nextFollowUpAt"
-            name="nextFollowUpAt"
-            type="datetime-local"
-            required
-            className="h-10 rounded-xl border-[#D8D5CD] bg-white text-xs"
-          />
+          <Label className="text-xs font-semibold text-neutral-700">Next follow-up date</Label>
+          <FollowUpPicker name="nextFollowUpAt" required />
         </div>
       )}
 

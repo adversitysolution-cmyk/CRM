@@ -46,6 +46,7 @@ export default async function SettingsPage() {
             name={organization.name}
             companyType={organization.companyType}
             timezone={organization.timezone}
+            businessDescription={organization.businessDescription}
             disabled={!canEditCompany}
           />
         </div>

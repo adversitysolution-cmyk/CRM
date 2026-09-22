@@ -8,6 +8,7 @@ import { StageBadge } from "@/components/calls/stage-badge"
 import { QueueFilterBar } from "@/components/calls/queue-filter-bar"
 import { AssignUnassignedButton } from "@/components/calls/assign-unassigned-button"
 import { EmptyState } from "@/components/empty-state"
+import { maskPhone } from "@/lib/mask"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatDistanceToNow } from "date-fns"
 import type { LeadStage } from "@prisma/client"
@@ -110,7 +111,11 @@ export default async function CallsQueuePage({
                     <Link href={`/dashboard/calls/${lead.id}`} className="block">
                       <span className="text-xs font-semibold text-neutral-900">{lead.name ?? "Unnamed lead"}</span>
                       <span className="block text-[11px] text-neutral-500 font-mono">
-                        {lead.phone ?? lead.email ?? "No contact info"}
+                        {lead.phone
+                          ? isTelecaller
+                            ? maskPhone(lead.phone)
+                            : lead.phone
+                          : (lead.email ?? "No contact info")}
                       </span>
                     </Link>
                   </TableCell>

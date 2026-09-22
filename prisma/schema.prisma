@@ -50,6 +50,17 @@ enum CallOutcome {
   NOT_INTERESTED
 }
 
+enum MessageChannel {
+  WHATSAPP
+  EMAIL
+}
+
+enum MessageStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
 model User {
   id            String          @id @default(cuid())
   email         String          @unique
@@ -64,6 +75,7 @@ model User {
   adminActions  AdminAuditLog[] @relation("AdminActions")
   assignedLeads Lead[]          @relation("AssignedLeads")
   callsLogged   CallLog[]       @relation("CallsLogged")
+  messagesSent  LeadMessage[]   @relation("MessagesSent")
 }
 
 model Session {
@@ -78,17 +90,21 @@ model Session {
 }
 
 model Organization {
-  id          String          @id @default(cuid())
-  name        String
-  companyType String
-  timezone    String          @default("UTC")
-  createdAt   DateTime        @default(now())
-  memberships Membership[]
-  sources     LeadSource[]
-  leads       Lead[]
-  apiKeys     ApiKey[]
-  requests    ApiRequestLog[]
-  callLogs    CallLog[]
+  id                  String          @id @default(cuid())
+  name                String
+  companyType         String
+  timezone            String          @default("UTC")
+  /// Free-text description of what the business sells/does, used as AI context
+  /// for call scripts and drafted WhatsApp/email messages. Set from Settings.
+  businessDescription String?
+  createdAt           DateTime        @default(now())
+  memberships         Membership[]
+  sources             LeadSource[]
+  leads               Lead[]
+  apiKeys             ApiKey[]
+  requests            ApiRequestLog[]
+  callLogs            CallLog[]
+  messages            LeadMessage[]
 }
 
 model Membership {
@@ -137,9 +153,9 @@ model Lead {
   dedupeKey      String?
   receivedAt     DateTime     @default(now())
 
-  stage           LeadStage @default(NEW)
+  stage           LeadStage     @default(NEW)
   assignedToId    String?
-  assignedTo      User?     @relation("AssignedLeads", fields: [assignedToId], references: [id], onDelete: SetNull)
+  assignedTo      User?         @relation("AssignedLeads", fields: [assignedToId], references: [id], onDelete: SetNull)
   assignedAt      DateTime?
   lastContactedAt DateTime?
   nextFollowUpAt  DateTime?
@@ -147,6 +163,7 @@ model Lead {
   aiScript        String?
   aiScriptAt      DateTime?
   callLogs        CallLog[]
+  messages        LeadMessage[]
 
   @@unique([organizationId, dedupeKey])
   @@index([organizationId, receivedAt(sort: Desc), id(sort: Desc)])
@@ -177,6 +194,31 @@ model CallLog {
   @@index([leadId, createdAt(sort: Desc)])
   @@index([organizationId, createdAt(sort: Desc)])
   @@index([calledById, createdAt(sort: Desc)])
+}
+
+/**
+ * One row per outbound WhatsApp or email message drafted/sent against a lead.
+ * Written even when no provider is configured yet (status QUEUED) so the
+ * telecaller's activity timeline stays truthful about what was attempted.
+ */
+model LeadMessage {
+  id             String         @id @default(cuid())
+  leadId         String
+  lead           Lead           @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sentById       String
+  sentBy         User           @relation("MessagesSent", fields: [sentById], references: [id])
+  channel        MessageChannel
+  status         MessageStatus
+  subject        String?
+  body           String
+  aiGenerated    Boolean        @default(false)
+  providerError  String?
+  createdAt      DateTime       @default(now())
+
+  @@index([leadId, createdAt(sort: Desc)])
+  @@index([organizationId, createdAt(sort: Desc)])
 }
 
 model ApiKey {

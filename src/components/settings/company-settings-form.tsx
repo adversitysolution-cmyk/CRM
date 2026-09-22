@@ -4,6 +4,7 @@ import { useActionState, useEffect } from "react"
 import { toast } from "sonner"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
 import {
   Select,
@@ -22,11 +23,13 @@ export function CompanySettingsForm({
   name,
   companyType,
   timezone,
+  businessDescription,
   disabled,
 }: {
   name: string
   companyType: string
   timezone: string
+  businessDescription: string | null
   disabled: boolean
 }) {
   const [state, formAction, pending] = useActionState(updateOrganization, initialState)
@@ -97,6 +100,24 @@ export function CompanySettingsForm({
           {!state.ok && state.fieldErrors?.timezone && (
             <p className="text-xs text-red-600">{state.fieldErrors.timezone[0]}</p>
           )}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="businessDescription" className="text-xs font-semibold text-neutral-700">
+            What does your business do?
+          </Label>
+          <Textarea
+            id="businessDescription"
+            name="businessDescription"
+            defaultValue={businessDescription ?? ""}
+            disabled={disabled}
+            placeholder="e.g. We sell 2-3 BHK apartments in Bangalore, price range 80L-1.5Cr, targeting first-time home buyers."
+            className="min-h-24 rounded-xl border-[#D8D5CD] bg-white text-sm text-neutral-900 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+          />
+          <p className="text-[11px] text-neutral-500">
+            Used to ground every AI-generated call script, WhatsApp message and email in what you actually sell —
+            the more specific, the better the drafts.
+          </p>
         </div>
       </div>
 

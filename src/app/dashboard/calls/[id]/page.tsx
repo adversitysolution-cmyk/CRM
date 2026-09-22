@@ -7,8 +7,11 @@ import { StageBadge } from "@/components/calls/stage-badge"
 import { LogCallForm } from "@/components/calls/log-call-form"
 import { AiScriptPanel } from "@/components/calls/ai-script-panel"
 import { ReassignLeadForm } from "@/components/calls/reassign-lead-form"
-import { OUTCOME_LABEL } from "@/lib/lead-stage"
-import { formatDistanceToNow, format } from "date-fns"
+import { CallLeadButton } from "@/components/calls/call-lead-button"
+import { MessageLeadPanel } from "@/components/calls/message-lead-panel"
+import { ActivityTimeline } from "@/components/calls/activity-timeline"
+import { maskPhone } from "@/lib/mask"
+import { formatDistanceToNow } from "date-fns"
 
 export const metadata: Metadata = { title: "Call Lead" }
 
@@ -23,6 +26,7 @@ export default async function CallLeadPage({ params }: { params: Promise<{ id: s
   const isOwnLead = lead.assignedToId === user.id
   if (!canManageAll && !isOwnLead) notFound()
 
+  const canSeeRawPhone = canManageAll
   const telecallers = canManageAll ? await getTelecallersForOrg(organization.id) : []
   const dataFields = Object.entries(lead.data as Record<string, unknown>).filter(
     ([, v]) => typeof v === "string" || typeof v === "number"
@@ -39,7 +43,11 @@ export default async function CallLeadPage({ params }: { params: Promise<{ id: s
           <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-600">
             {lead.phone && (
               <span className="flex items-center gap-1.5">
-                <Phone className="size-3.5" /> {lead.phone}
+                <Phone className="size-3.5" />
+                {canSeeRawPhone ? lead.phone : maskPhone(lead.phone)}
+                {!canSeeRawPhone && (
+                  <span className="text-[10px] text-neutral-400">(use Call button to dial)</span>
+                )}
               </span>
             )}
             {lead.email && (
@@ -65,38 +73,25 @@ export default async function CallLeadPage({ params }: { params: Promise<{ id: s
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="lg:col-span-3 space-y-6">
           <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
-            <h3 className="text-base font-bold text-neutral-900 mb-4">Log a call</h3>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-base font-bold text-neutral-900">Log a call</h3>
+              <div className="w-40">
+                <CallLeadButton leadId={lead.id} hasPhone={Boolean(lead.phone)} />
+              </div>
+            </div>
             <LogCallForm leadId={lead.id} />
           </div>
 
           <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
-            <h3 className="text-base font-bold text-neutral-900 mb-4">Call history</h3>
-            {lead.callLogs.length === 0 ? (
-              <p className="text-xs text-neutral-500">No calls logged yet. Log the first one above.</p>
-            ) : (
-              <div className="space-y-3">
-                {lead.callLogs.map((call) => (
-                  <div key={call.id} className="rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-3.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-neutral-900">{OUTCOME_LABEL[call.outcome] ?? call.outcome}</span>
-                      <span className="text-[11px] text-neutral-500 font-mono">
-                        {format(call.createdAt, "MMM d, yyyy · h:mm a")}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[11px] text-neutral-500">
-                      by {call.calledBy.name} · moved to <StageBadge stage={call.stageAfter} />
-                      {call.nextFollowUpAt && ` · follow up ${format(call.nextFollowUpAt, "MMM d")}`}
-                    </p>
-                    {call.notes && <p className="mt-2 text-xs text-neutral-700 leading-relaxed">{call.notes}</p>}
-                  </div>
-                ))}
-              </div>
-            )}
+            <h3 className="text-base font-bold text-neutral-900 mb-4">Activity</h3>
+            <ActivityTimeline callLogs={lead.callLogs} messages={lead.messages} />
           </div>
         </div>
 
         <div className="lg:col-span-2 space-y-6">
           <AiScriptPanel leadId={lead.id} initialScript={lead.aiScript} />
+
+          <MessageLeadPanel leadId={lead.id} hasPhone={Boolean(lead.phone)} hasEmail={Boolean(lead.email)} />
 
           <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
             <h3 className="text-base font-bold text-neutral-900 mb-3">Lead details</h3>

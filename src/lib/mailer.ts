@@ -26,7 +26,14 @@ function getTransporter() {
   return transporter
 }
 
-export async function sendMail(opts: { to: string; subject: string; html: string; text: string }) {
+export type SendMailResult = { ok: true } | { ok: false; reason: "not_configured" | "send_failed"; message: string }
+
+export async function sendMail(opts: {
+  to: string
+  subject: string
+  html: string
+  text: string
+}): Promise<SendMailResult> {
   const client = getTransporter()
   const from = process.env.SMTP_FROM || "LeadHub <no-reply@leadhub.local>"
 
@@ -38,10 +45,17 @@ export async function sendMail(opts: { to: string; subject: string; html: string
         subject: opts.subject,
       })
     )
-    return
+    return { ok: false, reason: "not_configured", message: "SMTP isn't configured yet." }
   }
 
-  await client.sendMail({ from, to: opts.to, subject: opts.subject, html: opts.html, text: opts.text })
+  try {
+    await client.sendMail({ from, to: opts.to, subject: opts.subject, html: opts.html, text: opts.text })
+    return { ok: true }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Unknown SMTP error"
+    console.error(JSON.stringify({ event: "email_send_failed", to: opts.to, error: message }))
+    return { ok: false, reason: "send_failed", message }
+  }
 }
 
 export async function sendAccountDeletedEmail(to: string, orgName: string) {
@@ -59,6 +73,25 @@ export async function sendAccountDeletedEmail(to: string, orgName: string) {
     </div>
   `
   await sendMail({ to, subject, html, text })
+}
+
+/** Sends a telecaller-authored (optionally AI-drafted) email to a lead. */
+export async function sendLeadEmail(opts: {
+  to: string
+  subject: string
+  body: string
+}): Promise<SendMailResult> {
+  const html = `
+    <div style="font-family: -apple-system, Segoe UI, sans-serif; color: #1a1a1a; max-width: 560px; white-space: pre-wrap;">
+      ${escapeHtml(opts.body)}
+    </div>
+  `
+  return sendMail({
+    to: opts.to,
+    subject: opts.subject,
+    text: opts.body,
+    html,
+  })
 }
 
 function escapeHtml(input: string): string {

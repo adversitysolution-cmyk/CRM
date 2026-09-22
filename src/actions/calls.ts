@@ -4,10 +4,13 @@ import { z } from "zod"
 import { revalidatePath } from "next/cache"
 import { prisma } from "@/lib/db"
 import { requireOrg } from "@/lib/auth"
-import { generateCallScript } from "@/lib/ai-script"
+import { generateCallScript, generateWhatsAppMessage, generateEmailDraft, type ScriptLeadContext } from "@/lib/ai-script"
 import { assignAllUnassignedLeads } from "@/lib/assignment"
+import { placeCall } from "@/lib/providers/telephony"
+import { sendWhatsAppMessage } from "@/lib/providers/whatsapp"
+import { sendLeadEmail } from "@/lib/mailer"
 import type { ActionResult } from "@/actions/auth"
-import type { CallOutcome, LeadStage } from "@prisma/client"
+import type { CallOutcome, LeadStage, Lead, Organization } from "@prisma/client"
 
 async function getOwnedLead(organizationId: string, leadId: string, userId: string, role: string) {
   const lead = await prisma.lead.findFirst({ where: { id: leadId, organizationId } })
@@ -15,6 +18,29 @@ async function getOwnedLead(organizationId: string, leadId: string, userId: stri
   const canManageAll = role === "OWNER" || role === "ADMIN"
   if (!canManageAll && lead.assignedToId !== userId) return null
   return lead
+}
+
+async function buildScriptContext(lead: Lead, organization: Organization): Promise<ScriptLeadContext> {
+  const recentCalls = await prisma.callLog.findMany({
+    where: { leadId: lead.id },
+    orderBy: { createdAt: "desc" },
+    take: 5,
+    select: { notes: true },
+  })
+
+  return {
+    name: lead.name,
+    email: lead.email,
+    phone: lead.phone,
+    sourceName: lead.sourceName,
+    sourceType: lead.sourceType,
+    stage: lead.stage,
+    data: lead.data as Record<string, unknown>,
+    organizationName: organization.name,
+    companyType: organization.companyType,
+    businessDescription: organization.businessDescription,
+    recentNotes: recentCalls.map((c) => c.notes).filter((n): n is string => Boolean(n)),
+  }
 }
 
 const logCallSchema = z.object({
@@ -93,25 +119,8 @@ export async function generateScriptForLead(leadId: string): Promise<GenerateScr
   const lead = await getOwnedLead(organization.id, leadId, user.id, membership.role)
   if (!lead) return { ok: false, message: "Lead not found or not assigned to you" }
 
-  const recentCalls = await prisma.callLog.findMany({
-    where: { leadId },
-    orderBy: { createdAt: "desc" },
-    take: 5,
-    select: { notes: true },
-  })
-
-  const script = await generateCallScript({
-    name: lead.name,
-    email: lead.email,
-    phone: lead.phone,
-    sourceName: lead.sourceName,
-    sourceType: lead.sourceType,
-    stage: lead.stage,
-    data: lead.data as Record<string, unknown>,
-    organizationName: organization.name,
-    companyType: organization.companyType,
-    recentNotes: recentCalls.map((c) => c.notes).filter((n): n is string => Boolean(n)),
-  })
+  const context = await buildScriptContext(lead, organization)
+  const script = await generateCallScript(context)
 
   await prisma.lead.update({
     where: { id: leadId },
@@ -175,4 +184,122 @@ export async function assignUnassignedLeads(): Promise<AssignUnassignedResult> {
   revalidatePath("/dashboard/calls")
   revalidatePath("/dashboard/calls/reports")
   return { ok: true, data: result }
+}
+
+export type PlaceCallActionResult = ActionResult<{ providerCallId: string }>
+
+/**
+ * Initiates a call through whatever telephony provider is configured. The
+ * telecaller's browser never receives the lead's raw phone number — it goes
+ * straight from this server action to the provider.
+ */
+export async function placeCallForLead(leadId: string): Promise<PlaceCallActionResult> {
+  const { organization, user, membership } = await requireOrg()
+
+  const lead = await getOwnedLead(organization.id, leadId, user.id, membership.role)
+  if (!lead) return { ok: false, message: "Lead not found or not assigned to you" }
+  if (!lead.phone) return { ok: false, message: "This lead has no phone number on file" }
+
+  const result = await placeCall({ telecallerUserId: user.id, leadId: lead.id, leadPhone: lead.phone })
+  if (!result.ok) return { ok: false, message: result.message }
+  return { ok: true, data: { providerCallId: result.providerCallId } }
+}
+
+export type GenerateDraftResult = ActionResult<{ subject?: string; body: string }>
+
+export async function generateWhatsAppDraft(leadId: string): Promise<GenerateDraftResult> {
+  const { organization, user, membership } = await requireOrg()
+  const lead = await getOwnedLead(organization.id, leadId, user.id, membership.role)
+  if (!lead) return { ok: false, message: "Lead not found or not assigned to you" }
+
+  const context = await buildScriptContext(lead, organization)
+  const body = await generateWhatsAppMessage(context)
+  return { ok: true, data: { body } }
+}
+
+export async function generateEmailDraftForLead(leadId: string): Promise<GenerateDraftResult> {
+  const { organization, user, membership } = await requireOrg()
+  const lead = await getOwnedLead(organization.id, leadId, user.id, membership.role)
+  if (!lead) return { ok: false, message: "Lead not found or not assigned to you" }
+
+  const context = await buildScriptContext(lead, organization)
+  const draft = await generateEmailDraft(context)
+  return { ok: true, data: draft }
+}
+
+const sendWhatsAppSchema = z.object({ leadId: z.string().min(1), body: z.string().trim().min(1).max(2000) })
+
+export type SendMessageResult = ActionResult<{ status: "SENT" | "QUEUED" | "FAILED"; providerMessage?: string }>
+
+export async function sendWhatsAppToLead(_prev: unknown, formData: FormData): Promise<SendMessageResult> {
+  const { organization, user, membership } = await requireOrg()
+
+  const parsed = sendWhatsAppSchema.safeParse({ leadId: formData.get("leadId"), body: formData.get("body") })
+  if (!parsed.success) return { ok: false, message: "Message can't be empty" }
+
+  const lead = await getOwnedLead(organization.id, parsed.data.leadId, user.id, membership.role)
+  if (!lead) return { ok: false, message: "Lead not found or not assigned to you" }
+  if (!lead.phone) return { ok: false, message: "This lead has no phone number on file" }
+
+  const result = await sendWhatsAppMessage({ toPhone: lead.phone, body: parsed.data.body, leadId: lead.id })
+
+  await prisma.leadMessage.create({
+    data: {
+      leadId: lead.id,
+      organizationId: organization.id,
+      sentById: user.id,
+      channel: "WHATSAPP",
+      status: result.ok ? "SENT" : "QUEUED",
+      body: parsed.data.body,
+      providerError: result.ok ? null : result.message,
+    },
+  })
+
+  revalidatePath(`/dashboard/calls/${lead.id}`)
+  return {
+    ok: true,
+    data: { status: result.ok ? "SENT" : "QUEUED", providerMessage: result.ok ? undefined : result.message },
+  }
+}
+
+const sendEmailSchema = z.object({
+  leadId: z.string().min(1),
+  subject: z.string().trim().min(1).max(200),
+  body: z.string().trim().min(1).max(5000),
+})
+
+export async function sendEmailToLead(_prev: unknown, formData: FormData): Promise<SendMessageResult> {
+  const { organization, user, membership } = await requireOrg()
+
+  const parsed = sendEmailSchema.safeParse({
+    leadId: formData.get("leadId"),
+    subject: formData.get("subject"),
+    body: formData.get("body"),
+  })
+  if (!parsed.success) return { ok: false, message: "Subject and message body are required" }
+
+  const lead = await getOwnedLead(organization.id, parsed.data.leadId, user.id, membership.role)
+  if (!lead) return { ok: false, message: "Lead not found or not assigned to you" }
+  if (!lead.email) return { ok: false, message: "This lead has no email on file" }
+
+  const result = await sendLeadEmail({ to: lead.email, subject: parsed.data.subject, body: parsed.data.body })
+
+  await prisma.leadMessage.create({
+    data: {
+      leadId: lead.id,
+      organizationId: organization.id,
+      sentById: user.id,
+      channel: "EMAIL",
+      status: result.ok ? "SENT" : "QUEUED",
+      subject: parsed.data.subject,
+      body: parsed.data.body,
+      providerError: result.ok ? null : result.message,
+    },
+  })
+
+  revalidatePath(`/dashboard/calls/${lead.id}`)
+  return {
+    ok: true,
+    data: { status: result.ok ? "SENT" : "QUEUED", providerMessage: result.ok ? undefined : result.message },
+  }
 }
