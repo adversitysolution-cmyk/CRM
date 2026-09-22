@@ -23,14 +23,21 @@ enum SourceType {
   API
 }
 
+enum AdminAction {
+  ORG_DELETED
+}
+
 model User {
-  id           String       @id @default(cuid())
-  email        String       @unique
+  id           String          @id @default(cuid())
+  email        String          @unique
   name         String
   passwordHash String
-  createdAt    DateTime     @default(now())
+  isSuperAdmin Boolean         @default(false)
+  createdAt    DateTime        @default(now())
   memberships  Membership[]
   sessions     Session[]
+  loginEvents  LoginEvent[]
+  adminActions AdminAuditLog[] @relation("AdminActions")
 }
 
 model Session {
@@ -45,15 +52,16 @@ model Session {
 }
 
 model Organization {
-  id          String       @id @default(cuid())
+  id          String          @id @default(cuid())
   name        String
   companyType String
-  timezone    String       @default("UTC")
-  createdAt   DateTime     @default(now())
+  timezone    String          @default("UTC")
+  createdAt   DateTime        @default(now())
   memberships Membership[]
   sources     LeadSource[]
   leads       Lead[]
   apiKeys     ApiKey[]
+  requests    ApiRequestLog[]
 }
 
 model Membership {
@@ -109,15 +117,70 @@ model Lead {
 }
 
 model ApiKey {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  prefix         String
+  keyHash        String          @unique
+  lastUsedAt     DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime        @default(now())
+  requests       ApiRequestLog[]
+
+  @@index([organizationId])
+}
+
+/**
+ * One row per authenticated API request or inbound webhook delivery. Used for admin analytics.
+ */
+model ApiRequestLog {
   id             String       @id @default(cuid())
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  name           String
-  prefix         String
-  keyHash        String       @unique
-  lastUsedAt     DateTime?
-  revokedAt      DateTime?
+  apiKeyId       String?
+  apiKey         ApiKey?      @relation(fields: [apiKeyId], references: [id], onDelete: SetNull)
+  method         String
+  path           String
+  statusCode     Int
+  latencyMs      Int
   createdAt      DateTime     @default(now())
 
-  @@index([organizationId])
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([createdAt])
+}
+
+/**
+ * One row per login attempt (success or failure). Used for admin analytics and abuse detection.
+ */
+model LoginEvent {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  email     String
+  success   Boolean
+  ip        String
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+/**
+ * Audit trail of platform-admin actions, kept even after the target organization is deleted.
+ */
+model AdminAuditLog {
+  id             String      @id @default(cuid())
+  adminUserId    String
+  adminUser      User        @relation("AdminActions", fields: [adminUserId], references: [id])
+  action         AdminAction
+  targetOrgId    String?
+  targetOrgName  String
+  targetOrgEmail String?
+  metadata       Json        @default("{}")
+  createdAt      DateTime    @default(now())
+
+  @@index([adminUserId])
+  @@index([createdAt])
 }

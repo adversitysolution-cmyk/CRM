@@ -47,7 +47,7 @@ export async function getOrgOrNull() {
 }
 
 export type ApiAuthResult =
-  | { ok: true; organization: { id: string; name: string; timezone: string } }
+  | { ok: true; organization: { id: string; name: string; timezone: string }; apiKeyId: string }
   | { ok: false; status: number; error: string; message: string }
 
 /** Authenticates a public API request via Authorization: Bearer or X-API-Key. */
@@ -90,5 +90,6 @@ export async function authenticateApiKey(request: Request): Promise<ApiAuthResul
       name: apiKey.organization.name,
       timezone: apiKey.organization.timezone,
     },
+    apiKeyId: apiKey.id,
   }
 }
