@@ -1,8 +1,11 @@
 import "server-only"
-import type { LeadStage } from "@prisma/client"
+import type { LeadStage, CallOutcome } from "@prisma/client"
 import { prisma } from "@/lib/db"
+import { CALL_OUTCOMES } from "@/lib/lead-stage"
 
 const OPEN_STAGES: LeadStage[] = ["NEW", "ATTEMPTED", "CONTACTED", "FOLLOW_UP"]
+const ALL_STAGES: LeadStage[] = ["NEW", "ATTEMPTED", "CONTACTED", "FOLLOW_UP", "CONVERTED", "NOT_INTERESTED", "LOST"]
+const DAY_MS = 24 * 60 * 60 * 1000
 
 export type CallQueueFilters = {
   telecallerId?: string | null
@@ -13,7 +16,7 @@ export type CallQueueFilters = {
 export async function getCallQueue(
   organizationId: string,
   filters: CallQueueFilters,
-  { page = 1, pageSize = 25 }: { page?: number; pageSize?: number } = {}
+  { page = 1, pageSize = 25 }: { page?: number; pageSize?: number } = {},
 ) {
   const assignedToFilter =
     filters.telecallerId === "unassigned"
@@ -26,15 +29,23 @@ export async function getCallQueue(
     organizationId,
     ...assignedToFilter,
     ...(filters.stage ? { stage: filters.stage } : {}),
-    ...(filters.dueFollowUpsOnly ? { nextFollowUpAt: { lte: new Date() } } : {}),
+    ...(filters.dueFollowUpsOnly
+      ? { nextFollowUpAt: { lte: new Date() } }
+      : {}),
   }
 
   const [leads, total] = await Promise.all([
     prisma.lead.findMany({
       relationLoadStrategy: "join",
       where,
-      include: { assignedTo: { select: { id: true, name: true } }, source: true },
-      orderBy: [{ nextFollowUpAt: { sort: "asc", nulls: "last" } }, { receivedAt: "desc" }],
+      include: {
+        assignedTo: { select: { id: true, name: true } },
+        source: true,
+      },
+      orderBy: [
+        { nextFollowUpAt: { sort: "asc", nulls: "last" } },
+        { receivedAt: "desc" },
+      ],
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),
@@ -44,7 +55,10 @@ export async function getCallQueue(
   return { leads, total }
 }
 
-export async function getLeadCallDetail(organizationId: string, leadId: string) {
+export async function getLeadCallDetail(
+  organizationId: string,
+  leadId: string,
+) {
   return prisma.lead.findFirst({
     relationLoadStrategy: "join",
     where: { id: leadId, organizationId },
@@ -59,7 +73,18 @@ export async function getLeadCallDetail(organizationId: string, leadId: string) 
         orderBy: { createdAt: "desc" },
         include: { sentBy: { select: { id: true, name: true } } },
       },
+      notes: {
+        orderBy: { createdAt: "desc" },
+        include: { author: { select: { id: true, name: true } } },
+      },
     },
+  })
+}
+
+export async function getTelecallerById(organizationId: string, telecallerId: string) {
+  return prisma.membership.findFirst({
+    where: { organizationId, userId: telecallerId, role: "TELECALLER" },
+    include: { user: { select: { id: true, name: true, email: true, active: true, createdAt: true } } },
   })
 }
 
@@ -67,7 +92,17 @@ export async function getTelecallersForOrg(organizationId: string) {
   return prisma.membership.findMany({
     relationLoadStrategy: "join",
     where: { organizationId, role: "TELECALLER" },
-    include: { user: { select: { id: true, name: true, email: true, active: true, createdAt: true } } },
+    include: {
+      user: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          active: true,
+          createdAt: true,
+        },
+      },
+    },
     orderBy: { createdAt: "asc" },
   })
 }
@@ -82,7 +117,9 @@ export async function getTelecallerPerformance(organizationId: string) {
     prisma.membership.findMany({
       relationLoadStrategy: "join",
       where: { organizationId, role: "TELECALLER" },
-      include: { user: { select: { id: true, name: true, email: true, active: true } } },
+      include: {
+        user: { select: { id: true, name: true, email: true, active: true } },
+      },
       orderBy: { createdAt: "asc" },
     }),
     prisma.lead.groupBy({
@@ -97,12 +134,15 @@ export async function getTelecallerPerformance(organizationId: string) {
     }),
   ])
 
-  const callCountByUser = new Map(callsByAssignee.map((row) => [row.calledById, row._count._all]))
+  const callCountByUser = new Map(
+    callsByAssignee.map((row) => [row.calledById, row._count._all]),
+  )
 
   return memberships.map((m) => {
     const rows = leadsByAssignee.filter((r) => r.assignedToId === m.userId)
     const totalAssigned = rows.reduce((sum, r) => sum + r._count._all, 0)
-    const converted = rows.find((r) => r.stage === "CONVERTED")?._count._all ?? 0
+    const converted =
+      rows.find((r) => r.stage === "CONVERTED")?._count._all ?? 0
     const open = rows
       .filter((r) => OPEN_STAGES.includes(r.stage))
       .reduce((sum, r) => sum + r._count._all, 0)
@@ -116,7 +156,10 @@ export async function getTelecallerPerformance(organizationId: string) {
       openLeads: open,
       converted,
       callsMade: callCountByUser.get(m.userId) ?? 0,
-      conversionRate: totalAssigned > 0 ? Math.round((converted / totalAssigned) * 1000) / 10 : 0,
+      conversionRate:
+        totalAssigned > 0
+          ? Math.round((converted / totalAssigned) * 1000) / 10
+          : 0,
     }
   })
 }
@@ -128,7 +171,15 @@ export async function getFunnelCounts(organizationId: string) {
     _count: { _all: true },
   })
   const byStage = new Map(rows.map((r) => [r.stage, r._count._all]))
-  const stages: LeadStage[] = ["NEW", "ATTEMPTED", "CONTACTED", "FOLLOW_UP", "CONVERTED", "NOT_INTERESTED", "LOST"]
+  const stages: LeadStage[] = [
+    "NEW",
+    "ATTEMPTED",
+    "CONTACTED",
+    "FOLLOW_UP",
+    "CONVERTED",
+    "NOT_INTERESTED",
+    "LOST",
+  ]
   return stages.map((stage) => ({ stage, count: byStage.get(stage) ?? 0 }))
 }
 
@@ -144,12 +195,18 @@ const CLOSED_STAGES: LeadStage[] = ["CONVERTED", "NOT_INTERESTED", "LOST"]
  * else still open, with closed leads set aside. One query, grouped in
  * memory, so opening "My Calls" costs a single round trip.
  */
-export async function getTelecallerDashboard(organizationId: string, telecallerId: string) {
+export async function getTelecallerDashboard(
+  organizationId: string,
+  telecallerId: string,
+) {
   const leads = await prisma.lead.findMany({
     relationLoadStrategy: "join",
     where: { organizationId, assignedToId: telecallerId },
     include: { source: true },
-    orderBy: [{ nextFollowUpAt: { sort: "asc", nulls: "last" } }, { receivedAt: "desc" }],
+    orderBy: [
+      { nextFollowUpAt: { sort: "asc", nulls: "last" } },
+      { receivedAt: "desc" },
+    ],
     take: 300,
   })
 
@@ -175,4 +232,113 @@ export async function getTelecallerDashboard(organizationId: string, telecallerI
   }
 
   return { overdue, upcoming, newLeads, inProgress, closed }
+}
+
+/** Overdue-or-due-now follow-up count for a telecaller's sidebar badge. Cheap single count query. */
+export async function getDueFollowUpCount(
+  organizationId: string,
+  telecallerId: string,
+) {
+  return prisma.lead.count({
+    where: {
+      organizationId,
+      assignedToId: telecallerId,
+      nextFollowUpAt: { lte: new Date() },
+    },
+  })
+}
+
+/** Org-wide call outcome breakdown + connection rate, for the reports page. */
+export async function getOutcomeBreakdown(organizationId: string, telecallerId?: string) {
+  const rows = await prisma.callLog.groupBy({
+    by: ["outcome"],
+    where: { organizationId, ...(telecallerId ? { calledById: telecallerId } : {}) },
+    _count: { _all: true },
+  })
+  const byOutcome = new Map(rows.map((r) => [r.outcome, r._count._all]))
+  const total = rows.reduce((sum, r) => sum + r._count._all, 0)
+  const connected = byOutcome.get("CONNECTED") ?? 0
+
+  return {
+    total,
+    connectionRate: total > 0 ? Math.round((connected / total) * 1000) / 10 : 0,
+    breakdown: CALL_OUTCOMES.map((outcome) => ({
+      outcome,
+      count: byOutcome.get(outcome as CallOutcome) ?? 0,
+    })),
+  }
+}
+
+/**
+ * Everything for one telecaller's drill-down report page: calls/day (30d),
+ * outcome breakdown, connection rate, pipeline stage distribution, recent
+ * call notes, overdue-follow-up count, and average time from lead received
+ * to first call. Response time is computed in one raw query (a per-lead
+ * correlated subquery would be N round trips otherwise); everything else is
+ * two more queries run concurrently — three round trips total regardless of
+ * how many calls/leads this telecaller has.
+ */
+export async function getTelecallerDrillDown(organizationId: string, telecallerId: string) {
+  const since = new Date(Date.now() - 30 * DAY_MS)
+
+  const [calls, stageRows, avgResponseRows, overdueCount, totalAssigned] = await Promise.all([
+    prisma.callLog.findMany({
+      where: { organizationId, calledById: telecallerId },
+      orderBy: { createdAt: "desc" },
+      take: 500,
+      include: { lead: { select: { id: true, name: true } } },
+    }),
+    prisma.lead.groupBy({
+      by: ["stage"],
+      where: { organizationId, assignedToId: telecallerId },
+      _count: { _all: true },
+    }),
+    prisma.$queryRaw<{ avg_seconds: number | null }[]>`
+      SELECT AVG(EXTRACT(EPOCH FROM (fc.first_call - l."receivedAt")))::float AS avg_seconds
+      FROM "Lead" l
+      JOIN LATERAL (
+        SELECT MIN(c."createdAt") AS first_call FROM "CallLog" c WHERE c."leadId" = l.id
+      ) fc ON true
+      WHERE l."assignedToId" = ${telecallerId} AND l."organizationId" = ${organizationId} AND fc.first_call IS NOT NULL
+    `,
+    prisma.lead.count({
+      where: { organizationId, assignedToId: telecallerId, nextFollowUpAt: { lte: new Date() } },
+    }),
+    prisma.lead.count({ where: { organizationId, assignedToId: telecallerId } }),
+  ])
+
+  const callsPerDay = new Map<string, number>()
+  for (let i = 0; i < 30; i++) {
+    const d = new Date(since.getTime() + i * DAY_MS)
+    callsPerDay.set(d.toISOString().slice(0, 10), 0)
+  }
+  const outcomeCounts = new Map<string, number>()
+  const recentNotes: { leadId: string; leadName: string | null; outcome: string; note: string; createdAt: Date }[] = []
+
+  for (const c of calls) {
+    if (c.createdAt >= since) {
+      const key = c.createdAt.toISOString().slice(0, 10)
+      if (callsPerDay.has(key)) callsPerDay.set(key, (callsPerDay.get(key) ?? 0) + 1)
+    }
+    outcomeCounts.set(c.outcome, (outcomeCounts.get(c.outcome) ?? 0) + 1)
+    if (c.notes && recentNotes.length < 30) {
+      recentNotes.push({ leadId: c.lead.id, leadName: c.lead.name, outcome: c.outcome, note: c.notes, createdAt: c.createdAt })
+    }
+  }
+
+  const totalCalls = calls.length
+  const connected = outcomeCounts.get("CONNECTED") ?? 0
+  const stageByName = new Map(stageRows.map((r) => [r.stage, r._count._all]))
+
+  return {
+    callsPerDay: [...callsPerDay.entries()].map(([date, count]) => ({ date, count })),
+    outcomeBreakdown: CALL_OUTCOMES.map((outcome) => ({ outcome, count: outcomeCounts.get(outcome) ?? 0 })),
+    connectionRate: totalCalls > 0 ? Math.round((connected / totalCalls) * 1000) / 10 : 0,
+    totalCalls,
+    stageProgression: ALL_STAGES.map((stage) => ({ stage, count: stageByName.get(stage) ?? 0 })),
+    totalAssigned,
+    overdueCount,
+    avgResponseSeconds: avgResponseRows[0]?.avg_seconds ?? null,
+    recentNotes,
+  }
 }

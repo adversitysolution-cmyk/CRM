@@ -1,4 +1,4 @@
-import { PhoneCall, MessageCircle, Mail, Clock } from "lucide-react"
+import { PhoneCall, MessageCircle, Mail, Clock, StickyNote } from "lucide-react"
 import { StageBadge } from "@/components/calls/stage-badge"
 import { OUTCOME_LABEL } from "@/lib/lead-stage"
 import { format } from "date-fns"
@@ -25,11 +25,20 @@ type MessageEntry = {
   by: string
 }
 
-type ActivityEntry = CallEntry | MessageEntry
+type NoteEntry = {
+  kind: "note"
+  id: string
+  createdAt: Date
+  body: string
+  by: string
+}
+
+type ActivityEntry = CallEntry | MessageEntry | NoteEntry
 
 export function ActivityTimeline({
   callLogs,
   messages,
+  notes = [],
 }: {
   callLogs: {
     id: string
@@ -48,6 +57,12 @@ export function ActivityTimeline({
     subject: string | null
     body: string
     sentBy: { name: string }
+  }[]
+  notes?: {
+    id: string
+    createdAt: Date
+    body: string
+    author: { name: string }
   }[]
 }) {
   const entries: ActivityEntry[] = [
@@ -75,6 +90,15 @@ export function ActivityTimeline({
         by: m.sentBy.name,
       })
     ),
+    ...notes.map(
+      (n): NoteEntry => ({
+        kind: "note",
+        id: n.id,
+        createdAt: n.createdAt,
+        body: n.body,
+        by: n.author.name,
+      })
+    ),
   ].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
 
   if (entries.length === 0) {
@@ -83,25 +107,47 @@ export function ActivityTimeline({
 
   return (
     <div className="space-y-3">
-      {entries.map((entry) =>
-        entry.kind === "call" ? (
-          <div key={`call-${entry.id}`} className="rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-3.5">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-xs font-bold text-neutral-900">
-                <PhoneCall className="size-3.5 text-neutral-500" />
-                {OUTCOME_LABEL[entry.outcome] ?? entry.outcome}
-              </span>
-              <span className="text-[11px] text-neutral-500 font-mono">
-                {format(entry.createdAt, "MMM d, yyyy · h:mm a")}
-              </span>
+      {entries.map((entry) => {
+        if (entry.kind === "call") {
+          return (
+            <div key={`call-${entry.id}`} className="rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-3.5">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-xs font-bold text-neutral-900">
+                  <PhoneCall className="size-3.5 text-neutral-500" />
+                  {OUTCOME_LABEL[entry.outcome] ?? entry.outcome}
+                </span>
+                <span className="text-[11px] text-neutral-500 font-mono">
+                  {format(entry.createdAt, "MMM d, yyyy · h:mm a")}
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-neutral-500">
+                by {entry.by} · moved to <StageBadge stage={entry.stageAfter} />
+                {entry.nextFollowUpAt && ` · follow up ${format(entry.nextFollowUpAt, "MMM d")}`}
+              </p>
+              {entry.notes && <p className="mt-2 text-xs text-neutral-700 leading-relaxed">{entry.notes}</p>}
             </div>
-            <p className="mt-1 text-[11px] text-neutral-500">
-              by {entry.by} · moved to <StageBadge stage={entry.stageAfter} />
-              {entry.nextFollowUpAt && ` · follow up ${format(entry.nextFollowUpAt, "MMM d")}`}
-            </p>
-            {entry.notes && <p className="mt-2 text-xs text-neutral-700 leading-relaxed">{entry.notes}</p>}
-          </div>
-        ) : (
+          )
+        }
+
+        if (entry.kind === "note") {
+          return (
+            <div key={`note-${entry.id}`} className="rounded-xl border border-amber-100 bg-amber-50/50 p-3.5">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-xs font-bold text-neutral-900">
+                  <StickyNote className="size-3.5 text-amber-600" />
+                  Note
+                </span>
+                <span className="text-[11px] text-neutral-500 font-mono">
+                  {format(entry.createdAt, "MMM d, yyyy · h:mm a")}
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-neutral-500">by {entry.by}</p>
+              <p className="mt-2 text-xs text-neutral-700 leading-relaxed whitespace-pre-wrap">{entry.body}</p>
+            </div>
+          )
+        }
+
+        return (
           <div key={`msg-${entry.id}`} className="rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-3.5">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5 text-xs font-bold text-neutral-900">
@@ -138,7 +184,7 @@ export function ActivityTimeline({
             <p className="mt-2 text-xs text-neutral-700 leading-relaxed whitespace-pre-wrap">{entry.body}</p>
           </div>
         )
-      )}
+      })}
     </div>
   )
 }

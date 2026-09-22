@@ -42,32 +42,47 @@ const STAFF_NAV_ITEMS = [
   { href: "/dashboard/calls/reports", label: "Call Reports", icon: BarChart3 },
   { href: "/dashboard/sources", label: "Sources", icon: Radio },
   { href: "/dashboard/api-keys", label: "API keys", icon: KeyRound },
-  { href: "/dashboard/settings/telecallers", label: "Telecallers", icon: UserCog },
+  {
+    href: "/dashboard/settings/telecallers",
+    label: "Telecallers",
+    icon: UserCog,
+  },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ]
 
-const TELECALLER_NAV_ITEMS = [{ href: "/dashboard/calls", label: "My Calls", icon: PhoneCall }]
+const TELECALLER_NAV_ITEMS = [
+  { href: "/dashboard/calls", label: "My Calls", icon: PhoneCall },
+]
 
 export function AppSidebar({
   organizationName,
   companyType,
   userName,
   role,
+  dueFollowUps = 0,
 }: {
   organizationName: string
   companyType: string
   userName: string
   role: string
+  dueFollowUps?: number
 }) {
   const pathname = usePathname()
   const isTelecaller = role === "TELECALLER"
   const canManageTelecallers = role === "OWNER" || role === "ADMIN"
   const NAV_ITEMS = isTelecaller
     ? TELECALLER_NAV_ITEMS
-    : STAFF_NAV_ITEMS.filter((item) => item.href !== "/dashboard/settings/telecallers" || canManageTelecallers)
+    : STAFF_NAV_ITEMS.filter(
+        (item) =>
+          item.href !== "/dashboard/settings/telecallers" ||
+          canManageTelecallers,
+      )
 
   return (
-    <Sidebar collapsible="offcanvas" className="border-r border-[#E2DFD8] bg-white">
+    <Sidebar
+      collapsible="offcanvas"
+      className="border-r border-[#E2DFD8] bg-white"
+    >
       {/* Workspace Header */}
       <SidebarHeader className="border-b border-[#ECE9E2] p-4">
         <div className="flex items-center gap-3">
@@ -94,7 +109,11 @@ export function AppSidebar({
           <SidebarGroupContent>
             <SidebarMenu className="space-y-1">
               {NAV_ITEMS.map((item) => {
-                const exactMatchHrefs = ["/dashboard", "/dashboard/calls", "/dashboard/settings"]
+                const exactMatchHrefs = [
+                  "/dashboard",
+                  "/dashboard/calls",
+                  "/dashboard/settings",
+                ]
                 const active = exactMatchHrefs.includes(item.href)
                   ? pathname === item.href
                   : pathname.startsWith(item.href)
@@ -112,6 +131,18 @@ export function AppSidebar({
                       <Link href={item.href}>
                         <item.icon className="size-4" />
                         <span>{item.label}</span>
+                        {item.href === "/dashboard/calls" &&
+                          dueFollowUps > 0 && (
+                            <span
+                              className={`ml-auto flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[10px] font-bold ${
+                                active
+                                  ? "bg-white text-neutral-900"
+                                  : "bg-red-600 text-white"
+                              }`}
+                            >
+                              {dueFollowUps > 99 ? "99+" : dueFollowUps}
+                            </span>
+                          )}
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -133,20 +164,36 @@ export function AppSidebar({
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-bold text-neutral-900">{userName}</p>
-                <p className="truncate text-[10px] text-neutral-500">Workspace Member</p>
+                <p className="truncate text-xs font-bold text-neutral-900">
+                  {userName}
+                </p>
+                <p className="truncate text-[10px] text-neutral-500">
+                  Workspace Member
+                </p>
               </div>
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56 rounded-xl border-[#E2DFD8] bg-white p-1.5 shadow-md">
-            <DropdownMenuItem asChild className="rounded-lg text-xs text-neutral-700 focus:bg-neutral-100">
-              <Link href="/dashboard/settings" className="flex items-center gap-2">
+          <DropdownMenuContent
+            align="end"
+            className="w-56 rounded-xl border-[#E2DFD8] bg-white p-1.5 shadow-md"
+          >
+            <DropdownMenuItem
+              asChild
+              className="rounded-lg text-xs text-neutral-700 focus:bg-neutral-100"
+            >
+              <Link
+                href="/dashboard/settings"
+                className="flex items-center gap-2"
+              >
                 <Settings className="size-3.5 text-neutral-500" />
                 Workspace Settings
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator className="my-1 bg-[#ECE9E2]" />
-            <DropdownMenuItem asChild className="rounded-lg text-xs text-rose-600 focus:bg-rose-50 focus:text-rose-700">
+            <DropdownMenuItem
+              asChild
+              className="rounded-lg text-xs text-rose-600 focus:bg-rose-50 focus:text-rose-700"
+            >
               <form action={logOut} className="w-full">
                 <SignOutButton className="flex w-full items-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-wait">
                   Sign out

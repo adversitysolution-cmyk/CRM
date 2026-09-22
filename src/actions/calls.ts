@@ -4,23 +4,43 @@ import { z } from "zod"
 import { revalidatePath } from "next/cache"
 import { prisma } from "@/lib/db"
 import { requireOrg } from "@/lib/auth"
-import { generateCallScript, generateWhatsAppMessage, generateEmailDraft, type ScriptLeadContext } from "@/lib/ai-script"
+import {
+  generateCallScript,
+  generateWhatsAppMessage,
+  generateEmailDraft,
+  type ScriptLeadContext,
+} from "@/lib/ai-script"
 import { assignAllUnassignedLeads } from "@/lib/assignment"
 import { placeCall } from "@/lib/providers/telephony"
 import { sendWhatsAppMessage } from "@/lib/providers/whatsapp"
 import { sendLeadEmail } from "@/lib/mailer"
 import type { ActionResult } from "@/actions/auth"
-import type { CallOutcome, LeadStage, Lead, Organization } from "@prisma/client"
+import type {
+  CallOutcome,
+  LeadStage,
+  Lead,
+  Organization,
+} from "@prisma/client"
 
-async function getOwnedLead(organizationId: string, leadId: string, userId: string, role: string) {
-  const lead = await prisma.lead.findFirst({ where: { id: leadId, organizationId } })
+async function getOwnedLead(
+  organizationId: string,
+  leadId: string,
+  userId: string,
+  role: string,
+) {
+  const lead = await prisma.lead.findFirst({
+    where: { id: leadId, organizationId },
+  })
   if (!lead) return null
   const canManageAll = role === "OWNER" || role === "ADMIN"
   if (!canManageAll && lead.assignedToId !== userId) return null
   return lead
 }
 
-async function buildScriptContext(lead: Lead, organization: Organization): Promise<ScriptLeadContext> {
+async function buildScriptContext(
+  lead: Lead,
+  organization: Organization,
+): Promise<ScriptLeadContext> {
   const recentCalls = await prisma.callLog.findMany({
     where: { leadId: lead.id },
     orderBy: { createdAt: "desc" },
@@ -30,7 +50,10 @@ async function buildScriptContext(lead: Lead, organization: Organization): Promi
 
   // Build rich call history: "[22 Sep] CONNECTED → FOLLOW_UP: <note>"
   const recentNotes = recentCalls.map((c) => {
-    const date = c.createdAt.toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+    const date = c.createdAt.toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+    })
     const header = `[${date}] ${c.outcome} → ${c.stageAfter}`
     return c.notes ? `${header}: ${c.notes}` : header
   })
@@ -50,7 +73,6 @@ async function buildScriptContext(lead: Lead, organization: Organization): Promi
   }
 }
 
-
 const logCallSchema = z.object({
   leadId: z.string().min(1),
   outcome: z.enum([
@@ -63,13 +85,24 @@ const logCallSchema = z.object({
     "CONVERTED",
     "NOT_INTERESTED",
   ]),
-  stageAfter: z.enum(["NEW", "ATTEMPTED", "CONTACTED", "FOLLOW_UP", "CONVERTED", "NOT_INTERESTED", "LOST"]),
+  stageAfter: z.enum([
+    "NEW",
+    "ATTEMPTED",
+    "CONTACTED",
+    "FOLLOW_UP",
+    "CONVERTED",
+    "NOT_INTERESTED",
+    "LOST",
+  ]),
   notes: z.string().trim().max(4000).optional(),
   nextFollowUpAt: z.string().optional(),
   durationSec: z.coerce.number().int().min(0).max(36000).optional(),
 })
 
-export async function logCall(_prev: unknown, formData: FormData): Promise<ActionResult> {
+export async function logCall(
+  _prev: unknown,
+  formData: FormData,
+): Promise<ActionResult> {
   const { organization, user, membership } = await requireOrg()
 
   const parsed = logCallSchema.safeParse({
@@ -81,13 +114,24 @@ export async function logCall(_prev: unknown, formData: FormData): Promise<Actio
     durationSec: formData.get("durationSec") || undefined,
   })
   if (!parsed.success) {
-    return { ok: false, message: "Please fill in the call outcome and resulting stage." }
+    return {
+      ok: false,
+      message: "Please fill in the call outcome and resulting stage.",
+    }
   }
 
-  const lead = await getOwnedLead(organization.id, parsed.data.leadId, user.id, membership.role)
-  if (!lead) return { ok: false, message: "Lead not found or not assigned to you" }
+  const lead = await getOwnedLead(
+    organization.id,
+    parsed.data.leadId,
+    user.id,
+    membership.role,
+  )
+  if (!lead)
+    return { ok: false, message: "Lead not found or not assigned to you" }
 
-  const nextFollowUpAt = parsed.data.nextFollowUpAt ? new Date(parsed.data.nextFollowUpAt) : null
+  const nextFollowUpAt = parsed.data.nextFollowUpAt
+    ? new Date(parsed.data.nextFollowUpAt)
+    : null
   const now = new Date()
 
   await prisma.$transaction([
@@ -109,7 +153,8 @@ export async function logCall(_prev: unknown, formData: FormData): Promise<Actio
         stage: parsed.data.stageAfter as LeadStage,
         lastContactedAt: now,
         nextFollowUpAt,
-        convertedAt: parsed.data.stageAfter === "CONVERTED" ? now : lead.convertedAt,
+        convertedAt:
+          parsed.data.stageAfter === "CONVERTED" ? now : lead.convertedAt,
       },
     }),
   ])
@@ -121,11 +166,19 @@ export async function logCall(_prev: unknown, formData: FormData): Promise<Actio
 
 export type GenerateScriptResult = ActionResult<{ script: string }>
 
-export async function generateScriptForLead(leadId: string): Promise<GenerateScriptResult> {
+export async function generateScriptForLead(
+  leadId: string,
+): Promise<GenerateScriptResult> {
   const { organization, user, membership } = await requireOrg()
 
-  const lead = await getOwnedLead(organization.id, leadId, user.id, membership.role)
-  if (!lead) return { ok: false, message: "Lead not found or not assigned to you" }
+  const lead = await getOwnedLead(
+    organization.id,
+    leadId,
+    user.id,
+    membership.role,
+  )
+  if (!lead)
+    return { ok: false, message: "Lead not found or not assigned to you" }
 
   const context = await buildScriptContext(lead, organization)
   const script = await generateCallScript(context)
@@ -144,7 +197,10 @@ const reassignSchema = z.object({
   assignedToId: z.string().min(1),
 })
 
-export async function reassignLead(_prev: unknown, formData: FormData): Promise<ActionResult> {
+export async function reassignLead(
+  _prev: unknown,
+  formData: FormData,
+): Promise<ActionResult> {
   const { organization, membership } = await requireOrg()
   if (membership.role !== "OWNER" && membership.role !== "ADMIN") {
     return { ok: false, message: "Only owners and admins can reassign leads" }
@@ -157,12 +213,19 @@ export async function reassignLead(_prev: unknown, formData: FormData): Promise<
   if (!parsed.success) return { ok: false, message: "Invalid request" }
 
   const [lead, telecaller] = await Promise.all([
-    prisma.lead.findFirst({ where: { id: parsed.data.leadId, organizationId: organization.id } }),
+    prisma.lead.findFirst({
+      where: { id: parsed.data.leadId, organizationId: organization.id },
+    }),
     prisma.membership.findFirst({
-      where: { userId: parsed.data.assignedToId, organizationId: organization.id, role: "TELECALLER" },
+      where: {
+        userId: parsed.data.assignedToId,
+        organizationId: organization.id,
+        role: "TELECALLER",
+      },
     }),
   ])
-  if (!lead || !telecaller) return { ok: false, message: "Lead or telecaller not found" }
+  if (!lead || !telecaller)
+    return { ok: false, message: "Lead or telecaller not found" }
 
   await prisma.lead.update({
     where: { id: lead.id },
@@ -184,7 +247,10 @@ export type AssignUnassignedResult = ActionResult<{ assigned: number }>
 export async function assignUnassignedLeads(): Promise<AssignUnassignedResult> {
   const { organization, membership } = await requireOrg()
   if (membership.role !== "OWNER" && membership.role !== "ADMIN") {
-    return { ok: false, message: "Only owners and admins can bulk-assign leads" }
+    return {
+      ok: false,
+      message: "Only owners and admins can bulk-assign leads",
+    }
   }
 
   const result = await assignAllUnassignedLeads(organization.id)
@@ -201,55 +267,110 @@ export type PlaceCallActionResult = ActionResult<{ providerCallId: string }>
  * telecaller's browser never receives the lead's raw phone number — it goes
  * straight from this server action to the provider.
  */
-export async function placeCallForLead(leadId: string): Promise<PlaceCallActionResult> {
+export async function placeCallForLead(
+  leadId: string,
+): Promise<PlaceCallActionResult> {
   const { organization, user, membership } = await requireOrg()
 
-  const lead = await getOwnedLead(organization.id, leadId, user.id, membership.role)
-  if (!lead) return { ok: false, message: "Lead not found or not assigned to you" }
-  if (!lead.phone) return { ok: false, message: "This lead has no phone number on file" }
+  const lead = await getOwnedLead(
+    organization.id,
+    leadId,
+    user.id,
+    membership.role,
+  )
+  if (!lead)
+    return { ok: false, message: "Lead not found or not assigned to you" }
+  if (!lead.phone)
+    return { ok: false, message: "This lead has no phone number on file" }
 
-  const result = await placeCall({ telecallerUserId: user.id, leadId: lead.id, leadPhone: lead.phone })
+  const result = await placeCall({
+    telecallerUserId: user.id,
+    leadId: lead.id,
+    leadPhone: lead.phone,
+  })
   if (!result.ok) return { ok: false, message: result.message }
   return { ok: true, data: { providerCallId: result.providerCallId } }
 }
 
-export type GenerateDraftResult = ActionResult<{ subject?: string; body: string }>
+export type GenerateDraftResult = ActionResult<{
+  subject?: string
+  body: string
+}>
 
-export async function generateWhatsAppDraft(leadId: string): Promise<GenerateDraftResult> {
+export async function generateWhatsAppDraft(
+  leadId: string,
+): Promise<GenerateDraftResult> {
   const { organization, user, membership } = await requireOrg()
-  const lead = await getOwnedLead(organization.id, leadId, user.id, membership.role)
-  if (!lead) return { ok: false, message: "Lead not found or not assigned to you" }
+  const lead = await getOwnedLead(
+    organization.id,
+    leadId,
+    user.id,
+    membership.role,
+  )
+  if (!lead)
+    return { ok: false, message: "Lead not found or not assigned to you" }
 
   const context = await buildScriptContext(lead, organization)
   const body = await generateWhatsAppMessage(context)
   return { ok: true, data: { body } }
 }
 
-export async function generateEmailDraftForLead(leadId: string): Promise<GenerateDraftResult> {
+export async function generateEmailDraftForLead(
+  leadId: string,
+): Promise<GenerateDraftResult> {
   const { organization, user, membership } = await requireOrg()
-  const lead = await getOwnedLead(organization.id, leadId, user.id, membership.role)
-  if (!lead) return { ok: false, message: "Lead not found or not assigned to you" }
+  const lead = await getOwnedLead(
+    organization.id,
+    leadId,
+    user.id,
+    membership.role,
+  )
+  if (!lead)
+    return { ok: false, message: "Lead not found or not assigned to you" }
 
   const context = await buildScriptContext(lead, organization)
   const draft = await generateEmailDraft(context)
   return { ok: true, data: draft }
 }
 
-const sendWhatsAppSchema = z.object({ leadId: z.string().min(1), body: z.string().trim().min(1).max(2000) })
+const sendWhatsAppSchema = z.object({
+  leadId: z.string().min(1),
+  body: z.string().trim().min(1).max(2000),
+})
 
-export type SendMessageResult = ActionResult<{ status: "SENT" | "QUEUED" | "FAILED"; providerMessage?: string }>
+export type SendMessageResult = ActionResult<{
+  status: "SENT" | "QUEUED" | "FAILED"
+  providerMessage?: string
+}>
 
-export async function sendWhatsAppToLead(_prev: unknown, formData: FormData): Promise<SendMessageResult> {
+export async function sendWhatsAppToLead(
+  _prev: unknown,
+  formData: FormData,
+): Promise<SendMessageResult> {
   const { organization, user, membership } = await requireOrg()
 
-  const parsed = sendWhatsAppSchema.safeParse({ leadId: formData.get("leadId"), body: formData.get("body") })
+  const parsed = sendWhatsAppSchema.safeParse({
+    leadId: formData.get("leadId"),
+    body: formData.get("body"),
+  })
   if (!parsed.success) return { ok: false, message: "Message can't be empty" }
 
-  const lead = await getOwnedLead(organization.id, parsed.data.leadId, user.id, membership.role)
-  if (!lead) return { ok: false, message: "Lead not found or not assigned to you" }
-  if (!lead.phone) return { ok: false, message: "This lead has no phone number on file" }
+  const lead = await getOwnedLead(
+    organization.id,
+    parsed.data.leadId,
+    user.id,
+    membership.role,
+  )
+  if (!lead)
+    return { ok: false, message: "Lead not found or not assigned to you" }
+  if (!lead.phone)
+    return { ok: false, message: "This lead has no phone number on file" }
 
-  const result = await sendWhatsAppMessage({ toPhone: lead.phone, body: parsed.data.body, leadId: lead.id })
+  const result = await sendWhatsAppMessage({
+    toPhone: lead.phone,
+    body: parsed.data.body,
+    leadId: lead.id,
+  })
 
   await prisma.leadMessage.create({
     data: {
@@ -266,7 +387,10 @@ export async function sendWhatsAppToLead(_prev: unknown, formData: FormData): Pr
   revalidatePath(`/dashboard/calls/${lead.id}`)
   return {
     ok: true,
-    data: { status: result.ok ? "SENT" : "QUEUED", providerMessage: result.ok ? undefined : result.message },
+    data: {
+      status: result.ok ? "SENT" : "QUEUED",
+      providerMessage: result.ok ? undefined : result.message,
+    },
   }
 }
 
@@ -276,7 +400,10 @@ const sendEmailSchema = z.object({
   body: z.string().trim().min(1).max(5000),
 })
 
-export async function sendEmailToLead(_prev: unknown, formData: FormData): Promise<SendMessageResult> {
+export async function sendEmailToLead(
+  _prev: unknown,
+  formData: FormData,
+): Promise<SendMessageResult> {
   const { organization, user, membership } = await requireOrg()
 
   const parsed = sendEmailSchema.safeParse({
@@ -284,13 +411,25 @@ export async function sendEmailToLead(_prev: unknown, formData: FormData): Promi
     subject: formData.get("subject"),
     body: formData.get("body"),
   })
-  if (!parsed.success) return { ok: false, message: "Subject and message body are required" }
+  if (!parsed.success)
+    return { ok: false, message: "Subject and message body are required" }
 
-  const lead = await getOwnedLead(organization.id, parsed.data.leadId, user.id, membership.role)
-  if (!lead) return { ok: false, message: "Lead not found or not assigned to you" }
-  if (!lead.email) return { ok: false, message: "This lead has no email on file" }
+  const lead = await getOwnedLead(
+    organization.id,
+    parsed.data.leadId,
+    user.id,
+    membership.role,
+  )
+  if (!lead)
+    return { ok: false, message: "Lead not found or not assigned to you" }
+  if (!lead.email)
+    return { ok: false, message: "This lead has no email on file" }
 
-  const result = await sendLeadEmail({ to: lead.email, subject: parsed.data.subject, body: parsed.data.body })
+  const result = await sendLeadEmail({
+    to: lead.email,
+    subject: parsed.data.subject,
+    body: parsed.data.body,
+  })
 
   await prisma.leadMessage.create({
     data: {
@@ -308,7 +447,102 @@ export async function sendEmailToLead(_prev: unknown, formData: FormData): Promi
   revalidatePath(`/dashboard/calls/${lead.id}`)
   return {
     ok: true,
-    data: { status: result.ok ? "SENT" : "QUEUED", providerMessage: result.ok ? undefined : result.message },
+    data: {
+      status: result.ok ? "SENT" : "QUEUED",
+      providerMessage: result.ok ? undefined : result.message,
+    },
   }
 }
 
+const updateLeadSchema = z.object({
+  leadId: z.string().min(1),
+  name: z.string().trim().max(160).optional(),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email("Enter a valid email")
+    .or(z.literal(""))
+    .optional(),
+  phone: z.string().trim().max(30).optional(),
+})
+
+/** Corrects a lead's own contact details — the telecaller on their own lead, or an owner/admin on any lead. */
+export async function updateLeadContact(
+  _prev: unknown,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { organization, user, membership } = await requireOrg()
+
+  const parsed = updateLeadSchema.safeParse({
+    leadId: formData.get("leadId"),
+    name: formData.get("name") || undefined,
+    email: formData.get("email") || "",
+    phone: formData.get("phone") || undefined,
+  })
+  if (!parsed.success) {
+    return { ok: false, fieldErrors: parsed.error.flatten().fieldErrors }
+  }
+
+  const lead = await getOwnedLead(
+    organization.id,
+    parsed.data.leadId,
+    user.id,
+    membership.role,
+  )
+  if (!lead)
+    return { ok: false, message: "Lead not found or not assigned to you" }
+
+  await prisma.lead.update({
+    where: { id: lead.id },
+    data: {
+      name: parsed.data.name?.trim() || null,
+      email: parsed.data.email?.trim() || null,
+      phone: parsed.data.phone?.trim() || null,
+    },
+  })
+
+  revalidatePath(`/dashboard/calls/${lead.id}`)
+  revalidatePath("/dashboard/leads")
+  return { ok: true }
+}
+
+const addNoteSchema = z.object({
+  leadId: z.string().min(1),
+  body: z.string().trim().min(1).max(2000),
+})
+
+/** A quick note not tied to a logged call — "spoke to their assistant, call back after 3pm". */
+export async function addLeadNote(
+  _prev: unknown,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { organization, user, membership } = await requireOrg()
+
+  const parsed = addNoteSchema.safeParse({
+    leadId: formData.get("leadId"),
+    body: formData.get("body"),
+  })
+  if (!parsed.success) return { ok: false, message: "Note can't be empty" }
+
+  const lead = await getOwnedLead(
+    organization.id,
+    parsed.data.leadId,
+    user.id,
+    membership.role,
+  )
+  if (!lead)
+    return { ok: false, message: "Lead not found or not assigned to you" }
+
+  await prisma.leadNote.create({
+    data: {
+      leadId: lead.id,
+      organizationId: organization.id,
+      authorId: user.id,
+      body: parsed.data.body,
+    },
+  })
+
+  revalidatePath(`/dashboard/calls/${lead.id}`)
+  return { ok: true }
+}

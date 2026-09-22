@@ -100,7 +100,7 @@ export function AddTelecallerDialog() {
                   <Label htmlFor="tc-name" className="text-xs font-semibold text-neutral-700">
                     Full name
                   </Label>
-                  <Input id="tc-name" name="name" required className="h-10 rounded-xl border-[#D8D5CD] bg-white text-sm" />
+                  <Input id="tc-name" name="name" required className="h-10 rounded-xl border-[#D8D5CD] bg-white text-sm text-neutral-900" />
                   {!state.ok && state.fieldErrors?.name && (
                     <p className="text-[11px] text-red-600">{state.fieldErrors.name[0]}</p>
                   )}
@@ -114,7 +114,7 @@ export function AddTelecallerDialog() {
                     name="email"
                     type="email"
                     required
-                    className="h-10 rounded-xl border-[#D8D5CD] bg-white text-sm"
+                    className="h-10 rounded-xl border-[#D8D5CD] bg-white text-sm text-neutral-900"
                   />
                   {!state.ok && state.fieldErrors?.email && (
                     <p className="text-[11px] text-red-600">{state.fieldErrors.email[0]}</p>

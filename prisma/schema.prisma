@@ -76,6 +76,7 @@ model User {
   assignedLeads Lead[]          @relation("AssignedLeads")
   callsLogged   CallLog[]       @relation("CallsLogged")
   messagesSent  LeadMessage[]   @relation("MessagesSent")
+  leadNotes     LeadNote[]      @relation("LeadNotesAuthored")
 }
 
 model Session {
@@ -105,6 +106,7 @@ model Organization {
   requests            ApiRequestLog[]
   callLogs            CallLog[]
   messages            LeadMessage[]
+  leadNotes           LeadNote[]
 }
 
 model Membership {
@@ -164,6 +166,7 @@ model Lead {
   aiScriptAt      DateTime?
   callLogs        CallLog[]
   messages        LeadMessage[]
+  notes           LeadNote[]
 
   @@unique([organizationId, dedupeKey])
   @@index([organizationId, receivedAt(sort: Desc), id(sort: Desc)])
@@ -216,6 +219,24 @@ model LeadMessage {
   aiGenerated    Boolean        @default(false)
   providerError  String?
   createdAt      DateTime       @default(now())
+
+  @@index([leadId, createdAt(sort: Desc)])
+  @@index([organizationId, createdAt(sort: Desc)])
+}
+
+/**
+ * A quick internal note on a lead that isn't tied to a logged call — e.g. "spoke to their assistant, call back after 3pm".
+ */
+model LeadNote {
+  id             String       @id @default(cuid())
+  leadId         String
+  lead           Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  authorId       String
+  author         User         @relation("LeadNotesAuthored", fields: [authorId], references: [id])
+  body           String
+  createdAt      DateTime     @default(now())
 
   @@index([leadId, createdAt(sort: Desc)])
   @@index([organizationId, createdAt(sort: Desc)])

@@ -84,7 +84,7 @@ function WhatsAppComposer({ leadId, hasPhone }: { leadId: string; hasPhone: bool
         value={body}
         onChange={(e) => setBody(e.target.value)}
         placeholder="Write a message or generate an AI draft…"
-        className="min-h-24 rounded-xl border-[#D8D5CD] bg-white text-xs"
+        className="min-h-24 rounded-xl border-[#D8D5CD] bg-white text-xs text-neutral-900"
       />
       <Button
         type="button"
@@ -161,13 +161,13 @@ function EmailComposer({ leadId, hasEmail }: { leadId: string; hasEmail: boolean
         value={subject}
         onChange={(e) => setSubject(e.target.value)}
         placeholder="Subject"
-        className="h-9 rounded-xl border-[#D8D5CD] bg-white text-xs"
+        className="h-9 rounded-xl border-[#D8D5CD] bg-white text-xs text-neutral-900"
       />
       <Textarea
         value={body}
         onChange={(e) => setBody(e.target.value)}
         placeholder="Write an email or generate an AI draft…"
-        className="min-h-28 rounded-xl border-[#D8D5CD] bg-white text-xs"
+        className="min-h-28 rounded-xl border-[#D8D5CD] bg-white text-xs text-neutral-900"
       />
       <Button
         type="button"
