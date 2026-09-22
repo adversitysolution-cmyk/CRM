@@ -1,57 +1,98 @@
 import type { Metadata } from "next"
-import { requireOrg } from "@/lib/auth"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { requireOrg, requireNonTelecaller } from "@/lib/auth"
 import { CompanySettingsForm } from "@/components/settings/company-settings-form"
 import { ProfileSettingsForm } from "@/components/settings/profile-settings-form"
 import { PasswordSettingsForm } from "@/components/settings/password-settings-form"
+import { Building2, User, ShieldCheck } from "lucide-react"
 
-export const metadata: Metadata = { title: "Settings" }
+export const metadata: Metadata = { title: "Settings — LeadHub CRM" }
 
 export default async function SettingsPage() {
   const { organization, user, membership } = await requireOrg()
+  requireNonTelecaller(membership)
   const canEditCompany = membership.role === "OWNER" || membership.role === "ADMIN"
 
   return (
-    <div className="max-w-2xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-        <p className="text-muted-foreground text-sm">Manage your company and account.</p>
+    <div className="max-w-5xl space-y-10">
+      {/* Header */}
+      <div className="border-b border-[#E7E5E0] pb-5">
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-900">Workspace Settings</h1>
+        <p className="mt-1 text-xs sm:text-sm text-neutral-600">
+          Manage your organization profile, timezone settings, and personal security credentials.
+        </p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Company</CardTitle>
-          <CardDescription>
-            {canEditCompany ? "Visible across the dashboard and in exports." : "Only owners and admins can edit this."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      {/* Section 1: Company Profile */}
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-10">
+        <div className="lg:col-span-4 space-y-2">
+          <div className="flex items-center gap-2">
+            <div className="flex size-7 items-center justify-center rounded-lg bg-[#EFECE6] text-neutral-800">
+              <Building2 className="size-4" />
+            </div>
+            <h2 className="text-base font-bold text-neutral-900">Workspace Profile</h2>
+          </div>
+          <p className="text-xs sm:text-sm text-neutral-500 leading-relaxed">
+            Company branding, business type, and default reporting timezone visible across all leads and exported reports.
+          </p>
+          <div className="pt-1">
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-[#E2DFD8] bg-[#F4F1EB] px-2.5 py-1 text-[11px] font-semibold text-neutral-700">
+              Your role: {membership.role}
+            </span>
+          </div>
+        </div>
+
+        <div className="lg:col-span-8">
           <CompanySettingsForm
             name={organization.name}
             companyType={organization.companyType}
             timezone={organization.timezone}
+            businessDescription={organization.businessDescription}
             disabled={!canEditCompany}
           />
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Profile</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <div className="border-t border-[#E7E5E0]" />
+
+      {/* Section 2: Personal Profile */}
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-10">
+        <div className="lg:col-span-4 space-y-2">
+          <div className="flex items-center gap-2">
+            <div className="flex size-7 items-center justify-center rounded-lg bg-[#EFECE6] text-neutral-800">
+              <User className="size-4" />
+            </div>
+            <h2 className="text-base font-bold text-neutral-900">Personal Account</h2>
+          </div>
+          <p className="text-xs sm:text-sm text-neutral-500 leading-relaxed">
+            Update your public display name and review the primary email address linked to this workspace.
+          </p>
+        </div>
+
+        <div className="lg:col-span-8">
           <ProfileSettingsForm name={user.name} email={user.email} />
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Change password</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <div className="border-t border-[#E7E5E0]" />
+
+      {/* Section 3: Security & Password */}
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-10">
+        <div className="lg:col-span-4 space-y-2">
+          <div className="flex items-center gap-2">
+            <div className="flex size-7 items-center justify-center rounded-lg bg-[#EFECE6] text-neutral-800">
+              <ShieldCheck className="size-4" />
+            </div>
+            <h2 className="text-base font-bold text-neutral-900">Security & Password</h2>
+          </div>
+          <p className="text-xs sm:text-sm text-neutral-500 leading-relaxed">
+            Keep your account secure with high-entropy scrypt password encryption. Changes automatically sign out other active sessions.
+          </p>
+        </div>
+
+        <div className="lg:col-span-8">
           <PasswordSettingsForm />
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     </div>
   )
 }

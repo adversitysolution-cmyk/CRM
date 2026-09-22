@@ -56,12 +56,12 @@ export function LeadsFilterBar({
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
       <form onSubmit={handleApply} className="relative flex-1 sm:max-w-xs">
-        <Search className="text-muted-foreground absolute top-2.5 left-2.5 size-4" />
+        <Search className="text-neutral-400 absolute top-3 left-3 size-4" />
         <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search name, email, phone…"
-          className="pl-8"
+          className="h-10 rounded-xl border-[#D8D5CD] bg-white pl-9 text-xs text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
         />
       </form>
 
@@ -69,13 +69,13 @@ export function LeadsFilterBar({
         value={searchParams.get("source") ?? "all"}
         onValueChange={(value) => updateParams({ source: value === "all" ? undefined : value })}
       >
-        <SelectTrigger className="w-full sm:w-48">
+        <SelectTrigger className="h-10 w-full sm:w-48 rounded-xl border-[#D8D5CD] bg-white text-xs text-neutral-800 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900">
           <SelectValue placeholder="All sources" />
         </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="all">All sources</SelectItem>
+        <SelectContent className="rounded-xl border-[#E2DFD8] bg-white shadow-md">
+          <SelectItem value="all" className="text-xs">All sources</SelectItem>
           {sources.map((s) => (
-            <SelectItem key={s.id} value={s.id}>
+            <SelectItem key={s.id} value={s.id} className="text-xs">
               {s.name}
             </SelectItem>
           ))}
@@ -89,11 +89,20 @@ export function LeadsFilterBar({
       />
 
       <div className="flex gap-2">
-        <Button type="button" onClick={handleApply}>
+        <Button
+          type="button"
+          onClick={handleApply}
+          className="h-10 rounded-xl bg-neutral-900 px-4 text-xs font-semibold text-white shadow-2xs hover:bg-neutral-800 transition-all cursor-pointer"
+        >
           Apply
         </Button>
-        <Button type="button" variant="ghost" onClick={handleReset}>
-          <X className="size-4" />
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={handleReset}
+          className="h-10 rounded-xl px-3 text-xs text-neutral-600 hover:bg-[#F2EFE9] hover:text-neutral-900 transition-all cursor-pointer"
+        >
+          <X className="size-3.5 mr-1" />
           Reset
         </Button>
       </div>
@@ -101,17 +110,24 @@ export function LeadsFilterBar({
       <div className="sm:ml-auto">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline">
-              <Download className="size-4" />
-              Download
+            <Button
+              variant="outline"
+              className="h-10 rounded-xl border-[#D8D5CD] bg-white px-4 text-xs font-semibold text-neutral-800 shadow-2xs hover:bg-[#FAF8F5] transition-all cursor-pointer"
+            >
+              <Download className="size-3.5 mr-1.5 text-neutral-600" />
+              Export
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem asChild>
-              <a href={`${exportHref}&format=xlsx`}>Excel (.xlsx)</a>
+          <DropdownMenuContent align="end" className="rounded-xl border-[#E2DFD8] bg-white p-1.5 shadow-md">
+            <DropdownMenuItem asChild className="rounded-lg text-xs text-neutral-800 focus:bg-neutral-100">
+              <a href={`${exportHref}&format=xlsx`} className="flex items-center gap-2">
+                Excel (.xlsx)
+              </a>
             </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <a href={`${exportHref}&format=csv`}>CSV</a>
+            <DropdownMenuItem asChild className="rounded-lg text-xs text-neutral-800 focus:bg-neutral-100">
+              <a href={`${exportHref}&format=csv`} className="flex items-center gap-2">
+                CSV (.csv)
+              </a>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

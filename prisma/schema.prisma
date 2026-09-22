@@ -1,6 +1,7 @@
 generator client {
-  provider      = "prisma-client-js"
-  binaryTargets = ["native", "debian-openssl-3.0.x"]
+  provider        = "prisma-client-js"
+  binaryTargets   = ["native", "debian-openssl-3.0.x"]
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {
@@ -12,6 +13,7 @@ enum MemberRole {
   OWNER
   ADMIN
   MEMBER
+  TELECALLER
 }
 
 enum SourceType {
@@ -23,14 +25,64 @@ enum SourceType {
   API
 }
 
+enum AdminAction {
+  ORG_DELETED
+}
+
+enum LeadStage {
+  NEW
+  ATTEMPTED
+  CONTACTED
+  FOLLOW_UP
+  CONVERTED
+  NOT_INTERESTED
+  LOST
+}
+
+enum CallOutcome {
+  CONNECTED
+  NOT_ANSWERED
+  BUSY
+  SWITCHED_OFF
+  WRONG_NUMBER
+  CALLBACK_REQUESTED
+  CONVERTED
+  NOT_INTERESTED
+}
+
+enum MessageChannel {
+  WHATSAPP
+  EMAIL
+}
+
+enum MessageStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  COMPLETED
+}
+
 model User {
-  id           String       @id @default(cuid())
-  email        String       @unique
-  name         String
-  passwordHash String
-  createdAt    DateTime     @default(now())
-  memberships  Membership[]
-  sessions     Session[]
+  id            String          @id @default(cuid())
+  email         String          @unique
+  name          String
+  passwordHash  String
+  isSuperAdmin  Boolean         @default(false)
+  active        Boolean         @default(true)
+  createdAt     DateTime        @default(now())
+  memberships   Membership[]
+  sessions      Session[]
+  loginEvents   LoginEvent[]
+  adminActions  AdminAuditLog[] @relation("AdminActions")
+  assignedLeads Lead[]          @relation("AssignedLeads")
+  callsLogged   CallLog[]       @relation("CallsLogged")
+  messagesSent  LeadMessage[]   @relation("MessagesSent")
+  leadNotes     LeadNote[]      @relation("LeadNotesAuthored")
 }
 
 model Session {
@@ -45,15 +97,23 @@ model Session {
 }
 
 model Organization {
-  id          String       @id @default(cuid())
-  name        String
-  companyType String
-  timezone    String       @default("UTC")
-  createdAt   DateTime     @default(now())
-  memberships Membership[]
-  sources     LeadSource[]
-  leads       Lead[]
-  apiKeys     ApiKey[]
+  id                  String          @id @default(cuid())
+  name                String
+  companyType         String
+  timezone            String          @default("UTC")
+  /// Free-text description of what the business sells/does, used as AI context
+  /// for call scripts and drafted WhatsApp/email messages. Set from Settings.
+  businessDescription String?
+  createdAt           DateTime        @default(now())
+  memberships         Membership[]
+  sources             LeadSource[]
+  leads               Lead[]
+  apiKeys             ApiKey[]
+  requests            ApiRequestLog[]
+  callLogs            CallLog[]
+  messages            LeadMessage[]
+  leadNotes           LeadNote[]
+  campaigns           Campaign[]
 }
 
 model Membership {
@@ -102,22 +162,179 @@ model Lead {
   dedupeKey      String?
   receivedAt     DateTime     @default(now())
 
+  stage           LeadStage     @default(NEW)
+  assignedToId    String?
+  assignedTo      User?         @relation("AssignedLeads", fields: [assignedToId], references: [id], onDelete: SetNull)
+  assignedAt      DateTime?
+  lastContactedAt DateTime?
+  nextFollowUpAt  DateTime?
+  convertedAt     DateTime?
+  aiScript        String?
+  aiScriptAt      DateTime?
+  campaignId      String?
+  campaign        Campaign?     @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  callLogs        CallLog[]
+  messages        LeadMessage[]
+  notes           LeadNote[]
+
   @@unique([organizationId, dedupeKey])
   @@index([organizationId, receivedAt(sort: Desc), id(sort: Desc)])
   @@index([organizationId, sourceId])
   @@index([organizationId, email])
+  @@index([organizationId, assignedToId, stage])
+  @@index([organizationId, nextFollowUpAt])
+  @@index([organizationId, campaignId])
+}
+
+/**
+ * A named push (e.g. "Diwali Offer 2026") that a set of leads is tagged into — created and assigned to manually, not auto-linked to a source.
+ */
+model Campaign {
+  id             String         @id @default(cuid())
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  description    String?
+  status         CampaignStatus @default(DRAFT)
+  startDate      DateTime?
+  endDate        DateTime?
+  createdAt      DateTime       @default(now())
+  leads          Lead[]
+
+  @@index([organizationId, status])
+}
+
+/**
+ * One row per phone call a telecaller logs against a lead.
+ */
+model CallLog {
+  id             String       @id @default(cuid())
+  leadId         String
+  lead           Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  calledById     String
+  calledBy       User         @relation("CallsLogged", fields: [calledById], references: [id])
+  outcome        CallOutcome
+  notes          String?
+  stageAfter     LeadStage
+  nextFollowUpAt DateTime?
+  durationSec    Int?
+  createdAt      DateTime     @default(now())
+
+  @@index([leadId, createdAt(sort: Desc)])
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([calledById, createdAt(sort: Desc)])
+}
+
+/**
+ * One row per outbound WhatsApp or email message drafted/sent against a lead.
+ * Written even when no provider is configured yet (status QUEUED) so the
+ * telecaller's activity timeline stays truthful about what was attempted.
+ */
+model LeadMessage {
+  id             String         @id @default(cuid())
+  leadId         String
+  lead           Lead           @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sentById       String
+  sentBy         User           @relation("MessagesSent", fields: [sentById], references: [id])
+  channel        MessageChannel
+  status         MessageStatus
+  subject        String?
+  body           String
+  aiGenerated    Boolean        @default(false)
+  providerError  String?
+  createdAt      DateTime       @default(now())
+
+  @@index([leadId, createdAt(sort: Desc)])
+  @@index([organizationId, createdAt(sort: Desc)])
+}
+
+/**
+ * A quick internal note on a lead that isn't tied to a logged call — e.g. "spoke to their assistant, call back after 3pm".
+ */
+model LeadNote {
+  id             String       @id @default(cuid())
+  leadId         String
+  lead           Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  authorId       String
+  author         User         @relation("LeadNotesAuthored", fields: [authorId], references: [id])
+  body           String
+  createdAt      DateTime     @default(now())
+
+  @@index([leadId, createdAt(sort: Desc)])
+  @@index([organizationId, createdAt(sort: Desc)])
 }
 
 model ApiKey {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  prefix         String
+  keyHash        String          @unique
+  lastUsedAt     DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime        @default(now())
+  requests       ApiRequestLog[]
+
+  @@index([organizationId])
+}
+
+/**
+ * One row per authenticated API request or inbound webhook delivery. Used for admin analytics.
+ */
+model ApiRequestLog {
   id             String       @id @default(cuid())
   organizationId String
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  name           String
-  prefix         String
-  keyHash        String       @unique
-  lastUsedAt     DateTime?
-  revokedAt      DateTime?
+  apiKeyId       String?
+  apiKey         ApiKey?      @relation(fields: [apiKeyId], references: [id], onDelete: SetNull)
+  method         String
+  path           String
+  statusCode     Int
+  latencyMs      Int
   createdAt      DateTime     @default(now())
 
-  @@index([organizationId])
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([createdAt])
+}
+
+/**
+ * One row per login attempt (success or failure). Used for admin analytics and abuse detection.
+ */
+model LoginEvent {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  email     String
+  success   Boolean
+  ip        String
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+/**
+ * Audit trail of platform-admin actions, kept even after the target organization is deleted.
+ */
+model AdminAuditLog {
+  id             String      @id @default(cuid())
+  adminUserId    String
+  adminUser      User        @relation("AdminActions", fields: [adminUserId], references: [id])
+  action         AdminAction
+  targetOrgId    String?
+  targetOrgName  String
+  targetOrgEmail String?
+  metadata       Json        @default("{}")
+  createdAt      DateTime    @default(now())
+
+  @@index([adminUserId])
+  @@index([createdAt])
 }

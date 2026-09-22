@@ -2,8 +2,9 @@ import { cookies } from "next/headers"
 import { cache } from "react"
 import { prisma } from "@/lib/db"
 import { randomToken, sha256Hex } from "@/lib/crypto"
+import { SESSION_COOKIE } from "@/lib/session-cookie"
 
-export const SESSION_COOKIE = "lh_session"
+export { SESSION_COOKIE }
 const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000
 const EXTEND_THRESHOLD_MS = 15 * 24 * 60 * 60 * 1000
 

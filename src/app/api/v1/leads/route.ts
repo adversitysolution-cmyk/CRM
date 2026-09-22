@@ -5,6 +5,7 @@ import { rateLimit, RATE_LIMITS } from "@/lib/rate-limit"
 import { buildLeadsWorkbook, leadsFileName } from "@/lib/export/xlsx"
 import { buildLeadsCsv } from "@/lib/export/csv"
 import { ingestLeads } from "@/lib/ingest"
+import { logApiRequest } from "@/lib/api-log"
 
 function errorResponse(status: number, error: string, message: string) {
   return Response.json({ ok: false, error, message }, { status })
@@ -26,11 +27,23 @@ function decodeCursor(cursor: string): { receivedAt: Date; id: string } | null {
 }
 
 export async function GET(request: Request) {
+  const startedAt = Date.now()
   const auth = await authenticateApiKey(request)
   if (!auth.ok) return errorResponse(auth.status, auth.error, auth.message)
 
+  const finish = (status: number) =>
+    logApiRequest({
+      organizationId: auth.organization.id,
+      apiKeyId: auth.apiKeyId,
+      method: "GET",
+      path: "/api/v1/leads",
+      statusCode: status,
+      latencyMs: Date.now() - startedAt,
+    })
+
   const limited = rateLimit(`api:${auth.organization.id}`, RATE_LIMITS.api.limit, RATE_LIMITS.api.windowMs)
   if (!limited.allowed) {
+    finish(429)
     return new Response(
       JSON.stringify({ ok: false, error: "rate_limited", message: "Too many requests" }),
       {
@@ -55,6 +68,7 @@ export async function GET(request: Request) {
       filters,
     })
     if (result.tooMany) {
+      finish(422)
       return errorResponse(
         422,
         "too_many_rows",
@@ -70,6 +84,7 @@ export async function GET(request: Request) {
         leads: result.leads,
         filters,
       })
+      finish(200)
       return new Response(new Uint8Array(buffer), {
         status: 200,
         headers: {
@@ -80,6 +95,7 @@ export async function GET(request: Request) {
     }
 
     const csv = buildLeadsCsv({ organization: auth.organization, leads: result.leads })
+    finish(200)
     return new Response(csv, {
       status: 200,
       headers: {
@@ -119,6 +135,7 @@ export async function GET(request: Request) {
       ? encodeCursor(leads[leads.length - 1].receivedAt, leads[leads.length - 1].id)
       : null
 
+  finish(200)
   return Response.json({ ok: true, data, nextCursor })
 }
 
@@ -126,11 +143,23 @@ const leadSchema = z.record(z.string(), z.unknown())
 const postSchema = z.union([leadSchema, z.array(leadSchema)])
 
 export async function POST(request: Request) {
+  const startedAt = Date.now()
   const auth = await authenticateApiKey(request)
   if (!auth.ok) return errorResponse(auth.status, auth.error, auth.message)
 
+  const finish = (status: number) =>
+    logApiRequest({
+      organizationId: auth.organization.id,
+      apiKeyId: auth.apiKeyId,
+      method: "POST",
+      path: "/api/v1/leads",
+      statusCode: status,
+      latencyMs: Date.now() - startedAt,
+    })
+
   const limited = rateLimit(`api:${auth.organization.id}`, RATE_LIMITS.api.limit, RATE_LIMITS.api.windowMs)
   if (!limited.allowed) {
+    finish(429)
     return errorResponse(429, "rate_limited", "Too many requests")
   }
 
@@ -138,11 +167,13 @@ export async function POST(request: Request) {
   try {
     body = await request.json()
   } catch {
+    finish(400)
     return errorResponse(400, "invalid_body", "Body must be valid JSON")
   }
 
   const parsed = postSchema.safeParse(body)
   if (!parsed.success) {
+    finish(400)
     return errorResponse(400, "invalid_body", "Body must be a lead object or an array of lead objects")
   }
 
@@ -156,6 +187,7 @@ export async function POST(request: Request) {
     payload: parsed.data,
   })
 
+  finish(201)
   return Response.json(
     { ok: true, created: result.created, duplicates: result.duplicates, ids: result.ids },
     { status: 201 }

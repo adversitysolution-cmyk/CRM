@@ -45,14 +45,9 @@ export async function buildLeadsWorkbook({
     to: { row: 1, column: columns.length },
   }
 
-  const phoneColIndex = columns.findIndex((c) => c.key === "phone") + 1
-
   for (const lead of leads) {
     const values = leadRowValues(lead, columns, organization.timezone)
-    const row = leadsSheet.addRow(values)
-    if (phoneColIndex > 0) {
-      row.getCell(phoneColIndex).numFmt = "@"
-    }
+    leadsSheet.addRow(values)
   }
 
   for (let i = 1; i <= columns.length; i++) {

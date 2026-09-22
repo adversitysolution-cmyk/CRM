@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
-import { requireOrg } from "@/lib/auth"
+import { requireOrg, requireNonTelecaller } from "@/lib/auth"
 import { getSourceForOrg, getRecentLeadsForSource } from "@/lib/queries/sources"
 import { env } from "@/lib/env"
 import { decrypt } from "@/lib/crypto"
@@ -19,7 +19,8 @@ export default async function SourceDetailPage({
 }: {
   params: Promise<{ id: string }>
 }) {
-  const { organization } = await requireOrg()
+  const { organization, membership } = await requireOrg()
+  requireNonTelecaller(membership)
   const { id } = await params
   const source = await getSourceForOrg(organization.id, id)
   if (!source) notFound()

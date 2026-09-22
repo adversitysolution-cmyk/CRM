@@ -6,13 +6,14 @@ import { prisma } from "@/lib/db"
 import { requireOrg } from "@/lib/auth"
 import { hashPassword, verifyPassword } from "@/lib/password"
 import { destroyAllSessions } from "@/lib/session"
-import { COMPANY_TYPES } from "@/actions/org"
+import { COMPANY_TYPES } from "@/lib/company-types"
 import type { ActionResult } from "@/actions/auth"
 
 const orgSchema = z.object({
   name: z.string().trim().min(2).max(80),
   companyType: z.enum(COMPANY_TYPES),
   timezone: z.string().min(1),
+  businessDescription: z.string().trim().max(1000).optional(),
 })
 
 export async function updateOrganization(
@@ -28,12 +29,18 @@ export async function updateOrganization(
     name: formData.get("name"),
     companyType: formData.get("companyType"),
     timezone: formData.get("timezone"),
+    businessDescription: formData.get("businessDescription") || undefined,
   })
   if (!parsed.success) return { ok: false, fieldErrors: parsed.error.flatten().fieldErrors }
 
   await prisma.organization.update({
     where: { id: organization.id },
-    data: parsed.data,
+    data: {
+      name: parsed.data.name,
+      companyType: parsed.data.companyType,
+      timezone: parsed.data.timezone,
+      businessDescription: parsed.data.businessDescription ?? null,
+    },
   })
 
   revalidatePath("/dashboard/settings")

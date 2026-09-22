@@ -1,9 +1,10 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { MoreHorizontal, Trash2 } from "lucide-react"
+import { MoreHorizontal, Trash2, ArrowUpRight } from "lucide-react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -23,8 +24,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { deleteLead } from "@/actions/leads"
+import { StageBadge } from "@/components/calls/stage-badge"
+import { ReassignLeadForm } from "@/components/calls/reassign-lead-form"
+import { LeadCampaignPicker } from "@/components/campaigns/lead-campaign-picker"
 
 export type LeadRow = {
   id: string
@@ -35,11 +38,23 @@ export type LeadRow = {
   sourceName: string
   sourceType: string
   data: Record<string, unknown>
+  stage: string
+  assignedTo: { id: string; name: string } | null
+  campaignId: string | null
 }
 
-export function LeadsTable({ leads }: { leads: LeadRow[] }) {
+export function LeadsTable({
+  leads,
+  canReassign,
+  telecallers,
+  campaigns,
+}: {
+  leads: LeadRow[]
+  canReassign: boolean
+  telecallers: { id: string; name: string }[]
+  campaigns: { id: string; name: string }[]
+}) {
   const router = useRouter()
-  const [detail, setDetail] = React.useState<LeadRow | null>(null)
   const [pendingDelete, setPendingDelete] = React.useState<LeadRow | null>(null)
 
   async function handleDelete() {
@@ -64,6 +79,9 @@ export function LeadsTable({ leads }: { leads: LeadRow[] }) {
             <TableHead>Email</TableHead>
             <TableHead>Phone</TableHead>
             <TableHead>Source</TableHead>
+            <TableHead>Stage</TableHead>
+            <TableHead>Assigned to</TableHead>
+            <TableHead>Campaign</TableHead>
             <TableHead className="w-10" />
           </TableRow>
         </TableHeader>
@@ -73,11 +91,40 @@ export function LeadsTable({ leads }: { leads: LeadRow[] }) {
               <TableCell className="text-muted-foreground text-sm whitespace-nowrap">
                 {lead.receivedAtLabel}
               </TableCell>
-              <TableCell>{lead.name ?? "—"}</TableCell>
+              <TableCell>
+                <Link
+                  href={`/dashboard/calls/${lead.id}`}
+                  className="inline-flex items-center gap-1 font-medium hover:underline underline-offset-2"
+                >
+                  {lead.name ?? "—"}
+                  <ArrowUpRight className="size-3 text-muted-foreground" />
+                </Link>
+              </TableCell>
               <TableCell>{lead.email ?? "—"}</TableCell>
               <TableCell>{lead.phone ?? "—"}</TableCell>
               <TableCell>
                 <Badge variant="secondary">{lead.sourceType.replace(/_/g, " ")}</Badge>
+              </TableCell>
+              <TableCell>
+                <StageBadge stage={lead.stage} />
+              </TableCell>
+              <TableCell>
+                {canReassign && telecallers.length > 0 ? (
+                  <ReassignLeadForm leadId={lead.id} currentAssigneeId={lead.assignedTo?.id ?? null} telecallers={telecallers} />
+                ) : (
+                  <span className="text-xs text-neutral-600">
+                    {lead.assignedTo?.name ?? <span className="text-neutral-400">Unassigned</span>}
+                  </span>
+                )}
+              </TableCell>
+              <TableCell>
+                {canReassign ? (
+                  <LeadCampaignPicker leadId={lead.id} currentCampaignId={lead.campaignId} campaigns={campaigns} />
+                ) : (
+                  <span className="text-xs text-neutral-500">
+                    {campaigns.find((c) => c.id === lead.campaignId)?.name ?? "—"}
+                  </span>
+                )}
               </TableCell>
               <TableCell>
                 <DropdownMenu>
@@ -87,8 +134,8 @@ export function LeadsTable({ leads }: { leads: LeadRow[] }) {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={() => setDetail(lead)}>
-                      View details
+                    <DropdownMenuItem asChild>
+                      <Link href={`/dashboard/calls/${lead.id}`}>View activity</Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       variant="destructive"
@@ -104,27 +151,6 @@ export function LeadsTable({ leads }: { leads: LeadRow[] }) {
           ))}
         </TableBody>
       </Table>
-
-      <Sheet open={!!detail} onOpenChange={(open) => !open && setDetail(null)}>
-        <SheetContent>
-          <SheetHeader>
-            <SheetTitle>Lead details</SheetTitle>
-          </SheetHeader>
-          {detail && (
-            <div className="space-y-4 overflow-y-auto px-4 pb-4 text-sm">
-              <DetailRow label="Name" value={detail.name} />
-              <DetailRow label="Email" value={detail.email} />
-              <DetailRow label="Phone" value={detail.phone} />
-              <DetailRow label="Source" value={detail.sourceName} />
-              <DetailRow label="Received" value={detail.receivedAtLabel} />
-              {Object.entries(detail.data).map(([key, value]) => (
-                <DetailRow key={key} label={key} value={String(value)} />
-              ))}
-              <DetailRow label="Lead ID" value={detail.id} />
-            </div>
-          )}
-        </SheetContent>
-      </Sheet>
 
       <AlertDialog open={!!pendingDelete} onOpenChange={(open) => !open && setPendingDelete(null)}>
         <AlertDialogContent>
@@ -142,14 +168,5 @@ export function LeadsTable({ leads }: { leads: LeadRow[] }) {
         </AlertDialogContent>
       </AlertDialog>
     </>
-  )
-}
-
-function DetailRow({ label, value }: { label: string; value: string | null | undefined }) {
-  return (
-    <div className="border-b pb-2">
-      <p className="text-muted-foreground text-xs uppercase tracking-wide">{label}</p>
-      <p className="break-words">{value || "—"}</p>
-    </div>
   )
 }

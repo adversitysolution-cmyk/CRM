@@ -64,6 +64,7 @@ export async function logIn(_prev: unknown, formData: FormData): Promise<ActionR
   const { email, password } = parsed.data
   const hdrs = await headers()
   const ip = hdrs.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown"
+  const userAgent = hdrs.get("user-agent")
   const limited = rateLimit(
     `login:${ip}:${email}`,
     RATE_LIMITS.login.limit,
@@ -76,18 +77,27 @@ export async function logIn(_prev: unknown, formData: FormData): Promise<ActionR
   const user = await prisma.user.findUnique({ where: { email } })
   if (!user) {
     await dummyVerify()
+    await prisma.loginEvent.create({ data: { email, success: false, ip, userAgent } })
     return { ok: false, message: "Invalid email or password" }
   }
 
   const valid = await verifyPassword(password, user.passwordHash)
   if (!valid) {
+    await prisma.loginEvent.create({ data: { userId: user.id, email, success: false, ip, userAgent } })
     return { ok: false, message: "Invalid email or password" }
   }
 
+  if (!user.active) {
+    await prisma.loginEvent.create({ data: { userId: user.id, email, success: false, ip, userAgent } })
+    return { ok: false, message: "This account has been disabled. Contact your workspace admin." }
+  }
+
+  await prisma.loginEvent.create({ data: { userId: user.id, email, success: true, ip, userAgent } })
   await createSession(user.id)
 
   const membership = await prisma.membership.findFirst({ where: { userId: user.id } })
-  redirect(membership ? "/dashboard" : "/onboarding")
+  if (!membership) redirect("/onboarding")
+  redirect(membership.role === "TELECALLER" ? "/dashboard/calls" : "/dashboard")
 }
 
 export async function logOut() {

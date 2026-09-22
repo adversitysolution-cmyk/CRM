@@ -33,6 +33,14 @@ export async function requireOrg() {
   }
 }
 
+/**
+ * Telecallers only get the call-center workspace, not the full dashboard.
+ * Call this at the top of every dashboard page that isn't under /dashboard/calls.
+ */
+export function requireNonTelecaller(membership: { role: string }) {
+  if (membership.role === "TELECALLER") redirect("/dashboard/calls")
+}
+
 /** Same as requireOrg but returns null instead of redirecting (for API routes). */
 export async function getOrgOrNull() {
   const session = await getSession()
@@ -47,7 +55,7 @@ export async function getOrgOrNull() {
 }
 
 export type ApiAuthResult =
-  | { ok: true; organization: { id: string; name: string; timezone: string } }
+  | { ok: true; organization: { id: string; name: string; timezone: string }; apiKeyId: string }
   | { ok: false; status: number; error: string; message: string }
 
 /** Authenticates a public API request via Authorization: Bearer or X-API-Key. */
@@ -90,5 +98,6 @@ export async function authenticateApiKey(request: Request): Promise<ApiAuthResul
       name: apiKey.organization.name,
       timezone: apiKey.organization.timezone,
     },
+    apiKeyId: apiKey.id,
   }
 }

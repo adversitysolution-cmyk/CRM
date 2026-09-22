@@ -1,5 +1,6 @@
 "use client"
 
+import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
@@ -8,8 +9,10 @@ import {
   Radio,
   KeyRound,
   Settings,
-  LogOut,
-  Building2,
+  PhoneCall,
+  BarChart3,
+  UserCog,
+  Megaphone,
 } from "lucide-react"
 import {
   Sidebar,
@@ -17,6 +20,7 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -26,58 +30,121 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { SignOutButton } from "@/components/sign-out-button"
 import { logOut } from "@/actions/auth"
 
-const NAV_ITEMS = [
+const STAFF_NAV_ITEMS = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/leads", label: "Leads", icon: Users },
+  { href: "/dashboard/campaigns", label: "Campaigns", icon: Megaphone },
+  { href: "/dashboard/calls/reports", label: "Call Reports", icon: BarChart3 },
   { href: "/dashboard/sources", label: "Sources", icon: Radio },
   { href: "/dashboard/api-keys", label: "API keys", icon: KeyRound },
+  {
+    href: "/dashboard/settings/telecallers",
+    label: "Telecallers",
+    icon: UserCog,
+  },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
+]
+
+const TELECALLER_NAV_ITEMS = [
+  { href: "/dashboard/calls", label: "My Calls", icon: PhoneCall },
 ]
 
 export function AppSidebar({
   organizationName,
   companyType,
   userName,
+  role,
+  dueFollowUps = 0,
 }: {
   organizationName: string
   companyType: string
   userName: string
+  role: string
+  dueFollowUps?: number
 }) {
   const pathname = usePathname()
+  const isTelecaller = role === "TELECALLER"
+  const canManageTelecallers = role === "OWNER" || role === "ADMIN"
+  const NAV_ITEMS = isTelecaller
+    ? TELECALLER_NAV_ITEMS
+    : STAFF_NAV_ITEMS.filter(
+        (item) =>
+          canManageTelecallers ||
+          (item.href !== "/dashboard/settings/telecallers" && item.href !== "/dashboard/campaigns"),
+      )
 
   return (
-    <Sidebar collapsible="offcanvas">
-      <SidebarHeader className="gap-0 border-b p-4">
-        <div className="flex items-center gap-2">
-          <div className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-md">
-            <Building2 className="size-4" />
+    <Sidebar
+      collapsible="offcanvas"
+      className="border-r border-[#E2DFD8] bg-white"
+    >
+      {/* Workspace Header */}
+      <SidebarHeader className="border-b border-[#ECE9E2] p-4">
+        <div className="flex items-center gap-3">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-neutral-900 font-bold text-white text-sm shadow-xs">
+            {organizationName.charAt(0).toUpperCase()}
           </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold">{organizationName}</p>
-            <p className="text-muted-foreground truncate text-xs">{companyType}</p>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-bold text-neutral-900 leading-tight">
+              {organizationName}
+            </p>
+            <p className="truncate text-[11px] font-medium text-neutral-500 mt-0.5">
+              {companyType}
+            </p>
           </div>
         </div>
       </SidebarHeader>
-      <SidebarContent>
-        <SidebarGroup>
+
+      {/* Main Navigation */}
+      <SidebarContent className="px-3 py-3">
+        <SidebarGroup className="p-0">
+          <SidebarGroupLabel className="px-3 text-[10px] font-bold tracking-wider text-neutral-400 uppercase mb-1.5">
+            Workspace
+          </SidebarGroupLabel>
           <SidebarGroupContent>
-            <SidebarMenu>
+            <SidebarMenu className="space-y-1">
               {NAV_ITEMS.map((item) => {
-                const active =
-                  item.href === "/dashboard"
-                    ? pathname === "/dashboard"
-                    : pathname.startsWith(item.href)
+                const exactMatchHrefs = [
+                  "/dashboard",
+                  "/dashboard/calls",
+                  "/dashboard/settings",
+                ]
+                const active = exactMatchHrefs.includes(item.href)
+                  ? pathname === item.href
+                  : pathname.startsWith(item.href)
                 return (
                   <SidebarMenuItem key={item.href}>
-                    <SidebarMenuButton asChild isActive={active}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={active}
+                      className={`h-9 rounded-xl px-3 text-xs transition-all ${
+                        active
+                          ? "!bg-neutral-900 !text-white font-semibold shadow-xs [&_svg]:!text-white"
+                          : "text-neutral-600 hover:text-neutral-950 hover:bg-[#F4F1EA] font-medium"
+                      }`}
+                    >
                       <Link href={item.href}>
-                        <item.icon />
+                        <item.icon className="size-4" />
                         <span>{item.label}</span>
+                        {item.href === "/dashboard/calls" &&
+                          dueFollowUps > 0 && (
+                            <span
+                              className={`ml-auto flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[10px] font-bold ${
+                                active
+                                  ? "bg-white text-neutral-900"
+                                  : "bg-red-600 text-white"
+                              }`}
+                            >
+                              {dueFollowUps > 99 ? "99+" : dueFollowUps}
+                            </span>
+                          )}
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -87,25 +154,52 @@ export function AppSidebar({
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="border-t p-2">
+
+      {/* Profile & Account Footer */}
+      <SidebarFooter className="border-t border-[#ECE9E2] p-3">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="hover:bg-sidebar-accent flex w-full items-center gap-2 rounded-md p-2 text-left text-sm">
-              <Avatar className="size-7">
-                <AvatarFallback className="text-xs">
+            <button className="flex w-full items-center gap-2.5 rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-2 text-left transition-all hover:bg-[#F2EFE9] hover:border-[#D8D5CD] cursor-pointer">
+              <Avatar className="size-7 rounded-lg">
+                <AvatarFallback className="rounded-lg bg-neutral-900 text-white text-[11px] font-bold">
                   {userName.slice(0, 2).toUpperCase()}
                 </AvatarFallback>
               </Avatar>
-              <span className="truncate font-medium">{userName}</span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-bold text-neutral-900">
+                  {userName}
+                </p>
+                <p className="truncate text-[10px] text-neutral-500">
+                  Workspace Member
+                </p>
+              </div>
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-56">
-            <DropdownMenuItem asChild>
+          <DropdownMenuContent
+            align="end"
+            className="w-56 rounded-xl border-[#E2DFD8] bg-white p-1.5 shadow-md"
+          >
+            <DropdownMenuItem
+              asChild
+              className="rounded-lg text-xs text-neutral-700 focus:bg-neutral-100"
+            >
+              <Link
+                href="/dashboard/settings"
+                className="flex items-center gap-2"
+              >
+                <Settings className="size-3.5 text-neutral-500" />
+                Workspace Settings
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator className="my-1 bg-[#ECE9E2]" />
+            <DropdownMenuItem
+              asChild
+              className="rounded-lg text-xs text-rose-600 focus:bg-rose-50 focus:text-rose-700"
+            >
               <form action={logOut} className="w-full">
-                <button type="submit" className="flex w-full items-center gap-2">
-                  <LogOut className="size-4" />
-                  Log out
-                </button>
+                <SignOutButton className="flex w-full items-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-wait">
+                  Sign out
+                </SignOutButton>
               </form>
             </DropdownMenuItem>
           </DropdownMenuContent>
