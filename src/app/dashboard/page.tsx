@@ -1,17 +1,15 @@
 import Link from "next/link"
 import type { Metadata } from "next"
-import { CheckCircle2, Circle, Radio, Users, TrendingUp, CalendarDays } from "lucide-react"
+import { CheckCircle2, Radio, Users, TrendingUp, CalendarDays, Plus, ArrowRight } from "lucide-react"
 import { requireOrg } from "@/lib/auth"
 import { getOverviewStats, getLeadsPerDay, getLeadsBySource, getRecentLeads } from "@/lib/queries/stats"
 import { StatCard } from "@/components/stat-card"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { LeadsChart } from "@/components/leads-chart"
 import { formatInZone } from "@/lib/timezone"
 
-export const metadata: Metadata = { title: "Overview" }
+export const metadata: Metadata = { title: "Overview — LeadHub CRM" }
 
 export default async function DashboardOverviewPage() {
   const { organization } = await requireOrg()
@@ -35,13 +33,23 @@ export default async function DashboardOverviewPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
-        <p className="text-muted-foreground text-sm">
-          What&apos;s happening across {organization.name}.
-        </p>
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-neutral-900">Workspace Overview</h1>
+          <p className="text-xs sm:text-sm text-neutral-600 mt-1">
+            Real-time lead ingestion metrics for {organization.name}.
+          </p>
+        </div>
+        <Button asChild className="rounded-xl bg-neutral-900 text-white hover:bg-neutral-800 shadow-sm text-xs font-semibold h-10 px-4">
+          <Link href="/dashboard/sources/new">
+            <Plus className="size-3.5 mr-1.5" />
+            Add Lead Source
+          </Link>
+        </Button>
       </div>
 
+      {/* Metric Cards Grid */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Total leads" value={stats.total} icon={Users} />
         <StatCard label="Today" value={stats.today} icon={CalendarDays} />
@@ -49,130 +57,162 @@ export default async function DashboardOverviewPage() {
         <StatCard label="Last 30 days" value={stats.last30} icon={TrendingUp} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-5">
-        <Card className="lg:col-span-3">
-          <CardHeader>
-            <CardTitle>Leads per day</CardTitle>
-            <CardDescription>Last 14 days</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <LeadsChart data={chartData} />
-          </CardContent>
-        </Card>
+      {/* Chart & Sources Breakdown */}
+      <div className="grid gap-6 lg:grid-cols-5">
+        <div className="lg:col-span-3 rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
+          <div className="mb-4">
+            <h3 className="text-base font-bold text-neutral-900">Leads Per Day</h3>
+            <p className="text-xs text-neutral-500">Trailing 14-day ingestion volume</p>
+          </div>
+          <LeadsChart data={chartData} />
+        </div>
 
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>By source</CardTitle>
-          </CardHeader>
-          <CardContent>
+        <div className="lg:col-span-2 rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
+          <div className="mb-4">
+            <h3 className="text-base font-bold text-neutral-900">Leads by Channel</h3>
+            <p className="text-xs text-neutral-500">Distribution across connected sources</p>
+          </div>
+          <div className="overflow-hidden rounded-xl border border-[#ECE9E2]">
             <Table>
               <TableHeader>
-                <TableRow>
-                  <TableHead>Source</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead className="text-right">Leads</TableHead>
+                <TableRow className="bg-[#FAF8F5] hover:bg-[#FAF8F5]">
+                  <TableHead className="text-xs font-semibold text-neutral-700">Source</TableHead>
+                  <TableHead className="text-xs font-semibold text-neutral-700">Type</TableHead>
+                  <TableHead className="text-right text-xs font-semibold text-neutral-700">Leads</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {sources.map((s) => (
-                  <TableRow key={s.id}>
-                    <TableCell className="font-medium">{s.name}</TableCell>
+                  <TableRow key={s.id} className="hover:bg-[#FAF8F5]">
+                    <TableCell className="font-semibold text-neutral-900 text-xs">{s.name}</TableCell>
                     <TableCell>
-                      <Badge variant="secondary">{s.type.replace(/_/g, " ")}</Badge>
+                      <span className="rounded-md border border-[#E2DFD8] bg-[#F4F1EA] px-2 py-0.5 text-[10px] font-medium text-neutral-800">
+                        {s.type.replace(/_/g, " ")}
+                      </span>
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">{s.count}</TableCell>
+                    <TableCell className="text-right tabular-nums text-xs font-bold text-neutral-900">{s.count}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       </div>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
+      {/* Recent Leads Table Card */}
+      <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
+        <div className="flex items-center justify-between mb-4">
           <div>
-            <CardTitle>Recent leads</CardTitle>
+            <h3 className="text-base font-bold text-neutral-900">Recent Ingested Leads</h3>
+            <p className="text-xs text-neutral-500">Latest submissions captured in real time</p>
           </div>
-          <Button asChild variant="outline" size="sm">
-            <Link href="/dashboard/leads">View all</Link>
+          <Button asChild variant="outline" size="sm" className="rounded-xl border-[#D8D5CD] text-xs font-medium hover:bg-[#FAF8F5]">
+            <Link href="/dashboard/leads">
+              <span>View all leads</span>
+              <ArrowRight className="ml-1 size-3.5" />
+            </Link>
           </Button>
-        </CardHeader>
-        <CardContent>
+        </div>
+
+        <div className="overflow-hidden rounded-xl border border-[#ECE9E2]">
           <Table>
             <TableHeader>
-              <TableRow>
-                <TableHead>Received</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Source</TableHead>
+              <TableRow className="bg-[#FAF8F5] hover:bg-[#FAF8F5]">
+                <TableHead className="text-xs font-semibold text-neutral-700">Received At</TableHead>
+                <TableHead className="text-xs font-semibold text-neutral-700">Name</TableHead>
+                <TableHead className="text-xs font-semibold text-neutral-700">Email</TableHead>
+                <TableHead className="text-xs font-semibold text-neutral-700">Channel</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {recentLeads.map((lead) => (
-                <TableRow key={lead.id}>
-                  <TableCell className="text-muted-foreground text-sm">
+                <TableRow key={lead.id} className="hover:bg-[#FAF8F5] text-xs">
+                  <TableCell className="text-neutral-500 font-mono text-[11px]">
                     {formatInZone(lead.receivedAt, organization.timezone)}
                   </TableCell>
-                  <TableCell>{lead.name ?? "—"}</TableCell>
-                  <TableCell>{lead.email ?? "—"}</TableCell>
+                  <TableCell className="font-semibold text-neutral-900">{lead.name ?? "—"}</TableCell>
+                  <TableCell className="text-neutral-600 font-mono text-[11px]">{lead.email ?? "—"}</TableCell>
                   <TableCell>
-                    <Badge variant="secondary">{lead.sourceName}</Badge>
+                    <span className="rounded-md border border-[#E2DFD8] bg-[#F4F1EA] px-2 py-0.5 text-[10px] font-medium text-neutral-800">
+                      {lead.sourceName}
+                    </span>
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   )
 }
 
 function OnboardingChecklist({ hasSource, hasLead }: { hasSource: boolean; hasLead: boolean }) {
   const steps = [
-    { label: "Company created", done: true },
-    { label: "Connect your first lead source", done: hasSource },
-    { label: "Receive your first lead", done: hasLead },
+    { label: "Company workspace created", done: true },
+    { label: "Connect your first lead source (Meta, Google, Webhook)", done: hasSource },
+    { label: "Receive and verify your first incoming lead", done: hasLead },
   ]
 
   return (
-    <div className="mx-auto max-w-lg space-y-6 py-8">
-      <div className="text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">Welcome to LeadHub</h1>
-        <p className="text-muted-foreground mt-1 text-sm">
-          Three steps to your first lead.
+    <div className="mx-auto max-w-xl py-8">
+      <div className="text-center mb-6">
+        <h1 className="text-2xl font-extrabold tracking-tight text-neutral-900">Welcome to LeadHub</h1>
+        <p className="mt-1.5 text-xs sm:text-sm text-neutral-600">
+          Complete these quick steps to activate your real-time lead inbox.
         </p>
       </div>
-      <Card>
-        <CardContent className="space-y-4 pt-6">
-          {steps.map((step) => (
-            <div key={step.label} className="flex items-center gap-3">
+
+      <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 sm:p-8 shadow-[0_16px_50px_rgba(0,0,0,0.05)] space-y-6">
+        <div className="space-y-3.5">
+          {steps.map((step, idx) => (
+            <div
+              key={step.label}
+              className={`flex items-center gap-3.5 rounded-xl border p-3.5 transition-colors ${
+                step.done
+                  ? "border-[#ECE9E2] bg-[#FAF8F5]"
+                  : idx === 1 && !hasSource
+                  ? "border-neutral-900 bg-white shadow-2xs ring-1 ring-neutral-900"
+                  : "border-[#ECE9E2] bg-white"
+              }`}
+            >
               {step.done ? (
-                <CheckCircle2 className="text-primary size-5 shrink-0" />
+                <div className="flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-800">
+                  <CheckCircle2 className="size-4 text-emerald-700" />
+                </div>
               ) : (
-                <Circle className="text-muted-foreground size-5 shrink-0" />
+                <div className="flex size-6 shrink-0 items-center justify-center rounded-full border border-neutral-300 text-xs font-bold text-neutral-600">
+                  {idx + 1}
+                </div>
               )}
-              <span className={step.done ? "text-muted-foreground line-through" : ""}>
+              <span className={`text-xs sm:text-sm font-medium ${step.done ? "text-neutral-500 line-through" : "text-neutral-900"}`}>
                 {step.label}
               </span>
             </div>
           ))}
-          {!hasSource && (
-            <Button asChild className="w-full">
-              <Link href="/dashboard/sources/new">
-                <Radio className="size-4" />
-                Connect your first lead source
-              </Link>
-            </Button>
-          )}
-          {hasSource && !hasLead && (
-            <p className="text-muted-foreground text-center text-sm">
-              Waiting for your first lead to arrive…
+        </div>
+
+        {!hasSource && (
+          <Button asChild className="w-full h-11 rounded-xl bg-neutral-900 text-white hover:bg-neutral-800 shadow-sm text-xs font-semibold cursor-pointer">
+            <Link href="/dashboard/sources/new" className="flex items-center justify-center gap-2">
+              <Radio className="size-4" />
+              <span>Connect your first lead source</span>
+              <ArrowRight className="size-4 ml-1" />
+            </Link>
+          </Button>
+        )}
+
+        {hasSource && !hasLead && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4 text-center">
+            <p className="text-xs font-medium text-amber-900">
+              Source connected! Waiting for your first submission to arrive…
             </p>
-          )}
-        </CardContent>
-      </Card>
+            <p className="text-[11px] text-amber-700 mt-1">
+              You can test the source directly by clicking &ldquo;Send test lead&rdquo; in the Sources tab.
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

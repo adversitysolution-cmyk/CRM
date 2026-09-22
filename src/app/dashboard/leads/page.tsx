@@ -64,9 +64,9 @@ export default async function LeadsPage({
     <div className="space-y-6">
       <AutoRefresh />
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Leads</h1>
-        <p className="text-muted-foreground text-sm">
-          Every lead across all connected sources.
+        <h1 className="text-2xl font-extrabold tracking-tight text-neutral-900">Leads Pipeline</h1>
+        <p className="text-xs sm:text-sm text-neutral-600 mt-1">
+          Real-time lead inbox across all connected channels.
         </p>
       </div>
 
@@ -79,7 +79,7 @@ export default async function LeadsPage({
             title="No leads match these filters"
             description="Try widening the date range or clearing the search."
             action={
-              <Button asChild variant="outline">
+              <Button asChild variant="outline" className="rounded-xl border-[#D8D5CD] hover:bg-[#FAF8F5]">
                 <Link href="/dashboard/leads">Reset filters</Link>
               </Button>
             }
@@ -90,7 +90,7 @@ export default async function LeadsPage({
             title="No leads yet"
             description="Connect a lead source to start receiving leads."
             action={
-              <Button asChild>
+              <Button asChild className="rounded-xl bg-neutral-900 text-white hover:bg-neutral-800">
                 <Link href="/dashboard/sources">Go to sources</Link>
               </Button>
             }
@@ -98,7 +98,7 @@ export default async function LeadsPage({
         )
       ) : (
         <>
-          <div className="rounded-lg border">
+          <div className="overflow-hidden rounded-2xl border border-[#E2DFD8] bg-white shadow-2xs">
             <LeadsTable leads={rows} />
           </div>
           <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">

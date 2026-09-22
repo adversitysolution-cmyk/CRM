@@ -17,20 +17,20 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed py-16 text-center",
+        "flex flex-col items-center justify-center gap-3.5 rounded-2xl border border-[#E2DFD8] bg-white py-14 px-6 text-center shadow-2xs",
         className
       )}
     >
-      <div className="bg-muted flex size-12 items-center justify-center rounded-full">
-        <Icon className="text-muted-foreground size-6" />
+      <div className="flex size-12 items-center justify-center rounded-2xl border border-[#ECE9E2] bg-[#FAF8F5] text-neutral-900 shadow-2xs">
+        <Icon className="size-5" />
       </div>
       <div className="space-y-1">
-        <p className="font-medium">{title}</p>
+        <p className="font-bold text-sm sm:text-base text-neutral-900">{title}</p>
         {description && (
-          <p className="text-muted-foreground max-w-sm text-sm">{description}</p>
+          <p className="text-neutral-600 max-w-sm text-xs sm:text-sm leading-relaxed">{description}</p>
         )}
       </div>
-      {action}
+      {action && <div className="mt-2">{action}</div>}
     </div>
   )
 }
