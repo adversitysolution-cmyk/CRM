@@ -13,6 +13,7 @@ enum MemberRole {
   OWNER
   ADMIN
   MEMBER
+  TELECALLER
 }
 
 enum SourceType {
@@ -28,17 +29,41 @@ enum AdminAction {
   ORG_DELETED
 }
 
+enum LeadStage {
+  NEW
+  ATTEMPTED
+  CONTACTED
+  FOLLOW_UP
+  CONVERTED
+  NOT_INTERESTED
+  LOST
+}
+
+enum CallOutcome {
+  CONNECTED
+  NOT_ANSWERED
+  BUSY
+  SWITCHED_OFF
+  WRONG_NUMBER
+  CALLBACK_REQUESTED
+  CONVERTED
+  NOT_INTERESTED
+}
+
 model User {
-  id           String          @id @default(cuid())
-  email        String          @unique
-  name         String
-  passwordHash String
-  isSuperAdmin Boolean         @default(false)
-  createdAt    DateTime        @default(now())
-  memberships  Membership[]
-  sessions     Session[]
-  loginEvents  LoginEvent[]
-  adminActions AdminAuditLog[] @relation("AdminActions")
+  id            String          @id @default(cuid())
+  email         String          @unique
+  name          String
+  passwordHash  String
+  isSuperAdmin  Boolean         @default(false)
+  active        Boolean         @default(true)
+  createdAt     DateTime        @default(now())
+  memberships   Membership[]
+  sessions      Session[]
+  loginEvents   LoginEvent[]
+  adminActions  AdminAuditLog[] @relation("AdminActions")
+  assignedLeads Lead[]          @relation("AssignedLeads")
+  callsLogged   CallLog[]       @relation("CallsLogged")
 }
 
 model Session {
@@ -63,6 +88,7 @@ model Organization {
   leads       Lead[]
   apiKeys     ApiKey[]
   requests    ApiRequestLog[]
+  callLogs    CallLog[]
 }
 
 model Membership {
@@ -111,10 +137,46 @@ model Lead {
   dedupeKey      String?
   receivedAt     DateTime     @default(now())
 
+  stage           LeadStage @default(NEW)
+  assignedToId    String?
+  assignedTo      User?     @relation("AssignedLeads", fields: [assignedToId], references: [id], onDelete: SetNull)
+  assignedAt      DateTime?
+  lastContactedAt DateTime?
+  nextFollowUpAt  DateTime?
+  convertedAt     DateTime?
+  aiScript        String?
+  aiScriptAt      DateTime?
+  callLogs        CallLog[]
+
   @@unique([organizationId, dedupeKey])
   @@index([organizationId, receivedAt(sort: Desc), id(sort: Desc)])
   @@index([organizationId, sourceId])
   @@index([organizationId, email])
+  @@index([organizationId, assignedToId, stage])
+  @@index([organizationId, nextFollowUpAt])
+}
+
+/**
+ * One row per phone call a telecaller logs against a lead.
+ */
+model CallLog {
+  id             String       @id @default(cuid())
+  leadId         String
+  lead           Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  calledById     String
+  calledBy       User         @relation("CallsLogged", fields: [calledById], references: [id])
+  outcome        CallOutcome
+  notes          String?
+  stageAfter     LeadStage
+  nextFollowUpAt DateTime?
+  durationSec    Int?
+  createdAt      DateTime     @default(now())
+
+  @@index([leadId, createdAt(sort: Desc)])
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([calledById, createdAt(sort: Desc)])
 }
 
 model ApiKey {

@@ -9,6 +9,9 @@ import {
   Radio,
   KeyRound,
   Settings,
+  PhoneCall,
+  BarChart3,
+  UserCog,
 } from "lucide-react"
 import {
   Sidebar,
@@ -33,24 +36,36 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { SignOutButton } from "@/components/sign-out-button"
 import { logOut } from "@/actions/auth"
 
-const NAV_ITEMS = [
+const STAFF_NAV_ITEMS = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/leads", label: "Leads", icon: Users },
+  { href: "/dashboard/calls", label: "Call Center", icon: PhoneCall },
+  { href: "/dashboard/calls/reports", label: "Call Reports", icon: BarChart3 },
   { href: "/dashboard/sources", label: "Sources", icon: Radio },
   { href: "/dashboard/api-keys", label: "API keys", icon: KeyRound },
+  { href: "/dashboard/settings/telecallers", label: "Telecallers", icon: UserCog },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ]
+
+const TELECALLER_NAV_ITEMS = [{ href: "/dashboard/calls", label: "My Calls", icon: PhoneCall }]
 
 export function AppSidebar({
   organizationName,
   companyType,
   userName,
+  role,
 }: {
   organizationName: string
   companyType: string
   userName: string
+  role: string
 }) {
   const pathname = usePathname()
+  const isTelecaller = role === "TELECALLER"
+  const canManageTelecallers = role === "OWNER" || role === "ADMIN"
+  const NAV_ITEMS = isTelecaller
+    ? TELECALLER_NAV_ITEMS
+    : STAFF_NAV_ITEMS.filter((item) => item.href !== "/dashboard/settings/telecallers" || canManageTelecallers)
 
   return (
     <Sidebar collapsible="offcanvas" className="border-r border-[#E2DFD8] bg-white">
@@ -80,10 +95,10 @@ export function AppSidebar({
           <SidebarGroupContent>
             <SidebarMenu className="space-y-1">
               {NAV_ITEMS.map((item) => {
-                const active =
-                  item.href === "/dashboard"
-                    ? pathname === "/dashboard"
-                    : pathname.startsWith(item.href)
+                const exactMatchHrefs = ["/dashboard", "/dashboard/calls", "/dashboard/settings"]
+                const active = exactMatchHrefs.includes(item.href)
+                  ? pathname === item.href
+                  : pathname.startsWith(item.href)
                 return (
                   <SidebarMenuItem key={item.href}>
                     <SidebarMenuButton

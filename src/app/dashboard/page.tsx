@@ -1,7 +1,7 @@
 import Link from "next/link"
 import type { Metadata } from "next"
 import { CheckCircle2, Radio, Users, TrendingUp, CalendarDays, Plus, ArrowRight } from "lucide-react"
-import { requireOrg } from "@/lib/auth"
+import { requireOrg, requireNonTelecaller } from "@/lib/auth"
 import { getOverviewStats, getLeadsPerDay, getLeadsBySource, getRecentLeads } from "@/lib/queries/stats"
 import { StatCard } from "@/components/stat-card"
 import { Button } from "@/components/ui/button"
@@ -12,7 +12,8 @@ import { formatInZone } from "@/lib/timezone"
 export const metadata: Metadata = { title: "Overview — LeadHub CRM" }
 
 export default async function DashboardOverviewPage() {
-  const { organization } = await requireOrg()
+  const { organization, membership } = await requireOrg()
+  requireNonTelecaller(membership)
 
   const sources = await getLeadsBySource(organization.id)
   const hasSource = sources.length > 0

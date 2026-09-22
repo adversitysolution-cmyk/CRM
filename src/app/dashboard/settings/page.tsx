@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { requireOrg } from "@/lib/auth"
+import { requireOrg, requireNonTelecaller } from "@/lib/auth"
 import { CompanySettingsForm } from "@/components/settings/company-settings-form"
 import { ProfileSettingsForm } from "@/components/settings/profile-settings-form"
 import { PasswordSettingsForm } from "@/components/settings/password-settings-form"
@@ -9,6 +9,7 @@ export const metadata: Metadata = { title: "Settings — LeadHub CRM" }
 
 export default async function SettingsPage() {
   const { organization, user, membership } = await requireOrg()
+  requireNonTelecaller(membership)
   const canEditCompany = membership.role === "OWNER" || membership.role === "ADMIN"
 
   return (

@@ -1,7 +1,7 @@
 import Link from "next/link"
 import type { Metadata } from "next"
 import { Inbox, SearchX } from "lucide-react"
-import { requireOrg } from "@/lib/auth"
+import { requireOrg, requireNonTelecaller } from "@/lib/auth"
 import { listLeadsPage } from "@/lib/queries/leads"
 import { listSourcesForOrg } from "@/lib/queries/sources"
 import { formatInZone } from "@/lib/timezone"
@@ -28,7 +28,8 @@ export default async function LeadsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
-  const { organization } = await requireOrg()
+  const { organization, membership } = await requireOrg()
+  requireNonTelecaller(membership)
   const params = await searchParams
 
   const q = typeof params.q === "string" ? params.q : undefined

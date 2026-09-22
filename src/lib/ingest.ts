@@ -1,6 +1,7 @@
 import { Prisma, type LeadSource, type SourceType } from "@prisma/client"
 import { prisma } from "@/lib/db"
 import { normalizePayload } from "@/lib/normalize"
+import { autoAssignLead } from "@/lib/assignment"
 
 export type IngestSource = Pick<LeadSource, "id" | "organizationId" | "type" | "name">
 
@@ -56,6 +57,7 @@ export async function ingestLeads({
       })
       created++
       ids.push(row.id)
+      await autoAssignLead(organizationId, row.id)
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
         duplicates++

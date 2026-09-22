@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { requireOrg } from "@/lib/auth"
+import { requireOrg, requireNonTelecaller } from "@/lib/auth"
 import { prisma } from "@/lib/db"
 import { ApiKeysTable } from "@/components/api-keys/api-keys-table"
 import { CreateApiKeyDialog } from "@/components/api-keys/create-api-key-dialog"
@@ -10,7 +10,8 @@ import { Terminal } from "lucide-react"
 export const metadata: Metadata = { title: "API keys — LeadHub CRM" }
 
 export default async function ApiKeysPage() {
-  const { organization } = await requireOrg()
+  const { organization, membership } = await requireOrg()
+  requireNonTelecaller(membership)
   const keys = await prisma.apiKey.findMany({
     where: { organizationId: organization.id },
     orderBy: { createdAt: "desc" },

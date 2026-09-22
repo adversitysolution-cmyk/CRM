@@ -11,7 +11,8 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode
 }) {
-  const { organization, user } = await requireOrg()
+  const { organization, user, membership } = await requireOrg()
+  const isTelecaller = membership.role === "TELECALLER"
 
   return (
     <SidebarProvider>
@@ -19,6 +20,7 @@ export default async function DashboardLayout({
         organizationName={organization.name}
         companyType={organization.companyType}
         userName={user.name}
+        role={membership.role}
       />
       <SidebarInset className="bg-[#FAF8F5] text-neutral-900">
         <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center justify-between border-b border-[#E7E5E0] bg-[#FAF8F5]/90 px-4 backdrop-blur-md sm:px-6">
@@ -28,15 +30,17 @@ export default async function DashboardLayout({
             <DashboardBreadcrumb />
           </div>
 
-          <div className="flex items-center gap-2">
-            <Link
-              href="/dashboard/sources/new"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#D8D5CD] bg-white px-3 py-1 text-xs font-semibold text-neutral-800 shadow-2xs hover:bg-[#F2EFE9] transition-colors"
-            >
-              <Plus className="size-3.5" />
-              <span>Connect Source</span>
-            </Link>
-          </div>
+          {!isTelecaller && (
+            <div className="flex items-center gap-2">
+              <Link
+                href="/dashboard/sources/new"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#D8D5CD] bg-white px-3 py-1 text-xs font-semibold text-neutral-800 shadow-2xs hover:bg-[#F2EFE9] transition-colors"
+              >
+                <Plus className="size-3.5" />
+                <span>Connect Source</span>
+              </Link>
+            </div>
+          )}
         </header>
         <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           {children}

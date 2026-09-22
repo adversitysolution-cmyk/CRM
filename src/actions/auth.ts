@@ -87,11 +87,17 @@ export async function logIn(_prev: unknown, formData: FormData): Promise<ActionR
     return { ok: false, message: "Invalid email or password" }
   }
 
+  if (!user.active) {
+    await prisma.loginEvent.create({ data: { userId: user.id, email, success: false, ip, userAgent } })
+    return { ok: false, message: "This account has been disabled. Contact your workspace admin." }
+  }
+
   await prisma.loginEvent.create({ data: { userId: user.id, email, success: true, ip, userAgent } })
   await createSession(user.id)
 
   const membership = await prisma.membership.findFirst({ where: { userId: user.id } })
-  redirect(membership ? "/dashboard" : "/onboarding")
+  if (!membership) redirect("/onboarding")
+  redirect(membership.role === "TELECALLER" ? "/dashboard/calls" : "/dashboard")
 }
 
 export async function logOut() {

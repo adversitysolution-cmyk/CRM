@@ -1,0 +1,98 @@
+"use server"
+
+import { z } from "zod"
+import { revalidatePath } from "next/cache"
+import { prisma } from "@/lib/db"
+import { requireOrg } from "@/lib/auth"
+import { hashPassword } from "@/lib/password"
+import { randomBytes } from "node:crypto"
+import { sendMail } from "@/lib/mailer"
+import type { ActionResult } from "@/actions/auth"
+
+function requireStaffManager(role: string) {
+  if (role !== "OWNER" && role !== "ADMIN") {
+    throw new Error("Only workspace owners and admins can manage telecallers")
+  }
+}
+
+function generatePassword(): string {
+  return randomBytes(12).toString("base64url")
+}
+
+const createSchema = z.object({
+  name: z.string().trim().min(1, "Name is required").max(120),
+  email: z.string().trim().toLowerCase().email("Enter a valid email"),
+})
+
+export type CreateTelecallerResult = ActionResult<{ email: string; password: string; emailed: boolean }>
+
+export async function createTelecaller(
+  _prev: unknown,
+  formData: FormData
+): Promise<CreateTelecallerResult> {
+  const { organization, membership } = await requireOrg()
+  requireStaffManager(membership.role)
+
+  const parsed = createSchema.safeParse({
+    name: formData.get("name"),
+    email: formData.get("email"),
+  })
+  if (!parsed.success) {
+    return { ok: false, fieldErrors: parsed.error.flatten().fieldErrors }
+  }
+  const { name, email } = parsed.data
+
+  const existing = await prisma.user.findUnique({ where: { email } })
+  if (existing) {
+    return { ok: false, fieldErrors: { email: ["An account with this email already exists"] } }
+  }
+
+  const password = generatePassword()
+  const passwordHash = await hashPassword(password)
+
+  await prisma.$transaction(async (tx) => {
+    const user = await tx.user.create({ data: { name, email, passwordHash } })
+    await tx.membership.create({
+      data: { userId: user.id, organizationId: organization.id, role: "TELECALLER" },
+    })
+  })
+
+  const smtpConfigured = Boolean(process.env.SMTP_HOST)
+  if (smtpConfigured) {
+    await sendMail({
+      to: email,
+      subject: `You've been added as a telecaller on ${organization.name}`,
+      text: `Hi ${name},\n\nYou've been added as a telecaller for ${organization.name} on LeadHub.\n\nSign in at ${process.env.APP_URL}/login\nEmail: ${email}\nPassword: ${password}\n\nPlease change your password after signing in.`,
+      html: `<p>Hi ${name},</p><p>You've been added as a telecaller for <strong>${organization.name}</strong> on LeadHub.</p><p>Sign in at <a href="${process.env.APP_URL}/login">${process.env.APP_URL}/login</a></p><p>Email: ${email}<br/>Password: <code>${password}</code></p><p>Please change your password after signing in.</p>`,
+    })
+  }
+
+  revalidatePath("/dashboard/settings/telecallers")
+  return { ok: true, data: { email, password, emailed: smtpConfigured } }
+}
+
+const toggleSchema = z.object({ userId: z.string().min(1) })
+
+export async function setTelecallerActive(
+  userId: string,
+  active: boolean
+): Promise<ActionResult> {
+  const { organization, membership } = await requireOrg()
+  requireStaffManager(membership.role)
+
+  const parsed = toggleSchema.safeParse({ userId })
+  if (!parsed.success) return { ok: false, message: "Invalid request" }
+
+  const target = await prisma.membership.findFirst({
+    where: { userId: parsed.data.userId, organizationId: organization.id, role: "TELECALLER" },
+  })
+  if (!target) return { ok: false, message: "Telecaller not found" }
+
+  await prisma.user.update({ where: { id: parsed.data.userId }, data: { active } })
+  if (!active) {
+    await prisma.session.deleteMany({ where: { userId: parsed.data.userId } })
+  }
+
+  revalidatePath("/dashboard/settings/telecallers")
+  return { ok: true }
+}

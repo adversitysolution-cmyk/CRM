@@ -1,7 +1,7 @@
 import Link from "next/link"
 import type { Metadata } from "next"
 import { Plus, Radio, ArrowRight } from "lucide-react"
-import { requireOrg } from "@/lib/auth"
+import { requireOrg, requireNonTelecaller } from "@/lib/auth"
 import { listSourcesForOrg } from "@/lib/queries/sources"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/empty-state"
@@ -10,7 +10,8 @@ import { SOURCE_TYPE_META } from "@/components/sources/source-types"
 export const metadata: Metadata = { title: "Sources — LeadHub CRM" }
 
 export default async function SourcesPage() {
-  const { organization } = await requireOrg()
+  const { organization, membership } = await requireOrg()
+  requireNonTelecaller(membership)
   const sources = await listSourcesForOrg(organization.id)
 
   return (
