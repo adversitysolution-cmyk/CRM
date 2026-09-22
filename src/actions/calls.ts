@@ -24,8 +24,15 @@ async function buildScriptContext(lead: Lead, organization: Organization): Promi
   const recentCalls = await prisma.callLog.findMany({
     where: { leadId: lead.id },
     orderBy: { createdAt: "desc" },
-    take: 5,
-    select: { notes: true },
+    take: 8,
+    select: { notes: true, outcome: true, stageAfter: true, createdAt: true },
+  })
+
+  // Build rich call history: "[22 Sep] CONNECTED → FOLLOW_UP: <note>"
+  const recentNotes = recentCalls.map((c) => {
+    const date = c.createdAt.toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+    const header = `[${date}] ${c.outcome} → ${c.stageAfter}`
+    return c.notes ? `${header}: ${c.notes}` : header
   })
 
   return {
@@ -39,9 +46,10 @@ async function buildScriptContext(lead: Lead, organization: Organization): Promi
     organizationName: organization.name,
     companyType: organization.companyType,
     businessDescription: organization.businessDescription,
-    recentNotes: recentCalls.map((c) => c.notes).filter((n): n is string => Boolean(n)),
+    recentNotes,
   }
 }
+
 
 const logCallSchema = z.object({
   leadId: z.string().min(1),
@@ -303,3 +311,4 @@ export async function sendEmailToLead(_prev: unknown, formData: FormData): Promi
     data: { status: result.ok ? "SENT" : "QUEUED", providerMessage: result.ok ? undefined : result.message },
   }
 }
+

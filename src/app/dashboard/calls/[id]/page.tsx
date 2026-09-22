@@ -1,6 +1,7 @@
+import Link from "next/link"
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
-import { Phone, Mail, Clock, User as UserIcon } from "lucide-react"
+import { Phone, Mail, Clock, User as UserIcon, ChevronLeft } from "lucide-react"
 import { requireOrg } from "@/lib/auth"
 import { getLeadCallDetail, getTelecallersForOrg } from "@/lib/queries/calls"
 import { StageBadge } from "@/components/calls/stage-badge"
@@ -39,6 +40,15 @@ export default async function CallLeadPage({ params }: { params: Promise<{ id: s
 
   return (
     <div className="space-y-6">
+      {/* Back navigation — client-side, no full reload */}
+      <Link
+        href="/dashboard/calls"
+        className="inline-flex items-center gap-1 text-xs text-neutral-500 hover:text-neutral-800 transition-colors"
+      >
+        <ChevronLeft className="size-3.5" />
+        Back to call queue
+      </Link>
+
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">

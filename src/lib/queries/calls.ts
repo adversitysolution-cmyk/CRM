@@ -135,3 +135,44 @@ export async function getFunnelCounts(organizationId: string) {
 export async function getUnassignedLeadCount(organizationId: string) {
   return prisma.lead.count({ where: { organizationId, assignedToId: null } })
 }
+
+const CLOSED_STAGES: LeadStage[] = ["CONVERTED", "NOT_INTERESTED", "LOST"]
+
+/**
+ * A telecaller's queue, grouped by what they should actually do next —
+ * overdue/due follow-ups first, then untouched new leads, then everything
+ * else still open, with closed leads set aside. One query, grouped in
+ * memory, so opening "My Calls" costs a single round trip.
+ */
+export async function getTelecallerDashboard(organizationId: string, telecallerId: string) {
+  const leads = await prisma.lead.findMany({
+    relationLoadStrategy: "join",
+    where: { organizationId, assignedToId: telecallerId },
+    include: { source: true },
+    orderBy: [{ nextFollowUpAt: { sort: "asc", nulls: "last" } }, { receivedAt: "desc" }],
+    take: 300,
+  })
+
+  const now = new Date()
+  type QueueLead = (typeof leads)[number]
+  const overdue: QueueLead[] = []
+  const upcoming: QueueLead[] = []
+  const newLeads: QueueLead[] = []
+  const inProgress: QueueLead[] = []
+  const closed: QueueLead[] = []
+
+  for (const lead of leads) {
+    if (CLOSED_STAGES.includes(lead.stage)) {
+      closed.push(lead)
+    } else if (lead.nextFollowUpAt) {
+      if (lead.nextFollowUpAt <= now) overdue.push(lead)
+      else upcoming.push(lead)
+    } else if (lead.stage === "NEW") {
+      newLeads.push(lead)
+    } else {
+      inProgress.push(lead)
+    }
+  }
+
+  return { overdue, upcoming, newLeads, inProgress, closed }
+}
