@@ -44,6 +44,12 @@ enum SubscriptionStatus {
   SUSPENDED
 }
 
+enum AssignmentType {
+  SPECIFIC_USER
+  ROLE_ROUND_ROBIN
+  LEAST_LOADED
+}
+
 enum LeadStage {
   NEW
   ATTEMPTED
@@ -101,6 +107,7 @@ model User {
   callsLogged        CallLog[]         @relation("CallsLogged")
   messagesSent       LeadMessage[]     @relation("MessagesSent")
   leadNotes          LeadNote[]        @relation("LeadNotesAuthored")
+  assignmentTargets AssignmentRule[] @relation("AssignmentTarget")
   stageChanges       LeadStageChange[] @relation("StageChangesLogged")
 }
 
@@ -279,6 +286,7 @@ model PipelineStage {
   createdAt        DateTime            @default(now())
   leads            Lead[]
   roles            PipelineStageRole[]
+  assignmentRule   AssignmentRule?
 
   @@index([pipelineId, position])
 }
@@ -470,4 +478,15 @@ model AdminAuditLog {
 
   @@index([adminUserId])
   @@index([createdAt])
+}
+
+model AssignmentRule {
+  id String @id @default(cuid())
+  pipelineStageId String @unique
+  pipelineStage PipelineStage @relation(fields: [pipelineStageId], references: [id], onDelete: Cascade)
+  type AssignmentType
+  targetUserId String?
+  targetUser User? @relation("AssignmentTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+  targetRole MemberRole?
+  lastAssignedUserId String?
 }

@@ -29,6 +29,7 @@ export async function getPipelineDetail(organizationId: string, pipelineId: stri
       stages: {
         orderBy: { position: "asc" },
         include: {
+          assignmentRule: true,
           roles: { select: { role: true } },
           _count: { select: { leads: true } },
         },
@@ -57,6 +58,7 @@ export async function getPipelineDetail(organizationId: string, pipelineId: stri
       allowWebhook: s.allowWebhook,
       roles: s.roles.map((r) => r.role),
       leadCount: s._count.leads,
+      assignmentRule: s.assignmentRule ? { type: s.assignmentRule.type, targetUserId: s.assignmentRule.targetUserId, targetRole: s.assignmentRule.targetRole } : null,
     })),
   }
 }

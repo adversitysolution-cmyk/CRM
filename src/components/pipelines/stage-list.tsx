@@ -49,7 +49,8 @@ import {
   setStageRoles,
   deleteStage,
 } from "@/actions/pipelines"
-import type { MemberRole } from "@prisma/client"
+import { AssignmentRuleForm, type AssignmentMember } from "@/components/pipelines/assignment-rule-form"
+import type { AssignmentType, MemberRole } from "@prisma/client"
 
 export type StageRow = {
   id: string
@@ -66,6 +67,7 @@ export type StageRow = {
   allowPayment: boolean
   allowWebhook: boolean
   roles: MemberRole[]
+  assignmentRule: { type: AssignmentType; targetUserId: string | null; targetRole: MemberRole | null } | null
   leadCount: number
 }
 
@@ -85,7 +87,7 @@ const FEATURE_OPTIONS: { key: keyof StageRow & string; label: string; icon: type
   { key: "allowWebhook", label: "Webhook", icon: Webhook },
 ]
 
-export function StageList({ pipelineId, initialStages }: { pipelineId: string; initialStages: StageRow[] }) {
+export function StageList({ pipelineId, initialStages, members }: { pipelineId: string; initialStages: StageRow[]; members: AssignmentMember[] }) {
   const [stages, setStages] = React.useState(initialStages)
   const [reordering, startReorder] = React.useTransition()
   const router = useRouter()
@@ -114,6 +116,7 @@ export function StageList({ pipelineId, initialStages }: { pipelineId: string; i
       {stages.map((stage, index) => (
         <StageRowItem
           key={stage.id}
+          members={members}
           stage={stage}
           allStages={stages}
           isFirst={index === 0}
@@ -128,6 +131,7 @@ export function StageList({ pipelineId, initialStages }: { pipelineId: string; i
 }
 
 function StageRowItem({
+  members,
   stage,
   allStages,
   isFirst,
@@ -136,6 +140,7 @@ function StageRowItem({
   onMoveUp,
   onMoveDown,
 }: {
+  members: AssignmentMember[]
   stage: StageRow
   allStages: StageRow[]
   isFirst: boolean
@@ -376,6 +381,8 @@ function StageRowItem({
           <Trash2 className="size-4" />
         </Button>
       </div>
+
+      <AssignmentRuleForm key={JSON.stringify(stage.assignmentRule)} stageId={stage.id} rule={stage.assignmentRule} members={members} />
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent className="rounded-2xl border-[#E2DFD8] bg-white sm:max-w-md">

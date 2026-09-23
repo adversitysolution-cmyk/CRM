@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/db"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import type { Metadata } from "next"
@@ -22,6 +23,8 @@ export default async function PipelineDetailPage({
   const { id } = await params
   const pipeline = await getPipelineDetail(organization.id, id)
   if (!pipeline) notFound()
+  const memberships = await prisma.membership.findMany({ where: { organizationId: organization.id, user: { active: true } }, include: { user: { select: { id: true, name: true } } }, orderBy: { createdAt: "asc" } })
+  const members = memberships.map(m => ({ id: m.user.id, name: m.user.name, role: m.role }))
 
   return (
     <div className="space-y-6">
@@ -55,7 +58,7 @@ export default async function PipelineDetailPage({
         <AddStageForm pipelineId={pipeline.id} />
       </div>
 
-      <StageList pipelineId={pipeline.id} initialStages={pipeline.stages} />
+      <StageList pipelineId={pipeline.id} initialStages={pipeline.stages} members={members} />
     </div>
   )
 }

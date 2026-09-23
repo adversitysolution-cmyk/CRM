@@ -11,6 +11,7 @@ import {
   type ScriptLeadContext,
 } from "@/lib/ai-script"
 import { assignAllUnassignedLeads } from "@/lib/assignment"
+import { moveLeadStage, StageMoveError } from "@/lib/move-lead-stage"
 import { resolveStageByLegacyValue } from "@/lib/stage"
 import { placeCall } from "@/lib/providers/telephony"
 import { sendWhatsAppMessage } from "@/lib/providers/whatsapp"
@@ -144,52 +145,26 @@ export async function logCall(
     lead.pipelineId ??
     (await prisma.pipeline.findFirst({ where: { organizationId: organization.id, isDefault: true }, select: { id: true } }))?.id
 
-  const [resolvedStage, oldStage] = await Promise.all([
-    pipelineId ? resolveStageByLegacyValue(pipelineId, stageAfter) : Promise.resolve(null),
-    lead.stageId ? prisma.pipelineStage.findUnique({ where: { id: lead.stageId }, select: { name: true } }) : Promise.resolve(null),
-  ])
-
-  const stageActuallyChanged = resolvedStage && resolvedStage.id !== lead.stageId
-
-  await prisma.$transaction([
-    prisma.callLog.create({
-      data: {
-        leadId: lead.id,
-        organizationId: organization.id,
-        calledById: user.id,
-        outcome: parsed.data.outcome as CallOutcome,
-        notes: parsed.data.notes ?? null,
-        stageAfter,
-        nextFollowUpAt,
-        durationSec: parsed.data.durationSec ?? null,
-      },
-    }),
-    prisma.lead.update({
-      where: { id: lead.id },
-      data: {
-        stage: stageAfter,
-        ...(resolvedStage
-          ? { pipelineId: resolvedStage.pipelineId, stageId: resolvedStage.id }
-          : {}),
-        lastContactedAt: now,
-        nextFollowUpAt,
-        convertedAt: stageAfter === "CONVERTED" ? now : lead.convertedAt,
-      },
-    }),
-    ...(stageActuallyChanged
-      ? [
-          prisma.leadStageChange.create({
-            data: {
-              leadId: lead.id,
-              organizationId: organization.id,
-              fromStageName: oldStage?.name ?? null,
-              toStageName: resolvedStage!.name,
-              changedById: user.id,
-            },
-          }),
-        ]
-      : []),
-  ])
+  const resolvedStage = pipelineId ? await resolveStageByLegacyValue(pipelineId, stageAfter) : null
+  if (!resolvedStage) return { ok: false, message: "This stage is not available in the lead's pipeline. Choose a stage on the board." }
+  try {
+    await prisma.$transaction(async tx => {
+      const moved = await moveLeadStage(tx, {
+        organizationId: organization.id, actorId: user.id, actorRole: membership.role,
+        leadId: lead.id, toStageId: resolvedStage.id,
+      })
+      await tx.callLog.create({ data: {
+        leadId: lead.id, organizationId: organization.id, calledById: user.id,
+        outcome: parsed.data.outcome as CallOutcome, notes: parsed.data.notes ?? null,
+        stageAfter: moved.stage, nextFollowUpAt, durationSec: parsed.data.durationSec ?? null,
+      } })
+      await tx.lead.update({ where: { id: lead.id }, data: { lastContactedAt: now, nextFollowUpAt } })
+    }, { timeout: 30000 })
+  } catch (error) {
+    if (error instanceof StageMoveError) return { ok: false, message: error.message }
+    throw error
+  }
+  if (pipelineId) revalidatePath(`/dashboard/pipelines/${pipelineId}/board`)
 
   revalidatePath(`/dashboard/calls/${lead.id}`)
   revalidatePath("/dashboard/calls")

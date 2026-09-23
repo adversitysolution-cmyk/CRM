@@ -4,7 +4,7 @@ import { z } from "zod"
 import { revalidatePath } from "next/cache"
 import { prisma } from "@/lib/db"
 import { requireOrg } from "@/lib/auth"
-import { resolveStageTransition } from "@/lib/stage"
+import { moveLeadStage, StageMoveError } from "@/lib/move-lead-stage"
 import type { ActionResult } from "@/actions/auth"
 import type { MemberRole } from "@prisma/client"
 
@@ -295,7 +295,7 @@ const deleteStageSchema = z.object({
  * position to entry, so a pipeline is never left without one.
  */
 export async function deleteStage(_prev: unknown, formData: FormData): Promise<ActionResult> {
-  const { organization, membership } = await requireOrg()
+  const { organization, membership, user } = await requireOrg()
   requirePipelineManager(membership.role)
 
   const parsed = deleteStageSchema.safeParse({
@@ -331,15 +331,22 @@ export async function deleteStage(_prev: unknown, formData: FormData): Promise<A
   const needsNewEntry = stage.isEntryStage
   const nextEntryStageId = needsNewEntry ? remainingStages[0].id : null
 
-  await prisma.$transaction([
-    ...(reassignTo
-      ? [prisma.lead.updateMany({ where: { stageId: stage.id }, data: { stageId: reassignTo } })]
-      : []),
-    ...(nextEntryStageId
-      ? [prisma.pipelineStage.update({ where: { id: nextEntryStageId }, data: { isEntryStage: true } })]
-      : []),
-    prisma.pipelineStage.delete({ where: { id: stage.id } }),
-  ])
+  try {
+    await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "Organization" WHERE id = ${organization.id} FOR UPDATE`
+      const leads = await tx.lead.findMany({ where: { stageId: stage.id, organizationId: organization.id }, select: { id: true } })
+      if (leads.length && !reassignTo) throw new StageMoveError("Leads entered this stage. Choose a destination and try again.")
+      for (const lead of leads) await moveLeadStage(tx, {
+        organizationId: organization.id, actorId: user.id, actorRole: membership.role,
+        leadId: lead.id, toStageId: reassignTo!,
+      })
+      if (nextEntryStageId) await tx.pipelineStage.update({ where: { id: nextEntryStageId }, data: { isEntryStage: true } })
+      await tx.pipelineStage.delete({ where: { id: stage.id } })
+    }, { timeout: 30000 })
+  } catch (error) {
+    if (error instanceof StageMoveError) return { ok: false, message: error.message }
+    throw error
+  }
 
   revalidatePath(`/dashboard/pipelines/${stage.pipelineId}`)
   revalidatePath("/dashboard/leads")
@@ -348,51 +355,27 @@ export async function deleteStage(_prev: unknown, formData: FormData): Promise<A
 
 /**
  * The kanban board's drag-and-drop move — the single mutation path a card
- * drop goes through. Everything resolveStageTransition enforces (org
- * scoping, PipelineStageRole) applies here; the transaction that follows is
- * what actually makes it atomic: the lead's stage and the timeline entry
- * either both land or neither does.
+ * drop goes through, same as logCall. moveLeadStage (src/lib/move-lead-stage.ts)
+ * enforces org scoping and PipelineStageRole, then runs the assignment rule
+ * for the destination stage, all inside one transaction.
  */
 export async function moveLeadCard(leadId: string, toStageId: string): Promise<ActionResult> {
   const { organization, user, membership } = await requireOrg()
 
-  const lead = await prisma.lead.findFirst({
-    where: { id: leadId, organizationId: organization.id },
-    include: { pipelineStage: { select: { name: true } } },
-  })
-  if (!lead) return { ok: false, message: "Lead not found" }
-
-  const result = await resolveStageTransition(organization.id, toStageId, membership.role as MemberRole)
-  if (!result.ok) return { ok: false, message: result.message }
-  const { transition } = result
-
-  if (transition.stageId === lead.stageId) return { ok: true }
-
-  await prisma.$transaction([
-    prisma.lead.update({
-      where: { id: lead.id },
-      data: {
-        stageId: transition.stageId,
-        pipelineId: transition.pipelineId,
-        stage: transition.stage,
-        convertedAt: transition.isWonStage ? new Date() : lead.convertedAt,
-      },
-    }),
-    prisma.leadStageChange.create({
-      data: {
-        leadId: lead.id,
-        organizationId: organization.id,
-        fromStageName: lead.pipelineStage?.name ?? null,
-        toStageName: transition.stageName,
-        changedById: user.id,
-      },
-    }),
-  ])
-
-  revalidatePath(`/dashboard/pipelines/${transition.pipelineId}/board`)
-  revalidatePath(`/dashboard/calls/${lead.id}`)
-  revalidatePath("/dashboard/leads")
-  return { ok: true }
+  try {
+    const lead = await prisma.$transaction(tx => moveLeadStage(tx, {
+      organizationId: organization.id, actorId: user.id, actorRole: membership.role,
+      leadId, toStageId,
+    }), { timeout: 30000 })
+    revalidatePath(`/dashboard/pipelines/${lead.pipelineId}/board`)
+    revalidatePath(`/dashboard/calls/${lead.id}`)
+    revalidatePath("/dashboard/calls")
+    revalidatePath("/dashboard/leads")
+    return { ok: true }
+  } catch (error) {
+    if (error instanceof StageMoveError) return { ok: false, message: error.message }
+    throw error
+  }
 }
 
 const setLeadValueSchema = z.object({
