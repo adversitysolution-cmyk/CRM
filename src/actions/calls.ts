@@ -11,6 +11,7 @@ import {
   type ScriptLeadContext,
 } from "@/lib/ai-script"
 import { assignAllUnassignedLeads } from "@/lib/assignment"
+import { resolveDefaultPipelineStage } from "@/lib/stage"
 import { placeCall } from "@/lib/providers/telephony"
 import { sendWhatsAppMessage } from "@/lib/providers/whatsapp"
 import { sendLeadEmail } from "@/lib/mailer"
@@ -133,6 +134,13 @@ export async function logCall(
     ? new Date(parsed.data.nextFollowUpAt)
     : null
   const now = new Date()
+  const stageAfter = parsed.data.stageAfter as LeadStage
+
+  // Resolves the matching PipelineStage so pipelineId/stageId stay in sync
+  // with the legacy enum on every write — see src/lib/stage.ts. Read before
+  // the transaction since it's the org's default pipeline either way, not
+  // data this transaction itself changes.
+  const resolvedStage = await resolveDefaultPipelineStage(organization.id, stageAfter)
 
   await prisma.$transaction([
     prisma.callLog.create({
@@ -142,7 +150,7 @@ export async function logCall(
         calledById: user.id,
         outcome: parsed.data.outcome as CallOutcome,
         notes: parsed.data.notes ?? null,
-        stageAfter: parsed.data.stageAfter as LeadStage,
+        stageAfter,
         nextFollowUpAt,
         durationSec: parsed.data.durationSec ?? null,
       },
@@ -150,11 +158,13 @@ export async function logCall(
     prisma.lead.update({
       where: { id: lead.id },
       data: {
-        stage: parsed.data.stageAfter as LeadStage,
+        stage: stageAfter,
+        ...(resolvedStage
+          ? { pipelineId: resolvedStage.pipelineId, stageId: resolvedStage.id }
+          : {}),
         lastContactedAt: now,
         nextFollowUpAt,
-        convertedAt:
-          parsed.data.stageAfter === "CONVERTED" ? now : lead.convertedAt,
+        convertedAt: stageAfter === "CONVERTED" ? now : lead.convertedAt,
       },
     }),
   ])

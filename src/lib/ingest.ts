@@ -2,6 +2,7 @@ import { Prisma, type LeadSource, type SourceType } from "@prisma/client"
 import { prisma } from "@/lib/db"
 import { normalizePayload } from "@/lib/normalize"
 import { autoAssignLead } from "@/lib/assignment"
+import { getDefaultEntryStage } from "@/lib/stage"
 
 export type IngestSource = Pick<LeadSource, "id" | "organizationId" | "type" | "name">
 
@@ -31,6 +32,8 @@ export async function ingestLeads({
   let created = 0
   let duplicates = 0
   const ids: string[] = []
+  // Same entry stage for every lead in this batch — one lookup, not one per lead.
+  const entryStage = await getDefaultEntryStage(organizationId)
 
   for (const lead of leads) {
     const dedupeKey = lead.externalId
@@ -53,6 +56,9 @@ export async function ingestLeads({
           phone: lead.phone,
           data,
           dedupeKey,
+          ...(entryStage
+            ? { pipelineId: entryStage.pipelineId, stageId: entryStage.id }
+            : {}),
         },
       })
       created++

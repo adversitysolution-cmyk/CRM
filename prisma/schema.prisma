@@ -134,6 +134,7 @@ model Organization {
   messages            LeadMessage[]
   leadNotes           LeadNote[]
   campaigns           Campaign[]
+  pipelines           Pipeline[]
 }
 
 model Membership {
@@ -193,6 +194,17 @@ model Lead {
   aiScriptAt      DateTime?
   campaignId      String?
   campaign        Campaign?     @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  /// pipelineId/stageId are the org-configurable replacement for the fixed
+  /// `stage` enum above. Both are written together by every stage-transition
+  /// path (see src/lib/stage.ts) so they never drift while the enum is still
+  /// the source of truth for funnel/telecaller reporting — that reporting
+  /// cuts over once Sprint 3 lets pipelines diverge from the seeded default.
+  pipelineId      String?
+  pipeline        Pipeline?     @relation(fields: [pipelineId], references: [id], onDelete: SetNull)
+  stageId         String?
+  pipelineStage   PipelineStage? @relation(fields: [stageId], references: [id], onDelete: SetNull)
+  value           Decimal?      @db.Decimal(12, 2)
+  probability     Int?
   callLogs        CallLog[]
   messages        LeadMessage[]
   notes           LeadNote[]
@@ -204,6 +216,64 @@ model Lead {
   @@index([organizationId, assignedToId, stage])
   @@index([organizationId, nextFollowUpAt])
   @@index([organizationId, campaignId])
+  @@index([organizationId, pipelineId, stageId])
+}
+
+/**
+ * A client-configurable workflow (e.g. "Sales Pipeline"). Every org gets one
+ * default pipeline seeded on creation (see src/lib/pipeline.ts), mirroring
+ * the fixed LeadStage enum 1:1 so existing reporting keeps working until an
+ * admin actually customizes their stages.
+ */
+model Pipeline {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  isDefault      Boolean         @default(false)
+  createdAt      DateTime        @default(now())
+  stages         PipelineStage[]
+  leads          Lead[]
+
+  @@index([organizationId])
+}
+
+/**
+ * A column on a pipeline's kanban board. isEntryStage marks where new leads
+ * land (exactly one per pipeline); isWonStage/isLostStage mark closed
+ * outcomes and replace hardcoded enum checks (CONVERTED/LOST) once reporting
+ * moves off the legacy enum.
+ */
+model PipelineStage {
+  id           String              @id @default(cuid())
+  pipelineId   String
+  pipeline     Pipeline            @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  name         String
+  color        String              @default("#6B7280")
+  position     Int
+  isEntryStage Boolean             @default(false)
+  isWonStage   Boolean             @default(false)
+  isLostStage  Boolean             @default(false)
+  createdAt    DateTime            @default(now())
+  leads        Lead[]
+  roles        PipelineStageRole[]
+
+  @@index([pipelineId, position])
+}
+
+/**
+ * Which existing MemberRole(s) may move a lead into this stage. No stage
+ * having any row here means unrestricted (every role may move leads into
+ * it) — the default pipeline seeds no rows, so this is a no-op until an
+ * admin explicitly locks a stage down from the pipeline settings UI.
+ */
+model PipelineStageRole {
+  id              String        @id @default(cuid())
+  pipelineStageId String
+  pipelineStage   PipelineStage @relation(fields: [pipelineStageId], references: [id], onDelete: Cascade)
+  role            MemberRole
+
+  @@unique([pipelineStageId, role])
 }
 
 /**

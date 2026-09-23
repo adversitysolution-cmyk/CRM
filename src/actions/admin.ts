@@ -13,6 +13,7 @@ import { sendAccountDeletedEmail, sendClientWelcomeEmail } from "@/lib/mailer"
 import { randomToken } from "@/lib/crypto"
 import { COMPANY_TYPES } from "@/lib/company-types"
 import { env } from "@/lib/env"
+import { ensureDefaultPipeline } from "@/lib/pipeline"
 import type { ActionResult } from "@/actions/auth"
 
 const adminLogInSchema = z.object({
@@ -182,6 +183,7 @@ export async function adminCreateOrganization(
     await tx.membership.create({
       data: { userId: user.id, organizationId: organization.id, role: "OWNER" },
     })
+    await ensureDefaultPipeline(tx, organization.id)
     await tx.adminAuditLog.create({
       data: {
         adminUserId: admin.id,

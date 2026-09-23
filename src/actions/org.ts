@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db"
 import { requireUser } from "@/lib/auth"
 import type { ActionResult } from "@/actions/auth"
 import { COMPANY_TYPES } from "@/lib/company-types"
+import { ensureDefaultPipeline } from "@/lib/pipeline"
 
 const schema = z.object({
   name: z.string().trim().min(2, "Company name must be at least 2 characters").max(80),
@@ -37,6 +38,7 @@ export async function createOrganization(
     await tx.membership.create({
       data: { userId: user.id, organizationId: organization.id, role: "OWNER" },
     })
+    await ensureDefaultPipeline(tx, organization.id)
   })
 
   redirect("/dashboard")
