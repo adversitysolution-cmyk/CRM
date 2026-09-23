@@ -50,6 +50,18 @@ enum AssignmentType {
   LEAST_LOADED
 }
 
+enum AutomationActionType {
+  SEND_EMAIL
+  SEND_WHATSAPP
+  WEBHOOK
+}
+
+enum AutomationDispatchStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
 enum LeadStage {
   NEW
   ATTEMPTED
@@ -107,7 +119,7 @@ model User {
   callsLogged        CallLog[]         @relation("CallsLogged")
   messagesSent       LeadMessage[]     @relation("MessagesSent")
   leadNotes          LeadNote[]        @relation("LeadNotesAuthored")
-  assignmentTargets AssignmentRule[] @relation("AssignmentTarget")
+  assignmentTargets  AssignmentRule[]  @relation("AssignmentTarget")
   stageChanges       LeadStageChange[] @relation("StageChangesLogged")
 }
 
@@ -123,27 +135,29 @@ model Session {
 }
 
 model Organization {
-  id                  String             @id @default(cuid())
-  name                String
-  companyType         String
-  timezone            String             @default("UTC")
-  plan                Plan               @default(BASIC)
-  subscriptionStatus  SubscriptionStatus @default(ACTIVE)
+  id                     String                  @id @default(cuid())
+  name                   String
+  companyType            String
+  timezone               String                  @default("UTC")
+  plan                   Plan                    @default(BASIC)
+  subscriptionStatus     SubscriptionStatus      @default(ACTIVE)
   /// Free-text description of what the business sells/does, used as AI context
   /// for call scripts and drafted WhatsApp/email messages. Set from Settings.
-  businessDescription String?
-  createdAt           DateTime           @default(now())
-  memberships         Membership[]
-  sources             LeadSource[]
-  leads               Lead[]
-  apiKeys             ApiKey[]
-  requests            ApiRequestLog[]
-  callLogs            CallLog[]
-  messages            LeadMessage[]
-  leadNotes           LeadNote[]
-  campaigns           Campaign[]
-  pipelines           Pipeline[]
-  leadStageChanges    LeadStageChange[]
+  businessDescription    String?
+  createdAt              DateTime                @default(now())
+  memberships            Membership[]
+  sources                LeadSource[]
+  leads                  Lead[]
+  apiKeys                ApiKey[]
+  requests               ApiRequestLog[]
+  callLogs               CallLog[]
+  messages               LeadMessage[]
+  leadNotes              LeadNote[]
+  campaigns              Campaign[]
+  pipelines              Pipeline[]
+  leadStageChanges       LeadStageChange[]
+  webhooks               Webhook[]
+  automationDispatchLogs AutomationDispatchLog[]
 }
 
 model Membership {
@@ -192,32 +206,33 @@ model Lead {
   dedupeKey      String?
   receivedAt     DateTime     @default(now())
 
-  stage           LeadStage         @default(NEW)
-  assignedToId    String?
-  assignedTo      User?             @relation("AssignedLeads", fields: [assignedToId], references: [id], onDelete: SetNull)
-  assignedAt      DateTime?
-  lastContactedAt DateTime?
-  nextFollowUpAt  DateTime?
-  convertedAt     DateTime?
-  aiScript        String?
-  aiScriptAt      DateTime?
-  campaignId      String?
-  campaign        Campaign?         @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  stage                  LeadStage               @default(NEW)
+  assignedToId           String?
+  assignedTo             User?                   @relation("AssignedLeads", fields: [assignedToId], references: [id], onDelete: SetNull)
+  assignedAt             DateTime?
+  lastContactedAt        DateTime?
+  nextFollowUpAt         DateTime?
+  convertedAt            DateTime?
+  aiScript               String?
+  aiScriptAt             DateTime?
+  campaignId             String?
+  campaign               Campaign?               @relation(fields: [campaignId], references: [id], onDelete: SetNull)
   /// pipelineId/stageId are the org-configurable replacement for the fixed
   /// `stage` enum above. Both are written together by every stage-transition
   /// path (see src/lib/stage.ts) so they never drift while the enum is still
   /// the source of truth for funnel/telecaller reporting — that reporting
   /// cuts over once Sprint 3 lets pipelines diverge from the seeded default.
-  pipelineId      String?
-  pipeline        Pipeline?         @relation(fields: [pipelineId], references: [id], onDelete: SetNull)
-  stageId         String?
-  pipelineStage   PipelineStage?    @relation(fields: [stageId], references: [id], onDelete: SetNull)
-  value           Decimal?          @db.Decimal(12, 2)
-  probability     Int?
-  callLogs        CallLog[]
-  messages        LeadMessage[]
-  notes           LeadNote[]
-  stageChanges    LeadStageChange[]
+  pipelineId             String?
+  pipeline               Pipeline?               @relation(fields: [pipelineId], references: [id], onDelete: SetNull)
+  stageId                String?
+  pipelineStage          PipelineStage?          @relation(fields: [stageId], references: [id], onDelete: SetNull)
+  value                  Decimal?                @db.Decimal(12, 2)
+  probability            Int?
+  callLogs               CallLog[]
+  messages               LeadMessage[]
+  notes                  LeadNote[]
+  stageChanges           LeadStageChange[]
+  automationDispatchLogs AutomationDispatchLog[]
 
   @@unique([organizationId, dedupeKey])
   @@index([organizationId, receivedAt(sort: Desc), id(sort: Desc)])
@@ -287,6 +302,8 @@ model PipelineStage {
   leads            Lead[]
   roles            PipelineStageRole[]
   assignmentRule   AssignmentRule?
+  automationRules  AutomationRule[]
+  webhooks         Webhook[]
 
   @@index([pipelineId, position])
 }
@@ -481,12 +498,85 @@ model AdminAuditLog {
 }
 
 model AssignmentRule {
-  id String @id @default(cuid())
-  pipelineStageId String @unique
-  pipelineStage PipelineStage @relation(fields: [pipelineStageId], references: [id], onDelete: Cascade)
-  type AssignmentType
-  targetUserId String?
-  targetUser User? @relation("AssignmentTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
-  targetRole MemberRole?
+  id                 String         @id @default(cuid())
+  pipelineStageId    String         @unique
+  pipelineStage      PipelineStage  @relation(fields: [pipelineStageId], references: [id], onDelete: Cascade)
+  type               AssignmentType
+  targetUserId       String?
+  targetUser         User?          @relation("AssignmentTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+  targetRole         MemberRole?
   lastAssignedUserId String?
+}
+
+/**
+ * Auto-sends an email or WhatsApp message when a lead enters this stage.
+ * Gated by the stage's allowEmail/allowWhatsApp flag (Sprint 5) — same as
+ * the human-facing button, a rule can't fire an action its own stage
+ * doesn't otherwise permit. At most one rule per stage per actionType.
+ */
+model AutomationRule {
+  id              String               @id @default(cuid())
+  pipelineStageId String
+  pipelineStage   PipelineStage        @relation(fields: [pipelineStageId], references: [id], onDelete: Cascade)
+  actionType      AutomationActionType
+  /// { subject?, body } for SEND_EMAIL, { body } for SEND_WHATSAPP.
+  config          Json
+  active          Boolean              @default(true)
+  createdAt       DateTime             @default(now())
+
+  @@unique([pipelineStageId, actionType])
+}
+
+/**
+ * Fires a signed POST when a lead enters this stage. Gated by the stage's
+ * allowWebhook flag, same as AutomationRule. secret is stored in plaintext
+ * deliberately (unlike LeadSource.credentialsEnc) — it's shown to the admin
+ * once at creation for them to configure on the receiving end, the same way
+ * an API key's raw value only ever needs to be generated, not decrypted
+ * back out of storage later.
+ */
+model Webhook {
+  id              String        @id @default(cuid())
+  organizationId  String
+  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  pipelineStageId String
+  pipelineStage   PipelineStage @relation(fields: [pipelineStageId], references: [id], onDelete: Cascade)
+  url             String
+  secret          String
+  active          Boolean       @default(true)
+  createdAt       DateTime      @default(now())
+
+  @@index([pipelineStageId])
+}
+
+/**
+ * One row per automation attempt (email/WhatsApp send or webhook POST),
+ * durable proof of intent written before the external call, not after —
+ * so a failed dispatch is visible and retriable (a manual "Retry" button
+ * reuses the same idempotencyKey) instead of silently vanishing. Never
+ * blocks or rolls back the stage move it's attached to: moveLeadStage's
+ * transaction commits first, dispatch happens after, in its own step.
+ */
+model AutomationDispatchLog {
+  id                String                   @id @default(cuid())
+  organizationId    String
+  organization      Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  leadId            String
+  lead              Lead                     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  leadStageChangeId String
+  automationRuleId  String?
+  webhookId         String?
+  actionType        AutomationActionType
+  status            AutomationDispatchStatus @default(PENDING)
+  attempts          Int                      @default(0)
+  lastError         String?
+  /// One row per (stage-entry event × rule/webhook) — retrying reuses this
+  /// row rather than creating a duplicate, so a retried webhook can't fire
+  /// the same downstream side effect twice.
+  idempotencyKey    String                   @unique
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([leadId])
 }

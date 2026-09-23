@@ -12,6 +12,7 @@ import {
 } from "@/lib/ai-script"
 import { assignAllUnassignedLeads } from "@/lib/assignment"
 import { moveLeadStage, StageMoveError } from "@/lib/move-lead-stage"
+import { dispatchStageEntryAutomations } from "@/lib/automation-dispatch"
 import { resolveStageByLegacyValue } from "@/lib/stage"
 import { placeCall } from "@/lib/providers/telephony"
 import { sendWhatsAppMessage } from "@/lib/providers/whatsapp"
@@ -147,8 +148,10 @@ export async function logCall(
 
   const resolvedStage = pipelineId ? await resolveStageByLegacyValue(pipelineId, stageAfter) : null
   if (!resolvedStage) return { ok: false, message: "This stage is not available in the lead's pipeline. Choose a stage on the board." }
+  let stageChangeId: string | null = null
+  let finalStageId: string | null = null
   try {
-    await prisma.$transaction(async tx => {
+    const result = await prisma.$transaction(async tx => {
       const moved = await moveLeadStage(tx, {
         organizationId: organization.id, actorId: user.id, actorRole: membership.role,
         leadId: lead.id, toStageId: resolvedStage.id,
@@ -156,15 +159,27 @@ export async function logCall(
       await tx.callLog.create({ data: {
         leadId: lead.id, organizationId: organization.id, calledById: user.id,
         outcome: parsed.data.outcome as CallOutcome, notes: parsed.data.notes ?? null,
-        stageAfter: moved.stage, nextFollowUpAt, durationSec: parsed.data.durationSec ?? null,
+        stageAfter: moved.lead.stage, nextFollowUpAt, durationSec: parsed.data.durationSec ?? null,
       } })
       await tx.lead.update({ where: { id: lead.id }, data: { lastContactedAt: now, nextFollowUpAt } })
+      return moved
     }, { timeout: 30000 })
+    stageChangeId = result.stageChangeId
+    finalStageId = result.lead.stageId
   } catch (error) {
     if (error instanceof StageMoveError) return { ok: false, message: error.message }
     throw error
   }
   if (pipelineId) revalidatePath(`/dashboard/pipelines/${pipelineId}/board`)
+
+  // Outside the transaction, same reasoning as moveLeadCard: an external
+  // call must never hold the org row lock or roll back a move that landed.
+  if (stageChangeId && finalStageId) {
+    await dispatchStageEntryAutomations({
+      organizationId: organization.id, leadId: lead.id, stageId: finalStageId,
+      leadStageChangeId: stageChangeId, actorId: user.id,
+    })
+  }
 
   revalidatePath(`/dashboard/calls/${lead.id}`)
   revalidatePath("/dashboard/calls")

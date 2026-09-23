@@ -50,7 +50,8 @@ import {
   deleteStage,
 } from "@/actions/pipelines"
 import { AssignmentRuleForm, type AssignmentMember } from "@/components/pipelines/assignment-rule-form"
-import type { AssignmentType, MemberRole } from "@prisma/client"
+import { AutomationSettings } from "@/components/pipelines/automation-settings"
+import type { AssignmentType, AutomationActionType, MemberRole } from "@prisma/client"
 
 export type StageRow = {
   id: string
@@ -68,6 +69,8 @@ export type StageRow = {
   allowWebhook: boolean
   roles: MemberRole[]
   assignmentRule: { type: AssignmentType; targetUserId: string | null; targetRole: MemberRole | null } | null
+  automationRules: { id: string; actionType: AutomationActionType; config: { subject?: string; body?: string }; active: boolean }[]
+  webhooks: { id: string; url: string; active: boolean }[]
   leadCount: number
 }
 
@@ -383,6 +386,15 @@ function StageRowItem({
       </div>
 
       <AssignmentRuleForm key={JSON.stringify(stage.assignmentRule)} stageId={stage.id} rule={stage.assignmentRule} members={members} />
+
+      <AutomationSettings
+        stageId={stage.id}
+        allowEmail={stage.allowEmail}
+        allowWhatsApp={stage.allowWhatsApp}
+        allowWebhook={stage.allowWebhook}
+        automationRules={stage.automationRules}
+        webhooks={stage.webhooks}
+      />
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent className="rounded-2xl border-[#E2DFD8] bg-white sm:max-w-md">

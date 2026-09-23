@@ -46,18 +46,18 @@ describe.skipIf(process.env.RUN_SPRINT6_DB !== "1")("stage assignment transactio
     await prisma.assignmentRule.create({ data: { pipelineStageId: targetId, type: "ROLE_ROUND_ROBIN", targetRole: "TELECALLER" } })
     const assignments: (string | null)[] = []
     for (let i = 0; i < 4; i++) {
-      const l = await lead(); assignments.push((await move(l.id)).assignedToId); await move(l.id)
+      const l = await lead(); assignments.push((await move(l.id)).lead.assignedToId); await move(l.id)
     }
     expect(assignments).toEqual([...callers, callers[0]])
     expect(await prisma.leadStageChange.count({ where: { organizationId: orgId } })).toBe(4)
   }, 120000)
   it("assigns a specific user and retains ownership when that user becomes inactive", async () => {
     await prisma.assignmentRule.create({ data: { pipelineStageId: targetId, type: "SPECIFIC_USER", targetUserId: callers[1] } })
-    expect((await move((await lead()).id)).assignedToId).toBe(callers[1])
+    expect((await move((await lead()).id)).lead.assignedToId).toBe(callers[1])
     await prisma.user.update({ where: { id: callers[1] }, data: { active: false } })
     const l = await lead()
     await prisma.lead.update({ where: { id: l.id }, data: { assignedToId: callers[0] } })
-    expect((await move(l.id)).assignedToId).toBe(callers[0])
+    expect((await move(l.id)).lead.assignedToId).toBe(callers[0])
   }, 60000)
   it("rejects unowned leads and restricted stage moves without partial writes", async () => {
     const l = await lead()
@@ -74,7 +74,7 @@ describe.skipIf(process.env.RUN_SPRINT6_DB !== "1")("stage assignment transactio
     const won = await prisma.pipelineStage.create({ data: { pipelineId, name: "Won", position: 2, isWonStage: true } })
     const closed = await lead()
     await prisma.lead.update({ where: { id: closed.id }, data: { stageId: won.id, assignedToId: callers[1] } })
-    expect((await move((await lead()).id)).assignedToId).toBe(callers[1])
+    expect((await move((await lead()).id)).lead.assignedToId).toBe(callers[1])
   }, 60000)
   it("rejects cross-pipeline destinations", async () => {
     const other = await prisma.pipeline.create({ data: { organizationId: orgId, name: "Other", stages: { create: { name: "New", position: 0 } } }, include: { stages: true } })

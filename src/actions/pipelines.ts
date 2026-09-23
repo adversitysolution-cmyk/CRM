@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache"
 import { prisma } from "@/lib/db"
 import { requireOrg } from "@/lib/auth"
 import { moveLeadStage, StageMoveError } from "@/lib/move-lead-stage"
+import { dispatchStageEntryAutomations } from "@/lib/automation-dispatch"
 import type { ActionResult } from "@/actions/auth"
 import type { MemberRole } from "@prisma/client"
 
@@ -363,7 +364,7 @@ export async function moveLeadCard(leadId: string, toStageId: string): Promise<A
   const { organization, user, membership } = await requireOrg()
 
   try {
-    const lead = await prisma.$transaction(tx => moveLeadStage(tx, {
+    const { lead, stageChangeId } = await prisma.$transaction(tx => moveLeadStage(tx, {
       organizationId: organization.id, actorId: user.id, actorRole: membership.role,
       leadId, toStageId,
     }), { timeout: 30000 })
@@ -371,6 +372,15 @@ export async function moveLeadCard(leadId: string, toStageId: string): Promise<A
     revalidatePath(`/dashboard/calls/${lead.id}`)
     revalidatePath("/dashboard/calls")
     revalidatePath("/dashboard/leads")
+    // Fires after the transaction commits, outside it — an external call
+    // has no business holding the org row lock open, and its failure must
+    // never undo or block the move that already succeeded.
+    if (stageChangeId && lead.stageId) {
+      await dispatchStageEntryAutomations({
+        organizationId: organization.id, leadId: lead.id, stageId: lead.stageId,
+        leadStageChangeId: stageChangeId, actorId: user.id,
+      })
+    }
     return { ok: true }
   } catch (error) {
     if (error instanceof StageMoveError) return { ok: false, message: error.message }
