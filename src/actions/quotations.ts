@@ -45,7 +45,7 @@ export async function createQuotation(input: z.input<typeof createQuotationSchem
 
   const lead = await getOwnedLead(organization.id, parsed.data.leadId, user.id, membership.role)
   if (!lead) return { ok: false, message: "Lead not found or not assigned to you" }
-  if (!stageAllows(lead.pipelineStage, "QUOTATION")) {
+  if (!stageAllows(lead.pipelineStage, "QUOTATION", organization.plan)) {
     return { ok: false, message: "Quotations aren't enabled for this lead's current stage" }
   }
 

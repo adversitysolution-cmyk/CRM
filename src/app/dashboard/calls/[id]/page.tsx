@@ -57,9 +57,9 @@ export default async function CallLeadPage({
   const dataFields = Object.entries(
     lead.data as Record<string, unknown>,
   ).filter(([, v]) => typeof v === "string" || typeof v === "number")
-  const allowWhatsApp = stageAllows(lead.pipelineStage, "WHATSAPP")
-  const allowEmail = stageAllows(lead.pipelineStage, "EMAIL")
-  const allowQuotation = stageAllows(lead.pipelineStage, "QUOTATION")
+  const allowWhatsApp = stageAllows(lead.pipelineStage, "WHATSAPP", organization.plan)
+  const allowEmail = stageAllows(lead.pipelineStage, "EMAIL", organization.plan)
+  const allowQuotation = stageAllows(lead.pipelineStage, "QUOTATION", organization.plan)
   const quotations = lead.quotations.map((q) => ({
     id: q.id,
     number: q.number,
@@ -71,8 +71,8 @@ export default async function CallLeadPage({
     createdAt: q.createdAt,
     lines: q.lines.map((l) => ({ id: l.id, description: l.description, quantity: l.quantity, unitPrice: Number(l.unitPrice) })),
   }))
-  const allowMeeting = stageAllows(lead.pipelineStage, "MEETING")
-  const allowPayment = stageAllows(lead.pipelineStage, "PAYMENT")
+  const allowMeeting = stageAllows(lead.pipelineStage, "MEETING", organization.plan)
+  const allowPayment = stageAllows(lead.pipelineStage, "PAYMENT", organization.plan)
   const payments = lead.payments.map((p) => ({
     id: p.id,
     amount: Number(p.amount),

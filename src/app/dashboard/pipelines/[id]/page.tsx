@@ -58,7 +58,7 @@ export default async function PipelineDetailPage({
         <AddStageForm pipelineId={pipeline.id} />
       </div>
 
-      <StageList pipelineId={pipeline.id} initialStages={pipeline.stages} members={members} />
+      <StageList pipelineId={pipeline.id} initialStages={pipeline.stages} members={members} plan={organization.plan} />
     </div>
   )
 }

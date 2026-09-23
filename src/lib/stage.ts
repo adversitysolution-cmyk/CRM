@@ -1,6 +1,7 @@
 import "server-only"
-import type { LeadStage, MemberRole } from "@prisma/client"
+import type { LeadStage, MemberRole, Plan } from "@prisma/client"
 import { prisma } from "@/lib/db"
+import { planAllows, type StageFeature } from "@/lib/plan"
 
 /** The stage new leads land in on an org's default pipeline. */
 export async function getDefaultEntryStage(
@@ -58,7 +59,7 @@ export function deriveLegacyStage(stage: Pick<StageForTransition, "isWonStage" |
   return "CONTACTED"
 }
 
-export type StageFeature = "WHATSAPP" | "EMAIL" | "MEETING" | "QUOTATION" | "PAYMENT" | "WEBHOOK"
+export type { StageFeature }
 
 type StageFlags = {
   allowWhatsApp: boolean
@@ -74,8 +75,14 @@ type StageFlags = {
  * available in a lead's current stage — components never read a boolean
  * flag directly. `stage: null` (a lead with no stageId yet, e.g. pre-Sprint-2
  * data) fails open: nothing is hidden just because a lead predates pipelines.
+ *
+ * Also intersects with the org's plan (src/lib/plan.ts): a plan downgrade
+ * takes effect on every check immediately, even for a stage flag that was
+ * switched on back when the org's plan allowed it — no migration or bulk
+ * update needed to "turn off" what a downgraded org can no longer use.
  */
-export function stageAllows(stage: StageFlags | null, feature: StageFeature): boolean {
+export function stageAllows(stage: StageFlags | null, feature: StageFeature, plan: Plan): boolean {
+  if (!planAllows(plan, feature)) return false
   if (!stage) return true
   switch (feature) {
     case "WHATSAPP":

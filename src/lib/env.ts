@@ -8,6 +8,11 @@ const envSchema = z.object({
   META_APP_SECRET: z.string().optional().default(""),
   META_VERIFY_TOKEN: z.string().optional().default(""),
   META_GRAPH_VERSION: z.string().default("v23.0"),
+  // No Razorpay account exists yet (Sprint 10 stubbed the provider per the
+  // business decision — see BillingWebhookEvent's doc comment). Empty until
+  // one does; the route below refuses signature verification with it empty
+  // rather than silently accepting unsigned requests.
+  RAZORPAY_WEBHOOK_SECRET: z.string().optional().default(""),
   NODE_ENV: z
     .enum(["development", "test", "production"])
     .default("development"),
@@ -25,6 +30,7 @@ function loadEnv(): Env {
       META_APP_SECRET: process.env.META_APP_SECRET || "",
       META_VERIFY_TOKEN: process.env.META_VERIFY_TOKEN || "",
       META_GRAPH_VERSION: process.env.META_GRAPH_VERSION || "v23.0",
+      RAZORPAY_WEBHOOK_SECRET: process.env.RAZORPAY_WEBHOOK_SECRET || "",
       NODE_ENV: (process.env.NODE_ENV === "production" || process.env.NODE_ENV === "test" ? process.env.NODE_ENV : "development") as Env["NODE_ENV"],
     }
   }

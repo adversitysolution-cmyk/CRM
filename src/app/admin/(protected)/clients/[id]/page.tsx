@@ -6,6 +6,7 @@ import { AdminStatCard } from "@/components/admin/admin-stat-card"
 import { AdminApiCallsChart } from "@/components/admin/admin-api-calls-chart"
 import { DeleteClientDialog } from "@/components/admin/delete-client-dialog"
 import { SubscriptionStatusControl } from "@/components/admin/subscription-status-control"
+import { PlanControl } from "@/components/admin/plan-control"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { format, formatDistanceToNow } from "date-fns"
 
@@ -28,10 +29,11 @@ export default async function AdminClientDetailPage({
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-900">{org.name}</h1>
           <p className="text-xs sm:text-sm text-neutral-600 mt-1">
-            {org.companyType} • {org.plan} plan • Created {format(org.createdAt, "MMM d, yyyy")} • {org.timezone}
+            {org.companyType} • Created {format(org.createdAt, "MMM d, yyyy")} • {org.timezone}
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <PlanControl organizationId={org.id} organizationName={org.name} plan={org.plan} />
           <SubscriptionStatusControl
             organizationId={org.id}
             organizationName={org.name}

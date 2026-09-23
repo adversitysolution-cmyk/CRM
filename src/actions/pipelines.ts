@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db"
 import { requireOrg } from "@/lib/auth"
 import { moveLeadStage, StageMoveError } from "@/lib/move-lead-stage"
 import { dispatchStageEntryAutomations } from "@/lib/automation-dispatch"
+import { planAllows, PLAN_LABEL, minimumPlanFor, type StageFeature } from "@/lib/plan"
 import type { ActionResult } from "@/actions/auth"
 import type { MemberRole } from "@prisma/client"
 
@@ -205,15 +206,41 @@ type StageFeatureFlags = {
   allowWebhook?: boolean
 }
 
+/** Maps a StageFeatureFlags key to the StageFeature enum planAllows()/stageAllows() key off of. */
+const FLAG_FEATURE: Record<keyof StageFeatureFlags, StageFeature> = {
+  allowWhatsApp: "WHATSAPP",
+  allowEmail: "EMAIL",
+  allowMeeting: "MEETING",
+  allowQuotation: "QUOTATION",
+  allowPayment: "PAYMENT",
+  allowWebhook: "WEBHOOK",
+}
+
 /**
  * Toggles which lead-detail actions this stage exposes. Read through
  * stageAllows() (src/lib/stage.ts), never a raw boolean, so adding a
  * seventh feature later is a change to that one function, not every screen
  * that checks a flag.
+ *
+ * Turning a flag ON is refused when the org's plan doesn't include that
+ * feature — the button-level guard in the UI mirrors this, but the server
+ * check is what actually matters. Turning a flag OFF is always allowed,
+ * even below the org's plan, since that's never a plan violation.
  */
 export async function setStageFeatureFlags(stageId: string, flags: StageFeatureFlags): Promise<ActionResult> {
   const { organization, membership } = await requireOrg()
   requirePipelineManager(membership.role)
+
+  for (const [key, value] of Object.entries(flags) as [keyof StageFeatureFlags, boolean | undefined][]) {
+    if (value !== true) continue
+    const feature = FLAG_FEATURE[key]
+    if (!planAllows(organization.plan, feature)) {
+      return {
+        ok: false,
+        message: `${feature.charAt(0)}${feature.slice(1).toLowerCase()} needs the ${PLAN_LABEL[minimumPlanFor(feature)]} plan or above — this org is on ${PLAN_LABEL[organization.plan]}.`,
+      }
+    }
+  }
 
   const stage = await prisma.pipelineStage.findFirst({
     where: { id: stageId, pipeline: { organizationId: organization.id } },

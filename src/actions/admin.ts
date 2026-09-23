@@ -266,3 +266,46 @@ export async function adminSetSubscriptionStatus(
   revalidatePath("/admin/clients")
   return { ok: true }
 }
+
+const setPlanSchema = z.object({
+  organizationId: z.string().min(1),
+  plan: z.enum(["BASIC", "PRO", "ENTERPRISE"]),
+})
+
+/**
+ * Changes an org's plan. Nothing else needs to happen here — stageAllows()
+ * (src/lib/stage.ts) reads Organization.plan live on every feature check, so
+ * a downgrade takes effect on the org's very next request, including for a
+ * PipelineStage flag the org had already switched on under the old plan.
+ */
+export async function adminSetPlan(_prev: unknown, formData: FormData): Promise<ActionResult> {
+  const admin = await requireSuperAdmin()
+
+  const parsed = setPlanSchema.safeParse({
+    organizationId: formData.get("organizationId"),
+    plan: formData.get("plan"),
+  })
+  if (!parsed.success) return { ok: false, message: "Invalid request" }
+
+  const { organizationId, plan } = parsed.data
+  const org = await prisma.organization.findUnique({ where: { id: organizationId } })
+  if (!org) return { ok: false, message: "Client not found" }
+  if (org.plan === plan) return { ok: true }
+
+  await prisma.$transaction([
+    prisma.organization.update({ where: { id: organizationId }, data: { plan } }),
+    prisma.adminAuditLog.create({
+      data: {
+        adminUserId: admin.id,
+        action: "ORG_PLAN_CHANGED",
+        targetOrgId: org.id,
+        targetOrgName: org.name,
+        metadata: { from: org.plan, to: plan },
+      },
+    }),
+  ])
+
+  revalidatePath(`/admin/clients/${organizationId}`)
+  revalidatePath("/admin/clients")
+  return { ok: true }
+}

@@ -30,6 +30,7 @@ enum AdminAction {
   ORG_CREATED
   ORG_SUSPENDED
   ORG_RESTORED
+  ORG_PLAN_CHANGED
 }
 
 enum Plan {
@@ -164,6 +165,7 @@ model Organization {
   quotations             Quotation[]
   meetings               Meeting[]
   payments               Payment[]
+  billingWebhookEvents   BillingWebhookEvent[]
 }
 
 model Membership {
@@ -588,6 +590,32 @@ model AutomationDispatchLog {
 
   @@index([organizationId, createdAt(sort: Desc)])
   @@index([leadId])
+}
+
+/**
+ * One row per received billing-provider webhook delivery. organizationId is
+ * resolved from the `notes.organizationId` a checkout would stamp onto the
+ * Razorpay order/subscription (no checkout flow exists yet — Sprint 10 built
+ * the receiver only, per the business decision to stub the provider rather
+ * than wire real API keys); null when an event arrives with no matching org,
+ * which is logged rather than dropped so a misconfigured webhook is visible.
+ * The (provider, eventType, entityId) unique constraint makes a retried
+ * delivery a no-op instead of double-applying a status change.
+ */
+model BillingWebhookEvent {
+  id             String        @id @default(cuid())
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  provider       String        @default("razorpay")
+  eventType      String
+  entityId       String
+  status         String
+  detail         String?
+  rawPayload     Json
+  createdAt      DateTime      @default(now())
+
+  @@unique([provider, eventType, entityId])
+  @@index([organizationId, createdAt(sort: Desc)])
 }
 
 enum QuotationStatus {

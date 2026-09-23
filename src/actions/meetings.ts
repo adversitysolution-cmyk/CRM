@@ -34,7 +34,7 @@ export async function createMeeting(input: z.input<typeof createMeetingSchema>):
 
   const lead = await getOwnedLead(organization.id, parsed.data.leadId, user.id, membership.role)
   if (!lead) return { ok: false, message: "Lead not found or not assigned to you" }
-  if (!stageAllows(lead.pipelineStage, "MEETING")) {
+  if (!stageAllows(lead.pipelineStage, "MEETING", organization.plan)) {
     return { ok: false, message: "Meetings aren't enabled for this lead's current stage" }
   }
 

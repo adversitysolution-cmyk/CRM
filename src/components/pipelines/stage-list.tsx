@@ -51,7 +51,8 @@ import {
 } from "@/actions/pipelines"
 import { AssignmentRuleForm, type AssignmentMember } from "@/components/pipelines/assignment-rule-form"
 import { AutomationSettings } from "@/components/pipelines/automation-settings"
-import type { AssignmentType, AutomationActionType, MemberRole } from "@prisma/client"
+import { planAllows, PLAN_LABEL, minimumPlanFor } from "@/lib/plan"
+import type { AssignmentType, AutomationActionType, MemberRole, Plan } from "@prisma/client"
 
 export type StageRow = {
   id: string
@@ -81,16 +82,21 @@ const ROLE_OPTIONS: { value: MemberRole; label: string }[] = [
   { value: "TELECALLER", label: "Telecaller" },
 ]
 
-const FEATURE_OPTIONS: { key: keyof StageRow & string; label: string; icon: typeof MessageCircle }[] = [
-  { key: "allowWhatsApp", label: "WhatsApp", icon: MessageCircle },
-  { key: "allowEmail", label: "Email", icon: Mail },
-  { key: "allowMeeting", label: "Meeting", icon: Video },
-  { key: "allowQuotation", label: "Quotation", icon: FileText },
-  { key: "allowPayment", label: "Payment", icon: CreditCard },
-  { key: "allowWebhook", label: "Webhook", icon: Webhook },
+const FEATURE_OPTIONS: {
+  key: keyof StageRow & string
+  label: string
+  icon: typeof MessageCircle
+  feature: "WHATSAPP" | "EMAIL" | "MEETING" | "QUOTATION" | "PAYMENT" | "WEBHOOK"
+}[] = [
+  { key: "allowWhatsApp", label: "WhatsApp", icon: MessageCircle, feature: "WHATSAPP" },
+  { key: "allowEmail", label: "Email", icon: Mail, feature: "EMAIL" },
+  { key: "allowMeeting", label: "Meeting", icon: Video, feature: "MEETING" },
+  { key: "allowQuotation", label: "Quotation", icon: FileText, feature: "QUOTATION" },
+  { key: "allowPayment", label: "Payment", icon: CreditCard, feature: "PAYMENT" },
+  { key: "allowWebhook", label: "Webhook", icon: Webhook, feature: "WEBHOOK" },
 ]
 
-export function StageList({ pipelineId, initialStages, members }: { pipelineId: string; initialStages: StageRow[]; members: AssignmentMember[] }) {
+export function StageList({ pipelineId, initialStages, members, plan }: { pipelineId: string; initialStages: StageRow[]; members: AssignmentMember[]; plan: Plan }) {
   const [stages, setStages] = React.useState(initialStages)
   const [reordering, startReorder] = React.useTransition()
   const router = useRouter()
@@ -122,6 +128,7 @@ export function StageList({ pipelineId, initialStages, members }: { pipelineId: 
           members={members}
           stage={stage}
           allStages={stages}
+          plan={plan}
           isFirst={index === 0}
           isLast={index === stages.length - 1}
           disabled={reordering}
@@ -137,6 +144,7 @@ function StageRowItem({
   members,
   stage,
   allStages,
+  plan,
   isFirst,
   isLast,
   disabled,
@@ -146,6 +154,7 @@ function StageRowItem({
   members: AssignmentMember[]
   stage: StageRow
   allStages: StageRow[]
+  plan: Plan
   isFirst: boolean
   isLast: boolean
   disabled: boolean
@@ -341,18 +350,45 @@ function StageRowItem({
               Actions available on a lead while it&apos;s in this stage
             </p>
             <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-              {FEATURE_OPTIONS.map((opt) => (
-                <label key={opt.key} className="flex items-center gap-1.5 text-[11px] font-medium text-neutral-700">
-                  <Switch
-                    size="sm"
-                    checked={stage[opt.key] as boolean}
-                    disabled={pending}
-                    onCheckedChange={(v) => toggleFeature(opt.key, v)}
-                  />
-                  <opt.icon className="size-3 text-neutral-400" />
-                  {opt.label}
-                </label>
-              ))}
+              {FEATURE_OPTIONS.map((opt) => {
+                const includedInPlan = planAllows(plan, opt.feature)
+                const isOn = stage[opt.key] as boolean
+                const locked = !includedInPlan && !isOn
+                const onButUnusable = !includedInPlan && isOn
+                return (
+                  <label
+                    key={opt.key}
+                    title={
+                      onButUnusable
+                        ? `On, but inactive — needs the ${PLAN_LABEL[minimumPlanFor(opt.feature)]} plan or above (this org is on ${PLAN_LABEL[plan]})`
+                        : locked
+                          ? `Needs the ${PLAN_LABEL[minimumPlanFor(opt.feature)]} plan or above`
+                          : undefined
+                    }
+                    className={`flex items-center gap-1.5 text-[11px] font-medium ${locked || onButUnusable ? "text-neutral-400" : "text-neutral-700"}`}
+                  >
+                    <Switch
+                      size="sm"
+                      checked={isOn}
+                      disabled={pending || locked}
+                      onCheckedChange={(v) => toggleFeature(opt.key, v)}
+                    />
+                    <opt.icon className="size-3 text-neutral-400" />
+                    {opt.label}
+                    {(locked || onButUnusable) && (
+                      <span
+                        className={`rounded border px-1 text-[9px] font-semibold ${
+                          onButUnusable
+                            ? "border-amber-200 bg-amber-50 text-amber-700"
+                            : "border-[#E2DFD8] bg-[#F4F1EB] text-neutral-500"
+                        }`}
+                      >
+                        {onButUnusable ? "inactive" : `${PLAN_LABEL[minimumPlanFor(opt.feature)]}+`}
+                      </span>
+                    )}
+                  </label>
+                )
+              })}
             </div>
           </div>
 

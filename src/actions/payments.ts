@@ -38,7 +38,7 @@ export async function createPayment(input: z.input<typeof createPaymentSchema>):
 
   const lead = await getOwnedLead(organization.id, parsed.data.leadId, user.id, membership.role)
   if (!lead) return { ok: false, message: "Lead not found or not assigned to you" }
-  if (!stageAllows(lead.pipelineStage, "PAYMENT")) {
+  if (!stageAllows(lead.pipelineStage, "PAYMENT", organization.plan)) {
     return { ok: false, message: "Payments aren't enabled for this lead's current stage" }
   }
 
