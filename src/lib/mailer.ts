@@ -75,6 +75,32 @@ export async function sendAccountDeletedEmail(to: string, orgName: string) {
   await sendMail({ to, subject, html, text })
 }
 
+/** Sends a new client's owner their workspace credentials after a platform admin onboards them. */
+export async function sendClientWelcomeEmail(opts: {
+  to: string
+  ownerName: string
+  orgName: string
+  tempPassword: string
+  loginUrl: string
+}): Promise<SendMailResult> {
+  const subject = `Your LeadHub workspace "${opts.orgName}" is ready`
+  const text = `Hi ${opts.ownerName},\n\nYour LeadHub CRM workspace "${opts.orgName}" has been set up.\n\nLog in at: ${opts.loginUrl}\nEmail: ${opts.to}\nTemporary password: ${opts.tempPassword}\n\nYou'll be asked to set a new password the first time you log in.\n\n— LeadHub`
+  const html = `
+    <div style="font-family: -apple-system, Segoe UI, sans-serif; color: #1a1a1a; max-width: 480px;">
+      <p>Hi ${escapeHtml(opts.ownerName)},</p>
+      <p>Your LeadHub CRM workspace <strong>${escapeHtml(opts.orgName)}</strong> has been set up.</p>
+      <p style="margin: 20px 0; padding: 16px; background: #FAF8F5; border: 1px solid #E2DFD8; border-radius: 12px;">
+        <strong>Log in:</strong> <a href="${opts.loginUrl}">${opts.loginUrl}</a><br/>
+        <strong>Email:</strong> ${escapeHtml(opts.to)}<br/>
+        <strong>Temporary password:</strong> <code>${escapeHtml(opts.tempPassword)}</code>
+      </p>
+      <p>You'll be asked to set a new password the first time you log in.</p>
+      <p>— LeadHub</p>
+    </div>
+  `
+  return sendMail({ to: opts.to, subject, html, text })
+}
+
 /** Sends a telecaller-authored (optionally AI-drafted) email to a lead. */
 export async function sendLeadEmail(opts: {
   to: string

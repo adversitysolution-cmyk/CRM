@@ -5,11 +5,14 @@ import { redirect } from "next/navigation"
 import { headers } from "next/headers"
 import { revalidatePath } from "next/cache"
 import { prisma } from "@/lib/db"
-import { verifyPassword, dummyVerify } from "@/lib/password"
+import { verifyPassword, dummyVerify, hashPassword } from "@/lib/password"
 import { createSession, destroySession } from "@/lib/session"
 import { requireSuperAdmin } from "@/lib/admin-auth"
 import { rateLimit, RATE_LIMITS } from "@/lib/rate-limit"
-import { sendAccountDeletedEmail } from "@/lib/mailer"
+import { sendAccountDeletedEmail, sendClientWelcomeEmail } from "@/lib/mailer"
+import { randomToken } from "@/lib/crypto"
+import { COMPANY_TYPES } from "@/lib/company-types"
+import { env } from "@/lib/env"
 import type { ActionResult } from "@/actions/auth"
 
 const adminLogInSchema = z.object({
@@ -123,4 +126,141 @@ export async function adminDeleteOrganization(
   revalidatePath("/admin/clients")
   revalidatePath("/admin")
   redirect("/admin/clients")
+}
+
+const createClientSchema = z.object({
+  organizationName: z.string().trim().min(2, "Company name must be at least 2 characters").max(80),
+  companyType: z.enum(COMPANY_TYPES),
+  timezone: z.string().trim().min(1),
+  ownerName: z.string().trim().min(1, "Owner name is required").max(120),
+  ownerEmail: z.string().trim().toLowerCase().email("Enter a valid email"),
+  plan: z.enum(["BASIC", "PRO", "ENTERPRISE"]),
+})
+
+/**
+ * Onboards a new paying client: creates their Organization + owner User in
+ * one transaction, emails the owner a temporary password (they're forced to
+ * change it on first login via User.mustChangePassword), and logs the action
+ * for the platform audit trail. This is the only way an org gets created
+ * outside of self-signup.
+ */
+export async function adminCreateOrganization(
+  _prev: unknown,
+  formData: FormData
+): Promise<ActionResult<{ organizationId: string; emailWarning?: string }>> {
+  const admin = await requireSuperAdmin()
+
+  const parsed = createClientSchema.safeParse({
+    organizationName: formData.get("organizationName"),
+    companyType: formData.get("companyType"),
+    timezone: formData.get("timezone"),
+    ownerName: formData.get("ownerName"),
+    ownerEmail: formData.get("ownerEmail"),
+    plan: formData.get("plan"),
+  })
+  if (!parsed.success) {
+    return { ok: false, fieldErrors: parsed.error.flatten().fieldErrors }
+  }
+
+  const { organizationName, companyType, timezone, ownerName, ownerEmail, plan } = parsed.data
+
+  const existing = await prisma.user.findUnique({ where: { email: ownerEmail } })
+  if (existing) {
+    return { ok: false, fieldErrors: { ownerEmail: ["An account with this email already exists"] } }
+  }
+
+  const tempPassword = randomToken(12)
+  const passwordHash = await hashPassword(tempPassword)
+
+  const { organization } = await prisma.$transaction(async (tx) => {
+    const organization = await tx.organization.create({
+      data: { name: organizationName, companyType, timezone, plan },
+    })
+    const user = await tx.user.create({
+      data: { name: ownerName, email: ownerEmail, passwordHash, mustChangePassword: true },
+    })
+    await tx.membership.create({
+      data: { userId: user.id, organizationId: organization.id, role: "OWNER" },
+    })
+    await tx.adminAuditLog.create({
+      data: {
+        adminUserId: admin.id,
+        action: "ORG_CREATED",
+        targetOrgId: organization.id,
+        targetOrgName: organization.name,
+        targetOrgEmail: ownerEmail,
+        metadata: { plan },
+      },
+    })
+    return { organization }
+  })
+
+  const emailResult = await sendClientWelcomeEmail({
+    to: ownerEmail,
+    ownerName,
+    orgName: organizationName,
+    tempPassword,
+    loginUrl: `${env.APP_URL}/login`,
+  })
+
+  revalidatePath("/admin/clients")
+  revalidatePath("/admin")
+
+  if (!emailResult.ok) {
+    // Org is created either way — surface the credentials so the admin can hand them over manually.
+    return {
+      ok: true,
+      data: {
+        organizationId: organization.id,
+        emailWarning: `Welcome email didn't send (${emailResult.reason}). Temporary password: ${tempPassword}`,
+      },
+    }
+  }
+
+  return { ok: true, data: { organizationId: organization.id } }
+}
+
+const subscriptionStatusSchema = z.object({
+  organizationId: z.string().min(1),
+  status: z.enum(["ACTIVE", "SUSPENDED"]),
+})
+
+/**
+ * Manual pay-or-suspend switch: flips an org's subscriptionStatus. requireOrg()
+ * checks this on every dashboard request, so a suspended org's members see a
+ * paused notice immediately, with no data deleted and nothing else disturbed.
+ */
+export async function adminSetSubscriptionStatus(
+  _prev: unknown,
+  formData: FormData
+): Promise<ActionResult> {
+  const admin = await requireSuperAdmin()
+
+  const parsed = subscriptionStatusSchema.safeParse({
+    organizationId: formData.get("organizationId"),
+    status: formData.get("status"),
+  })
+  if (!parsed.success) {
+    return { ok: false, message: "Invalid request" }
+  }
+
+  const { organizationId, status } = parsed.data
+  const org = await prisma.organization.findUnique({ where: { id: organizationId } })
+  if (!org) return { ok: false, message: "Client not found" }
+
+  await prisma.$transaction([
+    prisma.organization.update({ where: { id: organizationId }, data: { subscriptionStatus: status } }),
+    prisma.adminAuditLog.create({
+      data: {
+        adminUserId: admin.id,
+        action: status === "SUSPENDED" ? "ORG_SUSPENDED" : "ORG_RESTORED",
+        targetOrgId: org.id,
+        targetOrgName: org.name,
+      },
+    }),
+  ])
+
+  revalidatePath(`/admin/clients/${organizationId}`)
+  revalidatePath("/admin/clients")
+  return { ok: true }
 }

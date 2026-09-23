@@ -5,6 +5,7 @@ import { getOrganizationForAdmin } from "@/lib/queries/admin"
 import { AdminStatCard } from "@/components/admin/admin-stat-card"
 import { AdminApiCallsChart } from "@/components/admin/admin-api-calls-chart"
 import { DeleteClientDialog } from "@/components/admin/delete-client-dialog"
+import { SubscriptionStatusControl } from "@/components/admin/subscription-status-control"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { format, formatDistanceToNow } from "date-fns"
 
@@ -27,14 +28,21 @@ export default async function AdminClientDetailPage({
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-900">{org.name}</h1>
           <p className="text-xs sm:text-sm text-neutral-600 mt-1">
-            {org.companyType} • Created {format(org.createdAt, "MMM d, yyyy")} • {org.timezone}
+            {org.companyType} • {org.plan} plan • Created {format(org.createdAt, "MMM d, yyyy")} • {org.timezone}
           </p>
         </div>
-        <DeleteClientDialog
-          organizationId={org.id}
-          organizationName={org.name}
-          ownerEmail={owner?.email ?? null}
-        />
+        <div className="flex items-center gap-2">
+          <SubscriptionStatusControl
+            organizationId={org.id}
+            organizationName={org.name}
+            subscriptionStatus={org.subscriptionStatus}
+          />
+          <DeleteClientDialog
+            organizationId={org.id}
+            organizationName={org.name}
+            ownerEmail={owner?.email ?? null}
+          />
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

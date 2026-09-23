@@ -124,6 +124,8 @@ export async function listOrganizationsForAdmin(search?: string) {
     name: org.name,
     companyType: org.companyType,
     createdAt: org.createdAt,
+    plan: org.plan,
+    subscriptionStatus: org.subscriptionStatus,
     owner: org.memberships[0]?.user ?? null,
     leadCount: org._count.leads,
     sourceCount: org._count.sources,
@@ -164,6 +166,8 @@ export async function getOrganizationForAdmin(orgId: string) {
     companyType: org.companyType,
     timezone: org.timezone,
     createdAt: org.createdAt,
+    plan: org.plan,
+    subscriptionStatus: org.subscriptionStatus,
     members: org.memberships.map((m) => ({
       id: m.user.id,
       name: m.user.name,

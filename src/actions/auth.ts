@@ -4,8 +4,9 @@ import { z } from "zod"
 import { redirect } from "next/navigation"
 import { prisma } from "@/lib/db"
 import { hashPassword, verifyPassword, dummyVerify } from "@/lib/password"
-import { createSession, destroySession } from "@/lib/session"
+import { createSession, destroySession, destroyAllSessions } from "@/lib/session"
 import { rateLimit, RATE_LIMITS } from "@/lib/rate-limit"
+import { requireUser } from "@/lib/auth"
 import { headers } from "next/headers"
 
 export type ActionResult<T = undefined> =
@@ -93,6 +94,51 @@ export async function logIn(_prev: unknown, formData: FormData): Promise<ActionR
   }
 
   await prisma.loginEvent.create({ data: { userId: user.id, email, success: true, ip, userAgent } })
+  await createSession(user.id)
+
+  if (user.mustChangePassword) redirect("/set-password")
+
+  const membership = await prisma.membership.findFirst({ where: { userId: user.id } })
+  if (!membership) redirect("/onboarding")
+  redirect(membership.role === "TELECALLER" ? "/dashboard/calls" : "/dashboard")
+}
+
+const setPasswordSchema = z
+  .object({
+    newPassword: z.string().min(10, "Password must be at least 10 characters"),
+    confirmPassword: z.string(),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  })
+
+/**
+ * Completes a forced first-login password change (admin-onboarded accounts
+ * only get here via a temp password). The session already proves they know
+ * the temp password, so no re-entry of it is required — just a new one.
+ */
+export async function completeForcedPasswordChange(
+  _prev: unknown,
+  formData: FormData
+): Promise<ActionResult> {
+  const user = await requireUser()
+  if (!user.mustChangePassword) redirect("/dashboard")
+
+  const parsed = setPasswordSchema.safeParse({
+    newPassword: formData.get("newPassword"),
+    confirmPassword: formData.get("confirmPassword"),
+  })
+  if (!parsed.success) {
+    return { ok: false, fieldErrors: parsed.error.flatten().fieldErrors }
+  }
+
+  const passwordHash = await hashPassword(parsed.data.newPassword)
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { passwordHash, mustChangePassword: false },
+  })
+  await destroyAllSessions(user.id)
   await createSession(user.id)
 
   const membership = await prisma.membership.findFirst({ where: { userId: user.id } })

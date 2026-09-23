@@ -13,10 +13,16 @@ export async function requireUser() {
 /**
  * Resolves the logged-in user's organization (first membership) or redirects.
  * MUST be called at the top of every dashboard page, Server Action and Route Handler.
+ *
+ * Also enforces the two account-level gates that apply before any dashboard
+ * data should be reachable: a platform-admin-issued temp password must be
+ * changed first, and a suspended (unpaid) org's dashboard is replaced with a
+ * paused notice for every member, immediately.
  */
 export async function requireOrg() {
   const session = await getSession()
   if (!session) redirect("/login")
+  if (session.user.mustChangePassword) redirect("/set-password")
 
   const membership = await prisma.membership.findFirst({
     where: { userId: session.user.id },
@@ -25,6 +31,7 @@ export async function requireOrg() {
   })
 
   if (!membership) redirect("/onboarding")
+  if (membership.organization.subscriptionStatus === "SUSPENDED") redirect("/suspended")
 
   return {
     user: session.user,

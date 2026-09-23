@@ -27,6 +27,21 @@ enum SourceType {
 
 enum AdminAction {
   ORG_DELETED
+  ORG_CREATED
+  ORG_SUSPENDED
+  ORG_RESTORED
+}
+
+enum Plan {
+  BASIC
+  PRO
+  ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  SUSPENDED
 }
 
 enum LeadStage {
@@ -74,6 +89,9 @@ model User {
   passwordHash  String
   isSuperAdmin  Boolean         @default(false)
   active        Boolean         @default(true)
+  /// Set true when a platform admin creates this account with a temp
+  /// password; forces a password change before the dashboard is reachable.
+  mustChangePassword Boolean    @default(false)
   createdAt     DateTime        @default(now())
   memberships   Membership[]
   sessions      Session[]
@@ -101,6 +119,8 @@ model Organization {
   name                String
   companyType         String
   timezone            String          @default("UTC")
+  plan                Plan            @default(BASIC)
+  subscriptionStatus  SubscriptionStatus @default(ACTIVE)
   /// Free-text description of what the business sells/does, used as AI context
   /// for call scripts and drafted WhatsApp/email messages. Set from Settings.
   businessDescription String?
