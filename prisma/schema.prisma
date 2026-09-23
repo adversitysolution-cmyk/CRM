@@ -121,6 +121,7 @@ model User {
   leadNotes          LeadNote[]        @relation("LeadNotesAuthored")
   assignmentTargets  AssignmentRule[]  @relation("AssignmentTarget")
   stageChanges       LeadStageChange[] @relation("StageChangesLogged")
+  quotationsCreated  Quotation[]
 }
 
 model Session {
@@ -158,6 +159,7 @@ model Organization {
   leadStageChanges       LeadStageChange[]
   webhooks               Webhook[]
   automationDispatchLogs AutomationDispatchLog[]
+  quotations             Quotation[]
 }
 
 model Membership {
@@ -233,6 +235,7 @@ model Lead {
   notes                  LeadNote[]
   stageChanges           LeadStageChange[]
   automationDispatchLogs AutomationDispatchLog[]
+  quotations             Quotation[]
 
   @@unique([organizationId, dedupeKey])
   @@index([organizationId, receivedAt(sort: Desc), id(sort: Desc)])
@@ -579,4 +582,51 @@ model AutomationDispatchLog {
 
   @@index([organizationId, createdAt(sort: Desc)])
   @@index([leadId])
+}
+
+enum QuotationStatus {
+  DRAFT
+  SENT
+}
+
+/**
+ * A quote sent to a lead. No stored PDF file — nothing in this codebase
+ * persists uploaded/generated files yet, so the PDF is rendered on demand
+ * from these rows (src/lib/pdf/quotation-pdf.tsx) whenever it's downloaded
+ * or emailed, rather than written once and kept.
+ */
+model Quotation {
+  id             String          @id @default(cuid())
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  leadId         String
+  lead           Lead            @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  /// Sequential per org, e.g. "Q-0001" — computed at creation from a count, not a separate counter table.
+  number         String
+  status         QuotationStatus @default(DRAFT)
+  currency       String          @default("USD")
+  /// Percentage, e.g. 8.5 for 8.5%. Applied after the line subtotal and discount.
+  taxRate        Decimal?        @db.Decimal(5, 2)
+  /// Flat amount subtracted from the line subtotal before tax.
+  discount       Decimal?        @db.Decimal(12, 2)
+  notes          String?
+  createdById    String
+  createdBy      User            @relation(fields: [createdById], references: [id])
+  createdAt      DateTime        @default(now())
+  sentAt         DateTime?
+  lines          QuotationLine[]
+
+  @@index([organizationId, leadId])
+}
+
+model QuotationLine {
+  id          String    @id @default(cuid())
+  quotationId String
+  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  description String
+  quantity    Int
+  unitPrice   Decimal   @db.Decimal(12, 2)
+  position    Int
+
+  @@index([quotationId, position])
 }

@@ -33,6 +33,7 @@ export async function sendMail(opts: {
   subject: string
   html: string
   text: string
+  attachments?: { filename: string; content: Buffer; contentType: string }[]
 }): Promise<SendMailResult> {
   const client = getTransporter()
   const from = process.env.SMTP_FROM || "LeadHub <no-reply@leadhub.local>"
@@ -49,7 +50,14 @@ export async function sendMail(opts: {
   }
 
   try {
-    await client.sendMail({ from, to: opts.to, subject: opts.subject, html: opts.html, text: opts.text })
+    await client.sendMail({
+      from,
+      to: opts.to,
+      subject: opts.subject,
+      html: opts.html,
+      text: opts.text,
+      attachments: opts.attachments,
+    })
     return { ok: true }
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown SMTP error"
@@ -106,6 +114,7 @@ export async function sendLeadEmail(opts: {
   to: string
   subject: string
   body: string
+  attachments?: { filename: string; content: Buffer; contentType: string }[]
 }): Promise<SendMailResult> {
   const html = `
     <div style="font-family: -apple-system, Segoe UI, sans-serif; color: #1a1a1a; max-width: 560px; white-space: pre-wrap;">
@@ -117,6 +126,7 @@ export async function sendLeadEmail(opts: {
     subject: opts.subject,
     text: opts.body,
     html,
+    attachments: opts.attachments,
   })
 }
 

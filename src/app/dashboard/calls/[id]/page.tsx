@@ -17,6 +17,7 @@ import { AiScriptPanel } from "@/components/calls/ai-script-panel"
 import { ReassignLeadForm } from "@/components/calls/reassign-lead-form"
 import { CallLeadButton } from "@/components/calls/call-lead-button"
 import { MessageLeadPanel } from "@/components/calls/message-lead-panel"
+import { QuotationPanel } from "@/components/calls/quotation-panel"
 import { ActivityTimeline } from "@/components/calls/activity-timeline"
 import { EditLeadDialog } from "@/components/calls/edit-lead-dialog"
 import { QuickNoteForm } from "@/components/calls/quick-note-form"
@@ -56,6 +57,18 @@ export default async function CallLeadPage({
   ).filter(([, v]) => typeof v === "string" || typeof v === "number")
   const allowWhatsApp = stageAllows(lead.pipelineStage, "WHATSAPP")
   const allowEmail = stageAllows(lead.pipelineStage, "EMAIL")
+  const allowQuotation = stageAllows(lead.pipelineStage, "QUOTATION")
+  const quotations = lead.quotations.map((q) => ({
+    id: q.id,
+    number: q.number,
+    status: q.status,
+    currency: q.currency,
+    taxRate: q.taxRate ? Number(q.taxRate) : null,
+    discount: q.discount ? Number(q.discount) : null,
+    notes: q.notes,
+    createdAt: q.createdAt,
+    lines: q.lines.map((l) => ({ id: l.id, description: l.description, quantity: l.quantity, unitPrice: Number(l.unitPrice) })),
+  }))
 
   return (
     <div className="space-y-6">
@@ -159,6 +172,8 @@ export default async function CallLeadPage({
               allowWhatsApp={allowWhatsApp}
               allowEmail={allowEmail}
             />
+
+            <QuotationPanel leadId={lead.id} quotations={quotations} allowQuotation={allowQuotation} />
 
             <LeadDetailsCard lead={lead} dataFields={dataFields} />
           </div>
