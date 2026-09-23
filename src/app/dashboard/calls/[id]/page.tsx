@@ -18,6 +18,8 @@ import { ReassignLeadForm } from "@/components/calls/reassign-lead-form"
 import { CallLeadButton } from "@/components/calls/call-lead-button"
 import { MessageLeadPanel } from "@/components/calls/message-lead-panel"
 import { QuotationPanel } from "@/components/calls/quotation-panel"
+import { MeetingPanel } from "@/components/calls/meeting-panel"
+import { PaymentPanel } from "@/components/calls/payment-panel"
 import { ActivityTimeline } from "@/components/calls/activity-timeline"
 import { EditLeadDialog } from "@/components/calls/edit-lead-dialog"
 import { QuickNoteForm } from "@/components/calls/quick-note-form"
@@ -68,6 +70,18 @@ export default async function CallLeadPage({
     notes: q.notes,
     createdAt: q.createdAt,
     lines: q.lines.map((l) => ({ id: l.id, description: l.description, quantity: l.quantity, unitPrice: Number(l.unitPrice) })),
+  }))
+  const allowMeeting = stageAllows(lead.pipelineStage, "MEETING")
+  const allowPayment = stageAllows(lead.pipelineStage, "PAYMENT")
+  const payments = lead.payments.map((p) => ({
+    id: p.id,
+    amount: Number(p.amount),
+    currency: p.currency,
+    method: p.method,
+    reference: p.reference,
+    receivedAt: p.receivedAt,
+    createdAt: p.createdAt,
+    recordedBy: { name: p.recordedBy.name },
   }))
 
   return (
@@ -158,6 +172,8 @@ export default async function CallLeadPage({
                 messages={lead.messages}
                 notes={lead.notes}
                 stageChanges={lead.stageChanges}
+                meetings={lead.meetings}
+                payments={payments}
               />
             </div>
           </div>
@@ -175,6 +191,10 @@ export default async function CallLeadPage({
 
             <QuotationPanel leadId={lead.id} quotations={quotations} allowQuotation={allowQuotation} />
 
+            <MeetingPanel leadId={lead.id} meetings={lead.meetings} allowMeeting={allowMeeting} />
+
+            <PaymentPanel leadId={lead.id} payments={payments} allowPayment={allowPayment} />
+
             <LeadDetailsCard lead={lead} dataFields={dataFields} />
           </div>
         </div>
@@ -189,6 +209,8 @@ export default async function CallLeadPage({
                 messages={lead.messages}
                 notes={lead.notes}
                 stageChanges={lead.stageChanges}
+                meetings={lead.meetings}
+                payments={payments}
               />
             </div>
           </div>

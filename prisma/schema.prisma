@@ -122,6 +122,8 @@ model User {
   assignmentTargets  AssignmentRule[]  @relation("AssignmentTarget")
   stageChanges       LeadStageChange[] @relation("StageChangesLogged")
   quotationsCreated  Quotation[]
+  meetingsCreated    Meeting[]
+  paymentsRecorded   Payment[]
 }
 
 model Session {
@@ -160,6 +162,8 @@ model Organization {
   webhooks               Webhook[]
   automationDispatchLogs AutomationDispatchLog[]
   quotations             Quotation[]
+  meetings               Meeting[]
+  payments               Payment[]
 }
 
 model Membership {
@@ -236,6 +240,8 @@ model Lead {
   stageChanges           LeadStageChange[]
   automationDispatchLogs AutomationDispatchLog[]
   quotations             Quotation[]
+  meetings               Meeting[]
+  payments               Payment[]
 
   @@unique([organizationId, dedupeKey])
   @@index([organizationId, receivedAt(sort: Desc), id(sort: Desc)])
@@ -629,4 +635,66 @@ model QuotationLine {
   position    Int
 
   @@index([quotationId, position])
+}
+
+enum MeetingStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+/**
+ * v1 is deliberately manual: a date/time and a pasted link (Google
+ * Meet/Zoom/whatever the org already uses), not a calendar-API integration.
+ * Real Meet/Zoom API scheduling (OAuth per provider) is a distinct, larger
+ * piece of work explicitly deferred past this sprint, not silently skipped.
+ */
+model Meeting {
+  id             String        @id @default(cuid())
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  leadId         String
+  lead           Lead          @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  scheduledAt    DateTime
+  link           String?
+  notes          String?
+  status         MeetingStatus @default(SCHEDULED)
+  createdById    String
+  createdBy      User          @relation(fields: [createdById], references: [id])
+  createdAt      DateTime      @default(now())
+
+  @@index([organizationId, leadId])
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  BANK_TRANSFER
+  UPI
+  OTHER
+}
+
+/**
+ * No receipt upload yet — this codebase has no file storage (nothing
+ * persists uploaded files anywhere), and picking one (Vercel Blob vs S3) is
+ * a decision for the user, not something to default silently. amount/
+ * method/reference/notes are fully functional on their own.
+ */
+model Payment {
+  id             String        @id @default(cuid())
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  leadId         String
+  lead           Lead          @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  amount         Decimal       @db.Decimal(12, 2)
+  currency       String        @default("USD")
+  method         PaymentMethod
+  reference      String?
+  notes          String?
+  receivedAt     DateTime      @default(now())
+  recordedById   String
+  recordedBy     User          @relation(fields: [recordedById], references: [id])
+  createdAt      DateTime      @default(now())
+
+  @@index([organizationId, leadId])
 }

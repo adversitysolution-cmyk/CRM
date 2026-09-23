@@ -89,6 +89,14 @@ export async function getLeadCallDetail(
         orderBy: { createdAt: "desc" },
         include: { lines: { orderBy: { position: "asc" } } },
       },
+      meetings: {
+        orderBy: { scheduledAt: "desc" },
+        include: { createdBy: { select: { id: true, name: true } } },
+      },
+      payments: {
+        orderBy: { receivedAt: "desc" },
+        include: { recordedBy: { select: { id: true, name: true } } },
+      },
     },
   })
 }
