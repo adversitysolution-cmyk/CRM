@@ -26,7 +26,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     number: quotation.number,
     organizationName: quotation.organization.name,
     createdAt: quotation.createdAt,
-    currency: quotation.currency,
     leadName: quotation.lead.name,
     leadEmail: quotation.lead.email,
     leadPhone: quotation.lead.phone,

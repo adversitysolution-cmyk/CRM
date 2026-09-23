@@ -7,6 +7,7 @@ export type LeadFilters = {
   from?: string | null
   to?: string | null
   source?: string | null
+  pipeline?: string | null
   q?: string | null
 }
 
@@ -23,6 +24,7 @@ function buildWhere(
     if (range.lt) where.receivedAt.lt = range.lt
   }
   if (filters.source) where.sourceId = filters.source
+  if (filters.pipeline) where.pipelineId = filters.pipeline
   if (filters.q) {
     where.OR = [
       { name: { contains: filters.q, mode: "insensitive" } },
@@ -51,7 +53,12 @@ export async function listLeadsPage({
     prisma.lead.findMany({
       relationLoadStrategy: "join",
       where,
-      include: { source: true, assignedTo: { select: { id: true, name: true } } },
+      include: {
+        source: true,
+        assignedTo: { select: { id: true, name: true } },
+        pipeline: { select: { id: true, name: true } },
+        pipelineStage: { select: { name: true, color: true } },
+      },
       orderBy: [{ receivedAt: "desc" }, { id: "desc" }],
       skip: (page - 1) * pageSize,
       take: pageSize,

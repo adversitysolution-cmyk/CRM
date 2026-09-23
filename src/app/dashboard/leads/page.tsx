@@ -4,13 +4,13 @@ import { Inbox, SearchX } from "lucide-react"
 import { requireOrg, requireNonTelecaller } from "@/lib/auth"
 import { listLeadsPage } from "@/lib/queries/leads"
 import { listSourcesForOrg } from "@/lib/queries/sources"
-import { getTelecallersForOrg, getUnassignedLeadCount } from "@/lib/queries/calls"
+import { listPipelinesForOrg } from "@/lib/queries/pipelines"
+import { getTelecallersForOrg } from "@/lib/queries/calls"
 import { listCampaignsForOrg } from "@/lib/queries/campaigns"
 import { formatInZone } from "@/lib/timezone"
 import { LeadsFilterBar } from "@/components/leads/filter-bar"
 import { LeadsTable, type LeadRow } from "@/components/leads/leads-table"
 import { AutoRefresh } from "@/components/leads/auto-refresh"
-import { AssignUnassignedButton } from "@/components/calls/assign-unassigned-button"
 import { EmptyState } from "@/components/empty-state"
 import { Button } from "@/components/ui/button"
 import {
@@ -38,18 +38,19 @@ export default async function LeadsPage({
 
   const q = typeof params.q === "string" ? params.q : undefined
   const source = typeof params.source === "string" ? params.source : undefined
+  const pipeline = typeof params.pipeline === "string" ? params.pipeline : undefined
   const from = typeof params.from === "string" ? params.from : undefined
   const to = typeof params.to === "string" ? params.to : undefined
   const page = Math.max(1, Number(params.page) || 1)
 
-  const filters = { q, source, from, to }
-  const hasFilters = !!(q || source || from || to)
+  const filters = { q, source, pipeline, from, to }
+  const hasFilters = !!(q || source || pipeline || from || to)
 
-  const [{ leads, total }, sources, telecallers, unassignedCount, campaigns] = await Promise.all([
+  const [{ leads, total }, sources, pipelines, telecallers, campaigns] = await Promise.all([
     listLeadsPage({ organizationId: organization.id, timeZone: organization.timezone, filters, page, pageSize: PAGE_SIZE }),
     listSourcesForOrg(organization.id),
+    listPipelinesForOrg(organization.id),
     canReassign ? getTelecallersForOrg(organization.id) : Promise.resolve([]),
-    canReassign ? getUnassignedLeadCount(organization.id) : Promise.resolve(0),
     canReassign ? listCampaignsForOrg(organization.id) : Promise.resolve([]),
   ])
 
@@ -63,6 +64,8 @@ export default async function LeadsPage({
     sourceType: lead.sourceType,
     data: lead.data as Record<string, unknown>,
     stage: lead.stage,
+    pipelineName: lead.pipeline?.name ?? null,
+    pipelineStage: lead.pipelineStage,
     assignedTo: lead.assignedTo,
     campaignId: lead.campaignId,
   }))
@@ -83,7 +86,6 @@ export default async function LeadsPage({
         </div>
         {canReassign && (
           <div className="flex items-center gap-2">
-            <AssignUnassignedButton count={unassignedCount} />
             <Link
               href="/dashboard/calls/reports"
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#D8D5CD] bg-white px-3 py-2 text-xs font-semibold text-neutral-800 shadow-2xs hover:bg-[#F2EFE9] transition-colors"
@@ -94,7 +96,10 @@ export default async function LeadsPage({
         )}
       </div>
 
-      <LeadsFilterBar sources={sources.map((s) => ({ id: s.id, name: s.name }))} />
+      <LeadsFilterBar
+        sources={sources.map((s) => ({ id: s.id, name: s.name }))}
+        pipelines={pipelines.map((p) => ({ id: p.id, name: p.name }))}
+      />
 
       {rows.length === 0 ? (
         hasFilters ? (

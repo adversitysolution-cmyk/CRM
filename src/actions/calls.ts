@@ -10,17 +10,14 @@ import {
   generateEmailDraft,
   type ScriptLeadContext,
 } from "@/lib/ai-script"
-import { assignAllUnassignedLeads } from "@/lib/assignment"
 import { moveLeadStage, StageMoveError } from "@/lib/move-lead-stage"
 import { dispatchStageEntryAutomations } from "@/lib/automation-dispatch"
-import { resolveStageByLegacyValue } from "@/lib/stage"
 import { placeCall } from "@/lib/providers/telephony"
 import { sendWhatsAppMessage } from "@/lib/providers/whatsapp"
 import { sendLeadEmail } from "@/lib/mailer"
 import type { ActionResult } from "@/actions/auth"
 import type {
   CallOutcome,
-  LeadStage,
   Lead,
   Organization,
 } from "@prisma/client"
@@ -88,15 +85,7 @@ const logCallSchema = z.object({
     "CONVERTED",
     "NOT_INTERESTED",
   ]),
-  stageAfter: z.enum([
-    "NEW",
-    "ATTEMPTED",
-    "CONTACTED",
-    "FOLLOW_UP",
-    "CONVERTED",
-    "NOT_INTERESTED",
-    "LOST",
-  ]),
+  stageId: z.string().min(1, "Choose a stage"),
   notes: z.string().trim().max(4000).optional(),
   nextFollowUpAt: z.string().optional(),
   durationSec: z.coerce.number().int().min(0).max(36000).optional(),
@@ -111,7 +100,7 @@ export async function logCall(
   const parsed = logCallSchema.safeParse({
     leadId: formData.get("leadId"),
     outcome: formData.get("outcome"),
-    stageAfter: formData.get("stageAfter"),
+    stageId: formData.get("stageId"),
     notes: formData.get("notes") || undefined,
     nextFollowUpAt: formData.get("nextFollowUpAt") || undefined,
     durationSec: formData.get("durationSec") || undefined,
@@ -136,25 +125,15 @@ export async function logCall(
     ? new Date(parsed.data.nextFollowUpAt)
     : null
   const now = new Date()
-  const stageAfter = parsed.data.stageAfter as LeadStage
 
-  // Resolves the matching PipelineStage by its stable legacy value (not by
-  // name — survives renames) so pipelineId/stageId stay in sync with the
-  // legacy enum on every write. See src/lib/stage.ts. Falls back to the
-  // org's default pipeline if this lead somehow predates Sprint 2 seeding.
-  const pipelineId =
-    lead.pipelineId ??
-    (await prisma.pipeline.findFirst({ where: { organizationId: organization.id, isDefault: true }, select: { id: true } }))?.id
-
-  const resolvedStage = pipelineId ? await resolveStageByLegacyValue(pipelineId, stageAfter) : null
-  if (!resolvedStage) return { ok: false, message: "This stage is not available in the lead's pipeline. Choose a stage on the board." }
   let stageChangeId: string | null = null
   let finalStageId: string | null = null
+  let pipelineId: string | null = null
   try {
     const result = await prisma.$transaction(async tx => {
       const moved = await moveLeadStage(tx, {
         organizationId: organization.id, actorId: user.id, actorRole: membership.role,
-        leadId: lead.id, toStageId: resolvedStage.id,
+        leadId: lead.id, toStageId: parsed.data.stageId,
       })
       await tx.callLog.create({ data: {
         leadId: lead.id, organizationId: organization.id, calledById: user.id,
@@ -166,6 +145,7 @@ export async function logCall(
     }, { timeout: 30000 })
     stageChangeId = result.stageChangeId
     finalStageId = result.lead.stageId
+    pipelineId = result.lead.pipelineId
   } catch (error) {
     if (error instanceof StageMoveError) return { ok: false, message: error.message }
     throw error
@@ -259,27 +239,41 @@ export async function reassignLead(
   return { ok: true }
 }
 
-export type AssignUnassignedResult = ActionResult<{ assigned: number }>
+const bulkAssignSchema = z.object({
+  leadIds: z.array(z.string().min(1)).min(1).max(500),
+  assignedToId: z.string().min(1),
+})
+
+export type BulkAssignResult = ActionResult<{ assigned: number }>
 
 /**
- * Backfills leads that came in before any telecaller existed (or before
- * this feature was added) — assignment normally only happens at ingest
- * time, so these are otherwise stuck unassigned forever.
+ * The only way leads get assigned now — an owner/admin filters the leads
+ * list down to a set (by pipeline, source, etc.), selects some or all of
+ * them, and picks one telecaller for the whole batch. There is no automatic
+ * assignment anywhere else in the app.
  */
-export async function assignUnassignedLeads(): Promise<AssignUnassignedResult> {
+export async function bulkAssignLeads(leadIds: string[], assignedToId: string): Promise<BulkAssignResult> {
   const { organization, membership } = await requireOrg()
   if (membership.role !== "OWNER" && membership.role !== "ADMIN") {
-    return {
-      ok: false,
-      message: "Only owners and admins can bulk-assign leads",
-    }
+    return { ok: false, message: "Only owners and admins can assign leads" }
   }
 
-  const result = await assignAllUnassignedLeads(organization.id)
+  const parsed = bulkAssignSchema.safeParse({ leadIds, assignedToId })
+  if (!parsed.success) return { ok: false, message: "Invalid request" }
 
+  const telecaller = await prisma.membership.findFirst({
+    where: { userId: parsed.data.assignedToId, organizationId: organization.id, role: "TELECALLER" },
+  })
+  if (!telecaller) return { ok: false, message: "Telecaller not found" }
+
+  const result = await prisma.lead.updateMany({
+    where: { id: { in: parsed.data.leadIds }, organizationId: organization.id },
+    data: { assignedToId: telecaller.userId, assignedAt: new Date() },
+  })
+
+  revalidatePath("/dashboard/leads")
   revalidatePath("/dashboard/calls")
-  revalidatePath("/dashboard/calls/reports")
-  return { ok: true, data: result }
+  return { ok: true, data: { assigned: result.count } }
 }
 
 export type PlaceCallActionResult = ActionResult<{ providerCallId: string }>

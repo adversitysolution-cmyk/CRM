@@ -45,12 +45,6 @@ enum SubscriptionStatus {
   SUSPENDED
 }
 
-enum AssignmentType {
-  SPECIFIC_USER
-  ROLE_ROUND_ROBIN
-  LEAST_LOADED
-}
-
 enum AutomationActionType {
   SEND_EMAIL
   SEND_WHATSAPP
@@ -120,7 +114,6 @@ model User {
   callsLogged        CallLog[]         @relation("CallsLogged")
   messagesSent       LeadMessage[]     @relation("MessagesSent")
   leadNotes          LeadNote[]        @relation("LeadNotesAuthored")
-  assignmentTargets  AssignmentRule[]  @relation("AssignmentTarget")
   stageChanges       LeadStageChange[] @relation("StageChangesLogged")
   quotationsCreated  Quotation[]
   meetingsCreated    Meeting[]
@@ -194,6 +187,12 @@ model LeadSource {
   lastLeadAt     DateTime?
   createdAt      DateTime     @default(now())
   leads          Lead[]
+  /// Which pipeline this source's leads land on (its entry stage). Null
+  /// means the org's default pipeline, same behavior as before this field
+  /// existed — an existing source keeps working unchanged until an admin
+  /// edits it and picks a specific pipeline.
+  pipelineId     String?
+  pipeline       Pipeline?    @relation(fields: [pipelineId], references: [id], onDelete: SetNull)
 
   @@unique([type, externalRef])
   @@index([organizationId])
@@ -270,6 +269,7 @@ model Pipeline {
   createdAt      DateTime        @default(now())
   stages         PipelineStage[]
   leads          Lead[]
+  sources        LeadSource[]
 
   @@index([organizationId])
 }
@@ -312,7 +312,6 @@ model PipelineStage {
   createdAt        DateTime            @default(now())
   leads            Lead[]
   roles            PipelineStageRole[]
-  assignmentRule   AssignmentRule?
   automationRules  AutomationRule[]
   webhooks         Webhook[]
 
@@ -508,16 +507,6 @@ model AdminAuditLog {
   @@index([createdAt])
 }
 
-model AssignmentRule {
-  id                 String         @id @default(cuid())
-  pipelineStageId    String         @unique
-  pipelineStage      PipelineStage  @relation(fields: [pipelineStageId], references: [id], onDelete: Cascade)
-  type               AssignmentType
-  targetUserId       String?
-  targetUser         User?          @relation("AssignmentTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
-  targetRole         MemberRole?
-  lastAssignedUserId String?
-}
 
 /**
  * Auto-sends an email or WhatsApp message when a lead enters this stage.
@@ -638,7 +627,7 @@ model Quotation {
   /// Sequential per org, e.g. "Q-0001" — computed at creation from a count, not a separate counter table.
   number         String
   status         QuotationStatus @default(DRAFT)
-  currency       String          @default("USD")
+  currency       String          @default("INR")
   /// Percentage, e.g. 8.5 for 8.5%. Applied after the line subtotal and discount.
   taxRate        Decimal?        @db.Decimal(5, 2)
   /// Flat amount subtracted from the line subtotal before tax.
@@ -715,7 +704,7 @@ model Payment {
   leadId         String
   lead           Lead          @relation(fields: [leadId], references: [id], onDelete: Cascade)
   amount         Decimal       @db.Decimal(12, 2)
-  currency       String        @default("USD")
+  currency       String        @default("INR")
   method         PaymentMethod
   reference      String?
   notes          String?

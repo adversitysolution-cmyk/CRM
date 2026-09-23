@@ -2,6 +2,7 @@ import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { requireOrg, requireNonTelecaller } from "@/lib/auth"
 import { getSourceForOrg, getRecentLeadsForSource } from "@/lib/queries/sources"
+import { listPipelinesForOrg } from "@/lib/queries/pipelines"
 import { env } from "@/lib/env"
 import { decrypt } from "@/lib/crypto"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -25,7 +26,10 @@ export default async function SourceDetailPage({
   const source = await getSourceForOrg(organization.id, id)
   if (!source) notFound()
 
-  const [recentLeads] = await Promise.all([getRecentLeadsForSource(organization.id, id)])
+  const [recentLeads, pipelines] = await Promise.all([
+    getRecentLeadsForSource(organization.id, id),
+    listPipelinesForOrg(organization.id),
+  ])
 
   const meta = SOURCE_TYPE_META[source.type]
   const webhookUrl = `${env.APP_URL}/api/hooks/${source.token}`
@@ -82,6 +86,8 @@ export default async function SourceDetailPage({
             sourceId={source.id}
             name={source.name}
             active={source.active}
+            pipelines={pipelines.map((p) => ({ id: p.id, name: p.name, isDefault: p.isDefault }))}
+            currentPipelineId={source.pipelineId}
           />
         </TabsContent>
       </Tabs>

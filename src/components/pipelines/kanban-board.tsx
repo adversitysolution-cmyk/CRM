@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import { ArrowUpRight, User as UserIcon } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { moveLeadCard, setLeadValue } from "@/actions/pipelines"
+import { formatINR } from "@/lib/currency"
 
 export type KanbanLead = {
   id: string
@@ -28,7 +29,7 @@ export type KanbanColumn = {
 }
 
 function formatMoney(n: number) {
-  return n.toLocaleString(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 })
+  return formatINR(n, { maximumFractionDigits: 0 })
 }
 
 export function KanbanBoard({

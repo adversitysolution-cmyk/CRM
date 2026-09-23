@@ -8,15 +8,28 @@ import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { createSource } from "@/actions/sources"
 import type { ActionResult } from "@/actions/auth"
 import { SELECTABLE_SOURCE_TYPES, SOURCE_TYPE_META } from "@/components/sources/source-types"
 
 const initialState: ActionResult = { ok: false }
 
-export function NewSourceWizard() {
+export function NewSourceWizard({
+  pipelines,
+}: {
+  pipelines: { id: string; name: string; isDefault: boolean }[]
+}) {
   const [type, setType] = React.useState<(typeof SELECTABLE_SOURCE_TYPES)[number] | null>(null)
   const [state, formAction, pending] = useActionState(createSource, initialState)
+  const defaultPipelineId = pipelines.find((p) => p.isDefault)?.id ?? pipelines[0]?.id ?? ""
+  const [pipelineId, setPipelineId] = React.useState(defaultPipelineId)
 
   if (!type) {
     return (
@@ -68,6 +81,26 @@ export function NewSourceWizard() {
             {!state.ok && state.fieldErrors?.name && (
               <p className="text-destructive text-sm">{state.fieldErrors.name[0]}</p>
             )}
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="pipelineId">Pipeline</Label>
+            <Select value={pipelineId} onValueChange={setPipelineId}>
+              <SelectTrigger id="pipelineId" className="w-full">
+                <SelectValue placeholder="Choose a pipeline" />
+              </SelectTrigger>
+              <SelectContent>
+                {pipelines.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.name}
+                    {p.isDefault ? " (default)" : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <input type="hidden" name="pipelineId" value={pipelineId} />
+            <p className="text-muted-foreground text-xs">
+              Every lead this source brings in lands here, in this pipeline&apos;s entry stage.
+            </p>
           </div>
           {type === "META_LEAD_ADS" && (
             <>

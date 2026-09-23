@@ -1,6 +1,5 @@
 import "server-only"
 import type { MemberRole, Prisma } from "@prisma/client"
-import { assignOnStageEntry } from "@/lib/stage-assignment"
 import { deriveLegacyStage } from "@/lib/stage"
 
 export class StageMoveError extends Error {}
@@ -31,7 +30,6 @@ export async function moveLeadStage(tx: Prisma.TransactionClient, input: {
     organizationId: input.organizationId, leadId: lead.id, changedById: input.actorId,
     fromStageName: lead.pipelineStage?.name ?? null, toStageName: stage.name,
   } })
-  await assignOnStageEntry(tx, input.organizationId, lead.id, stage.id)
   const updated = await tx.lead.findUniqueOrThrow({ where: { id: lead.id } })
   return { lead: updated, stageChangeId: stageChange.id }
 }

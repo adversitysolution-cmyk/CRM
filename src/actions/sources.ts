@@ -21,6 +21,7 @@ const SOURCE_TYPES = [
 const createSchema = z.object({
   type: z.enum(SOURCE_TYPES),
   name: z.string().trim().min(1, "Name is required").max(100),
+  pipelineId: z.string().trim().optional(),
   pageId: z.string().trim().optional(),
   pageAccessToken: z.string().trim().optional(),
 })
@@ -31,6 +32,7 @@ export async function createSource(_prev: unknown, formData: FormData): Promise<
   const parsed = createSchema.safeParse({
     type: formData.get("type"),
     name: formData.get("name"),
+    pipelineId: formData.get("pipelineId") ?? undefined,
     pageId: formData.get("pageId") ?? undefined,
     pageAccessToken: formData.get("pageAccessToken") ?? undefined,
   })
@@ -38,6 +40,16 @@ export async function createSource(_prev: unknown, formData: FormData): Promise<
     return { ok: false, fieldErrors: parsed.error.flatten().fieldErrors }
   }
   const { type, name, pageId, pageAccessToken } = parsed.data
+
+  let pipelineId: string | undefined
+  if (parsed.data.pipelineId) {
+    const pipeline = await prisma.pipeline.findFirst({
+      where: { id: parsed.data.pipelineId, organizationId: organization.id },
+      select: { id: true },
+    })
+    if (!pipeline) return { ok: false, message: "Choose a valid pipeline" }
+    pipelineId = pipeline.id
+  }
 
   const token = randomToken(32)
   let externalRef: string | undefined
@@ -75,6 +87,7 @@ export async function createSource(_prev: unknown, formData: FormData): Promise<
       type,
       name,
       token,
+      pipelineId,
       externalRef,
       credentialsEnc,
     },
@@ -104,6 +117,26 @@ export async function updateSource(_prev: unknown, formData: FormData): Promise<
   if (result.count === 0) return { ok: false, message: "Source not found" }
 
   revalidatePath(`/dashboard/sources/${parsed.data.id}`)
+  return { ok: true }
+}
+
+/** Which pipeline this source's future leads land on — existing leads already ingested are untouched. */
+export async function setSourcePipeline(id: string, pipelineId: string): Promise<ActionResult> {
+  const { organization } = await requireOrg()
+
+  const pipeline = await prisma.pipeline.findFirst({
+    where: { id: pipelineId, organizationId: organization.id },
+    select: { id: true },
+  })
+  if (!pipeline) return { ok: false, message: "Choose a valid pipeline" }
+
+  const result = await prisma.leadSource.updateMany({
+    where: { id, organizationId: organization.id },
+    data: { pipelineId: pipeline.id },
+  })
+  if (result.count === 0) return { ok: false, message: "Source not found" }
+
+  revalidatePath(`/dashboard/sources/${id}`)
   return { ok: true }
 }
 

@@ -1,10 +1,9 @@
 import { Prisma, type LeadSource, type SourceType } from "@prisma/client"
 import { prisma } from "@/lib/db"
 import { normalizePayload } from "@/lib/normalize"
-import { autoAssignLead } from "@/lib/assignment"
-import { getDefaultEntryStage } from "@/lib/stage"
+import { getDefaultEntryStage, getEntryStageForPipeline } from "@/lib/stage"
 
-export type IngestSource = Pick<LeadSource, "id" | "organizationId" | "type" | "name">
+export type IngestSource = Pick<LeadSource, "id" | "organizationId" | "type" | "name" | "pipelineId">
 
 export type IngestResult = {
   created: number
@@ -23,7 +22,7 @@ export async function ingestLeads({
   extraData,
 }: {
   organizationId: string
-  source: IngestSource | { type: SourceType; name: string; id?: null }
+  source: IngestSource | { type: SourceType; name: string; id?: null; pipelineId?: null }
   payload: unknown
   extraData?: Record<string, string>
 }): Promise<IngestResult> {
@@ -33,7 +32,12 @@ export async function ingestLeads({
   let duplicates = 0
   const ids: string[] = []
   // Same entry stage for every lead in this batch — one lookup, not one per lead.
-  const entryStage = await getDefaultEntryStage(organizationId)
+  // A source with its own pipelineId sends its leads there; no pipelineId
+  // (not yet configured, or the token-less public API) falls back to the
+  // org's default pipeline, same as before this field existed.
+  const entryStage = source.pipelineId
+    ? await getEntryStageForPipeline(source.pipelineId)
+    : await getDefaultEntryStage(organizationId)
 
   for (const lead of leads) {
     const dedupeKey = lead.externalId
@@ -63,7 +67,6 @@ export async function ingestLeads({
       })
       created++
       ids.push(row.id)
-      await autoAssignLead(organizationId, row.id)
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
         duplicates++

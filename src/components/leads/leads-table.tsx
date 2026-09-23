@@ -4,10 +4,18 @@ import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { MoreHorizontal, Trash2, ArrowUpRight } from "lucide-react"
+import { MoreHorizontal, Trash2, ArrowUpRight, UserPlus, Loader2 } from "lucide-react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,7 +33,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { deleteLead } from "@/actions/leads"
-import { StageBadge } from "@/components/calls/stage-badge"
+import { bulkAssignLeads } from "@/actions/calls"
+import { PipelineStageBadge } from "@/components/calls/pipeline-stage-badge"
 import { ReassignLeadForm } from "@/components/calls/reassign-lead-form"
 import { LeadCampaignPicker } from "@/components/campaigns/lead-campaign-picker"
 
@@ -39,6 +48,8 @@ export type LeadRow = {
   sourceType: string
   data: Record<string, unknown>
   stage: string
+  pipelineName: string | null
+  pipelineStage: { name: string; color: string } | null
   assignedTo: { id: string; name: string } | null
   campaignId: string | null
 }
@@ -56,6 +67,34 @@ export function LeadsTable({
 }) {
   const router = useRouter()
   const [pendingDelete, setPendingDelete] = React.useState<LeadRow | null>(null)
+  const [selected, setSelected] = React.useState<Set<string>>(new Set())
+  const [bulkTelecaller, setBulkTelecaller] = React.useState("")
+  const [bulkPending, setBulkPending] = React.useState(false)
+
+  // A prior selection could reference leads no longer on this page (filter/page changed) — drop those silently.
+  React.useEffect(() => {
+    setSelected((prev) => {
+      const ids = new Set(leads.map((l) => l.id))
+      const next = new Set([...prev].filter((id) => ids.has(id)))
+      return next.size === prev.size ? prev : next
+    })
+  }, [leads])
+
+  const allSelected = leads.length > 0 && leads.every((l) => selected.has(l.id))
+  const someSelected = selected.size > 0
+
+  function toggleAll(checked: boolean) {
+    setSelected(checked ? new Set(leads.map((l) => l.id)) : new Set())
+  }
+
+  function toggleOne(id: string, checked: boolean) {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (checked) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }
 
   async function handleDelete() {
     if (!pendingDelete) return
@@ -69,16 +108,79 @@ export function LeadsTable({
     setPendingDelete(null)
   }
 
+  async function handleBulkAssign() {
+    if (!bulkTelecaller || selected.size === 0) return
+    setBulkPending(true)
+    const result = await bulkAssignLeads([...selected], bulkTelecaller)
+    setBulkPending(false)
+    if (result.ok) {
+      toast.success(`Assigned ${result.data?.assigned ?? selected.size} lead(s)`)
+      setSelected(new Set())
+      setBulkTelecaller("")
+      router.refresh()
+    } else {
+      toast.error(result.message ?? "Could not assign leads")
+    }
+  }
+
   return (
     <>
+      {canReassign && someSelected && (
+        <div className="flex flex-wrap items-center gap-3 border-b border-[#ECE9E2] bg-[#FAF8F5] px-4 py-3">
+          <span className="text-xs font-semibold text-neutral-700">
+            {selected.size} lead{selected.size === 1 ? "" : "s"} selected
+          </span>
+          <Select value={bulkTelecaller} onValueChange={setBulkTelecaller} disabled={bulkPending}>
+            <SelectTrigger className="h-9 w-56 rounded-xl border-[#D8D5CD] bg-white text-xs">
+              <SelectValue placeholder="Assign to telecaller…" />
+            </SelectTrigger>
+            <SelectContent>
+              {telecallers.map((t) => (
+                <SelectItem key={t.id} value={t.id}>
+                  {t.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            size="sm"
+            disabled={!bulkTelecaller || bulkPending}
+            onClick={handleBulkAssign}
+            className="h-9 rounded-xl bg-neutral-900 text-white hover:bg-neutral-800 text-xs font-semibold"
+          >
+            {bulkPending ? <Loader2 className="size-3.5 mr-1.5 animate-spin" /> : <UserPlus className="size-3.5 mr-1.5" />}
+            Assign
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={bulkPending}
+            onClick={() => setSelected(new Set())}
+            className="h-9 rounded-xl text-xs text-neutral-600 hover:bg-[#F2EFE9]"
+          >
+            Clear
+          </Button>
+        </div>
+      )}
+
       <Table>
         <TableHeader>
           <TableRow>
+            {canReassign && (
+              <TableHead className="w-10">
+                <Checkbox
+                  checked={allSelected}
+                  onCheckedChange={(v) => toggleAll(v === true)}
+                  aria-label="Select all leads on this page"
+                />
+              </TableHead>
+            )}
             <TableHead>Received</TableHead>
             <TableHead>Name</TableHead>
             <TableHead>Email</TableHead>
             <TableHead>Phone</TableHead>
             <TableHead>Source</TableHead>
+            <TableHead>Pipeline</TableHead>
             <TableHead>Stage</TableHead>
             <TableHead>Assigned to</TableHead>
             <TableHead>Campaign</TableHead>
@@ -87,7 +189,16 @@ export function LeadsTable({
         </TableHeader>
         <TableBody>
           {leads.map((lead) => (
-            <TableRow key={lead.id}>
+            <TableRow key={lead.id} data-state={selected.has(lead.id) ? "selected" : undefined}>
+              {canReassign && (
+                <TableCell>
+                  <Checkbox
+                    checked={selected.has(lead.id)}
+                    onCheckedChange={(v) => toggleOne(lead.id, v === true)}
+                    aria-label={`Select ${lead.name ?? "lead"}`}
+                  />
+                </TableCell>
+              )}
               <TableCell className="text-muted-foreground text-sm whitespace-nowrap">
                 {lead.receivedAtLabel}
               </TableCell>
@@ -105,8 +216,9 @@ export function LeadsTable({
               <TableCell>
                 <Badge variant="secondary">{lead.sourceType.replace(/_/g, " ")}</Badge>
               </TableCell>
+              <TableCell className="text-xs text-neutral-600">{lead.pipelineName ?? "—"}</TableCell>
               <TableCell>
-                <StageBadge stage={lead.stage} />
+                <PipelineStageBadge stage={lead.pipelineStage} legacyStage={lead.stage} />
               </TableCell>
               <TableCell>
                 {canReassign && telecallers.length > 0 ? (

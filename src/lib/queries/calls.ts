@@ -67,7 +67,13 @@ export async function getLeadCallDetail(
       assignedTo: { select: { id: true, name: true, email: true } },
       campaign: { select: { id: true, name: true } },
       pipelineStage: {
-        select: { allowWhatsApp: true, allowEmail: true, allowMeeting: true, allowQuotation: true, allowPayment: true, allowWebhook: true },
+        select: {
+          id: true, name: true, color: true,
+          allowWhatsApp: true, allowEmail: true, allowMeeting: true, allowQuotation: true, allowPayment: true, allowWebhook: true,
+        },
+      },
+      pipeline: {
+        include: { stages: { orderBy: { position: "asc" }, select: { id: true, name: true, color: true } } },
       },
       callLogs: {
         orderBy: { createdAt: "desc" },
@@ -203,10 +209,6 @@ export async function getFunnelCounts(organizationId: string) {
   return stages.map((stage) => ({ stage, count: byStage.get(stage) ?? 0 }))
 }
 
-export async function getUnassignedLeadCount(organizationId: string) {
-  return prisma.lead.count({ where: { organizationId, assignedToId: null } })
-}
-
 const CLOSED_STAGES: LeadStage[] = ["CONVERTED", "NOT_INTERESTED", "LOST"]
 
 /**
@@ -214,6 +216,11 @@ const CLOSED_STAGES: LeadStage[] = ["CONVERTED", "NOT_INTERESTED", "LOST"]
  * overdue/due follow-ups first, then untouched new leads, then everything
  * else still open, with closed leads set aside. One query, grouped in
  * memory, so opening "My Calls" costs a single round trip.
+ *
+ * "New" and "closed" are read off the lead's own PipelineStage
+ * (isEntryStage/isWonStage/isLostStage) when it has one, so a custom
+ * pipeline's stages classify correctly — falling back to the legacy `stage`
+ * enum only for a lead that predates pipelines (stageId null).
  */
 export async function getTelecallerDashboard(
   organizationId: string,
@@ -222,7 +229,7 @@ export async function getTelecallerDashboard(
   const leads = await prisma.lead.findMany({
     relationLoadStrategy: "join",
     where: { organizationId, assignedToId: telecallerId },
-    include: { source: true },
+    include: { source: true, pipeline: { select: { id: true, name: true } }, pipelineStage: true },
     orderBy: [
       { nextFollowUpAt: { sort: "asc", nulls: "last" } },
       { receivedAt: "desc" },
@@ -239,19 +246,24 @@ export async function getTelecallerDashboard(
   const closed: QueueLead[] = []
 
   for (const lead of leads) {
-    if (CLOSED_STAGES.includes(lead.stage)) {
+    const isClosed = lead.pipelineStage
+      ? lead.pipelineStage.isWonStage || lead.pipelineStage.isLostStage
+      : CLOSED_STAGES.includes(lead.stage)
+    const isNew = lead.pipelineStage ? lead.pipelineStage.isEntryStage : lead.stage === "NEW"
+
+    if (isClosed) {
       closed.push(lead)
     } else if (lead.nextFollowUpAt) {
       if (lead.nextFollowUpAt <= now) overdue.push(lead)
       else upcoming.push(lead)
-    } else if (lead.stage === "NEW") {
+    } else if (isNew) {
       newLeads.push(lead)
     } else {
       inProgress.push(lead)
     }
   }
 
-  return { overdue, upcoming, newLeads, inProgress, closed }
+  return { overdue, upcoming, newLeads, inProgress, closed, all: leads }
 }
 
 /** Overdue-or-due-now follow-up count for a telecaller's sidebar badge. Cheap single count query. */

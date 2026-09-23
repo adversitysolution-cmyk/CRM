@@ -36,7 +36,6 @@ export type QuotationPdfData = {
   number: string
   organizationName: string
   createdAt: Date
-  currency: string
   leadName: string | null
   leadEmail: string | null
   leadPhone: string | null
@@ -46,8 +45,12 @@ export type QuotationPdfData = {
   notes: string | null
 }
 
-function formatMoney(n: number, currency: string) {
-  return n.toLocaleString(undefined, { style: "currency", currency, maximumFractionDigits: 2 })
+// currencyDisplay: "code" (renders "INR 1,234.00"), not the ₹ symbol — the
+// base-14 Helvetica font this PDF uses has no glyph for it (U+20B9 postdates
+// the standard PDF font encodings), so the symbol would render as a missing-
+// character box.
+function formatMoney(n: number) {
+  return n.toLocaleString("en-IN", { style: "currency", currency: "INR", currencyDisplay: "code", maximumFractionDigits: 2 })
 }
 
 export function computeQuotationTotals(lines: { quantity: number; unitPrice: number }[], taxRate: number | null, discount: number | null) {
@@ -91,8 +94,8 @@ function QuotationDocument({ data }: { data: QuotationPdfData }) {
             <View key={i} style={styles.tableRow}>
               <Text style={styles.colDescription}>{line.description}</Text>
               <Text style={styles.colQty}>{line.quantity}</Text>
-              <Text style={styles.colUnitPrice}>{formatMoney(line.unitPrice, data.currency)}</Text>
-              <Text style={styles.colTotal}>{formatMoney(line.quantity * line.unitPrice, data.currency)}</Text>
+              <Text style={styles.colUnitPrice}>{formatMoney(line.unitPrice)}</Text>
+              <Text style={styles.colTotal}>{formatMoney(line.quantity * line.unitPrice)}</Text>
             </View>
           ))}
         </View>
@@ -100,23 +103,23 @@ function QuotationDocument({ data }: { data: QuotationPdfData }) {
         <View style={styles.summary}>
           <View style={styles.summaryRow}>
             <Text style={styles.summaryLabel}>Subtotal</Text>
-            <Text>{formatMoney(subtotal, data.currency)}</Text>
+            <Text>{formatMoney(subtotal)}</Text>
           </View>
           {data.discount ? (
             <View style={styles.summaryRow}>
               <Text style={styles.summaryLabel}>Discount</Text>
-              <Text>-{formatMoney(data.discount, data.currency)}</Text>
+              <Text>-{formatMoney(data.discount)}</Text>
             </View>
           ) : null}
           {data.taxRate ? (
             <View style={styles.summaryRow}>
               <Text style={styles.summaryLabel}>Tax ({data.taxRate}%)</Text>
-              <Text>{formatMoney(taxAmount, data.currency)}</Text>
+              <Text>{formatMoney(taxAmount)}</Text>
             </View>
           ) : null}
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>Total</Text>
-            <Text style={styles.totalValue}>{formatMoney(total, data.currency)}</Text>
+            <Text style={styles.totalValue}>{formatMoney(total)}</Text>
           </View>
         </View>
 

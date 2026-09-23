@@ -10,16 +10,26 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { FollowUpPicker } from "@/components/calls/follow-up-picker"
 import { logCall } from "@/actions/calls"
 import type { ActionResult } from "@/actions/auth"
-import { CALL_OUTCOMES, LEAD_STAGES, OUTCOME_LABEL, STAGE_LABEL } from "@/lib/lead-stage"
+import { CALL_OUTCOMES, OUTCOME_LABEL } from "@/lib/lead-stage"
 import { Loader2, PhoneCall } from "lucide-react"
 
 const initialState: ActionResult = { ok: false }
 
-export function LogCallForm({ leadId }: { leadId: string }) {
+export type LogCallStageOption = { id: string; name: string; color: string }
+
+export function LogCallForm({
+    leadId,
+    stages,
+    currentStageId,
+}: {
+    leadId: string
+    stages: LogCallStageOption[]
+    currentStageId: string | null
+}) {
     const [state, formAction, pending] = useActionState(logCall, initialState)
-    const [stage, setStage] = React.useState("CONTACTED")
+    const defaultStageId = currentStageId ?? stages[0]?.id ?? ""
+    const [stageId, setStageId] = React.useState(defaultStageId)
     const [outcome, setOutcome] = React.useState("CONNECTED")
-    const showFollowUp = stage === "FOLLOW_UP"
 
     return (
         <form
@@ -60,28 +70,29 @@ export function LogCallForm({ leadId }: { leadId: string }) {
 
                 <div className="space-y-1.5">
                     <Label className="text-xs font-semibold text-neutral-700">Move lead to stage</Label>
-                    <Select value={stage} onValueChange={setStage}>
+                    <Select value={stageId} onValueChange={setStageId}>
                         <SelectTrigger className="h-10 rounded-xl border-[#D8D5CD] bg-white text-xs w-full">
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                            {LEAD_STAGES.map((s) => (
-                                <SelectItem key={s} value={s}>
-                                    {STAGE_LABEL[s]}
+                            {stages.map((s) => (
+                                <SelectItem key={s.id} value={s.id}>
+                                    <span className="flex items-center gap-1.5">
+                                        <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
+                                        {s.name}
+                                    </span>
                                 </SelectItem>
                             ))}
                         </SelectContent>
                     </Select>
-                    <input type="hidden" name="stageAfter" value={stage} />
+                    <input type="hidden" name="stageId" value={stageId} />
                 </div>
             </div>
 
-            {showFollowUp && (
-                <div className="space-y-1.5">
-                    <Label className="text-xs font-semibold text-neutral-700">Next follow-up date</Label>
-                    <FollowUpPicker name="nextFollowUpAt" required />
-                </div>
-            )}
+            <div className="space-y-1.5">
+                <Label className="text-xs font-semibold text-neutral-700">Next follow-up date (optional)</Label>
+                <FollowUpPicker name="nextFollowUpAt" />
+            </div>
 
             <div className="space-y-1.5">
                 <Label htmlFor="notes" className="text-xs font-semibold text-neutral-700">

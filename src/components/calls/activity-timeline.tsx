@@ -1,6 +1,7 @@
 import { PhoneCall, MessageCircle, Mail, Clock, StickyNote, ArrowRightLeft, Video, Wallet } from "lucide-react"
 import { StageBadge } from "@/components/calls/stage-badge"
 import { OUTCOME_LABEL } from "@/lib/lead-stage"
+import { formatINR } from "@/lib/currency"
 import { format } from "date-fns"
 
 type CallEntry = {
@@ -289,8 +290,7 @@ export function ActivityTimeline({
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1.5 text-xs font-bold text-neutral-900">
                   <Wallet className="size-3.5 text-emerald-600" />
-                  Payment received —{" "}
-                  {entry.amount.toLocaleString(undefined, { style: "currency", currency: entry.currency, maximumFractionDigits: 2 })}
+                  Payment received — {formatINR(entry.amount)}
                 </span>
                 <span className="text-[11px] text-neutral-500 font-mono">
                   {format(entry.createdAt, "MMM d, yyyy · h:mm a")}

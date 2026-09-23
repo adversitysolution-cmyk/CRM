@@ -11,7 +11,7 @@ import {
 import { requireOrg } from "@/lib/auth"
 import { getLeadCallDetail, getTelecallersForOrg } from "@/lib/queries/calls"
 import { stageAllows } from "@/lib/stage"
-import { StageBadge } from "@/components/calls/stage-badge"
+import { PipelineStageBadge } from "@/components/calls/pipeline-stage-badge"
 import { LogCallForm } from "@/components/calls/log-call-form"
 import { AiScriptPanel } from "@/components/calls/ai-script-panel"
 import { ReassignLeadForm } from "@/components/calls/reassign-lead-form"
@@ -100,7 +100,7 @@ export default async function CallLeadPage({
             <h1 className="text-2xl font-extrabold tracking-tight text-neutral-900">
               {lead.name ?? "Unnamed lead"}
             </h1>
-            <StageBadge stage={lead.stage} />
+            <PipelineStageBadge stage={lead.pipelineStage} legacyStage={lead.stage} />
             {canEdit && (
               <EditLeadDialog
                 leadId={lead.id}
@@ -161,7 +161,7 @@ export default async function CallLeadPage({
                   />
                 </div>
               </div>
-              <LogCallForm leadId={lead.id} />
+              <LogCallForm leadId={lead.id} stages={lead.pipeline?.stages ?? []} currentStageId={lead.stageId} />
             </div>
 
             <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs space-y-4">

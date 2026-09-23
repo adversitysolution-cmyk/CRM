@@ -1,32 +1,91 @@
+import Link from "next/link"
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
-import { AlertCircle, CalendarClock, Sparkles, ListChecks, CheckCircle2, PhoneCall } from "lucide-react"
+import { PhoneCall } from "lucide-react"
 import { requireOrg } from "@/lib/auth"
 import { getTelecallerDashboard } from "@/lib/queries/calls"
-import { QueueSection } from "@/components/calls/queue-section"
+import { LeadQueueTable, type QueueLeadRow } from "@/components/calls/lead-queue-table"
 import { EmptyState } from "@/components/empty-state"
-import { StatCard } from "@/components/stat-card"
 
 export const metadata: Metadata = { title: "My Calls" }
 
+const TABS = [
+    { key: "new", label: "New" },
+    { key: "followup", label: "Follow-up" },
+    { key: "all", label: "All" },
+] as const
+
+type TabKey = (typeof TABS)[number]["key"]
+
+function toRow(lead: {
+    id: string
+    name: string | null
+    email: string | null
+    phone: string | null
+    sourceName: string
+    stage: string
+    receivedAt: Date
+    nextFollowUpAt: Date | null
+    pipeline: { name: string } | null
+    pipelineStage: { name: string; color: string } | null
+}): QueueLeadRow {
+    return {
+        id: lead.id,
+        name: lead.name,
+        email: lead.email,
+        phone: lead.phone,
+        sourceName: lead.sourceName,
+        stage: lead.stage,
+        pipelineName: lead.pipeline?.name ?? null,
+        pipelineStage: lead.pipelineStage,
+        receivedAt: lead.receivedAt,
+        nextFollowUpAt: lead.nextFollowUpAt,
+    }
+}
+
 /** This is the telecaller's own workspace — everyone else manages leads (stage, assignment) from /dashboard/leads. */
-export default async function CallsQueuePage() {
+export default async function CallsQueuePage({
+    searchParams,
+}: {
+    searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
     const { organization, user, membership } = await requireOrg()
     if (membership.role !== "TELECALLER") redirect("/dashboard/leads")
 
-    const { overdue, upcoming, newLeads, inProgress, closed } = await getTelecallerDashboard(
+    const params = await searchParams
+    const requestedTab = typeof params.tab === "string" ? params.tab : "new"
+    const tab: TabKey = TABS.some((t) => t.key === requestedTab) ? (requestedTab as TabKey) : "new"
+
+    const { overdue, upcoming, newLeads, inProgress, closed, all } = await getTelecallerDashboard(
         organization.id,
         user.id
     )
 
     const totalOpen = overdue.length + upcoming.length + newLeads.length + inProgress.length
+    const followUp = [...overdue, ...upcoming]
+
+    const tabCounts: Record<TabKey, number> = {
+        new: newLeads.length,
+        followup: followUp.length,
+        all: all.length,
+    }
+
+    const rows: QueueLeadRow[] =
+        tab === "new" ? newLeads.map(toRow) : tab === "followup" ? followUp.map(toRow) : all.map(toRow)
+
+    const emptyText =
+        tab === "new"
+            ? "No new leads waiting — you're caught up."
+            : tab === "followup"
+                ? "No follow-ups due. Nothing scheduled needs attention yet."
+                : "No leads assigned to you yet."
 
     return (
-        <div className="space-y-8">
+        <div className="space-y-6">
             <div>
                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-900">My Call Queue</h1>
                 <p className="mt-1 text-xs sm:text-sm text-neutral-600">
-                    Work through this top to bottom — overdue follow-ups first, then new leads, then everything else open.
+                    New leads first, then follow-ups due — an admin assigns leads to you from the Leads page.
                 </p>
             </div>
 
@@ -34,71 +93,34 @@ export default async function CallsQueuePage() {
                 <EmptyState
                     icon={PhoneCall}
                     title="No leads in your queue"
-                    description="You're all caught up. New leads are assigned to you automatically as they come in."
+                    description="An admin assigns leads to telecallers from the Leads page — check back once you've been assigned some."
                 />
             ) : (
                 <>
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <StatCard label="Overdue" value={overdue.length} icon={AlertCircle} />
-                        <StatCard label="Upcoming follow-ups" value={upcoming.length} icon={CalendarClock} />
-                        <StatCard label="New, uncontacted" value={newLeads.length} icon={Sparkles} />
-                        <StatCard label="In progress" value={inProgress.length} icon={ListChecks} />
+                    <div className="flex items-center gap-1 border-b border-[#ECE9E2]">
+                        {TABS.map((t) => {
+                            const active = t.key === tab
+                            return (
+                                <Link
+                                    key={t.key}
+                                    href={t.key === "new" ? "/dashboard/calls" : `/dashboard/calls?tab=${t.key}`}
+                                    className={`relative flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold transition-colors ${active ? "text-neutral-900" : "text-neutral-500 hover:text-neutral-700"
+                                        }`}
+                                >
+                                    {t.label}
+                                    <span
+                                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${active ? "bg-neutral-900 text-white" : "bg-[#F0EDE6] text-neutral-500"
+                                            }`}
+                                    >
+                                        {tabCounts[t.key]}
+                                    </span>
+                                    {active && <span className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-neutral-900" />}
+                                </Link>
+                            )
+                        })}
                     </div>
 
-                    <QueueSection
-                        title="Overdue"
-                        description="These were due already — call these first."
-                        icon={AlertCircle}
-                        accent="red"
-                        leads={overdue}
-                        overdue
-                    />
-
-                    <QueueSection
-                        title="Upcoming follow-ups"
-                        description="Scheduled for later — nothing to do yet."
-                        icon={CalendarClock}
-                        accent="violet"
-                        leads={upcoming}
-                    />
-
-                    <QueueSection
-                        title="New leads"
-                        description="Not contacted yet."
-                        icon={Sparkles}
-                        leads={newLeads}
-                    />
-
-                    <QueueSection
-                        title="In progress"
-                        description="Attempted or contacted, no follow-up scheduled yet — decide the next step."
-                        icon={ListChecks}
-                        leads={inProgress}
-                    />
-
-                    {closed.length > 0 && (
-                        <details className="group">
-                            <summary className="flex cursor-pointer list-none items-center gap-2.5 text-sm font-bold text-neutral-500 hover:text-neutral-700">
-                                <div className="flex size-7 items-center justify-center rounded-lg border border-[#ECE9E2] bg-[#FAF8F5] text-neutral-500">
-                                    <CheckCircle2 className="size-3.5" />
-                                </div>
-                                Closed ({closed.length})
-                                <span className="text-[11px] font-normal text-neutral-400 group-open:hidden">— click to show</span>
-                            </summary>
-                            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                                {closed.map((lead) => (
-                                    <a
-                                        key={lead.id}
-                                        href={`/dashboard/calls/${lead.id}`}
-                                        className="flex flex-col gap-2 rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-4 opacity-70 transition-opacity hover:opacity-100"
-                                    >
-                                        <p className="truncate text-sm font-semibold text-neutral-700">{lead.name ?? "Unnamed lead"}</p>
-                                        <p className="text-[11px] text-neutral-500">{lead.sourceName}</p>
-                                    </a>
-                                ))}
-                            </div>
-                        </details>
-                    )}
+                    <LeadQueueTable leads={rows} showFollowUp={tab === "followup"} emptyText={emptyText} />
                 </>
             )}
         </div>

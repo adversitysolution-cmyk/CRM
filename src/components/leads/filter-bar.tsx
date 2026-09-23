@@ -22,8 +22,10 @@ import { DateRangePicker } from "@/components/date-range-picker"
 
 export function LeadsFilterBar({
   sources,
+  pipelines,
 }: {
   sources: { id: string; name: string }[]
+  pipelines: { id: string; name: string }[]
 }) {
   const router = useRouter()
   const pathname = usePathname()
@@ -64,6 +66,23 @@ export function LeadsFilterBar({
           className="h-10 rounded-xl border-[#D8D5CD] bg-white pl-9 text-xs text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
         />
       </form>
+
+      <Select
+        value={searchParams.get("pipeline") ?? "all"}
+        onValueChange={(value) => updateParams({ pipeline: value === "all" ? undefined : value })}
+      >
+        <SelectTrigger className="h-10 w-full sm:w-48 rounded-xl border-[#D8D5CD] bg-white text-xs text-neutral-800 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900">
+          <SelectValue placeholder="All pipelines" />
+        </SelectTrigger>
+        <SelectContent className="rounded-xl border-[#E2DFD8] bg-white shadow-md">
+          <SelectItem value="all" className="text-xs">All pipelines</SelectItem>
+          {pipelines.map((p) => (
+            <SelectItem key={p.id} value={p.id} className="text-xs">
+              {p.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
 
       <Select
         value={searchParams.get("source") ?? "all"}

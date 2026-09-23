@@ -13,22 +13,13 @@ export async function getDefaultEntryStage(
   })
 }
 
-/**
- * Resolves the PipelineStage matching a legacy LeadStage value on a lead's
- * own pipeline, via the stable `legacyStageValue` set at seed time — not by
- * name, so renaming a stage (Sprint 3) never breaks this lookup. Used by the
- * call-log form, whose dropdown still only offers the fixed 7 legacy values;
- * a custom stage an admin added themselves has no legacyStageValue and isn't
- * reachable from that dropdown until it's rewired to show real per-org
- * stages.
- */
-export async function resolveStageByLegacyValue(
-  pipelineId: string,
-  legacyStage: LeadStage
-): Promise<{ id: string; pipelineId: string; name: string; isWonStage: boolean } | null> {
+/** The stage new leads land in on a specific pipeline (a source's configured target). */
+export async function getEntryStageForPipeline(
+  pipelineId: string
+): Promise<{ id: string; pipelineId: string } | null> {
   return prisma.pipelineStage.findFirst({
-    where: { pipelineId, legacyStageValue: legacyStage },
-    select: { id: true, pipelineId: true, name: true, isWonStage: true },
+    where: { pipelineId, isEntryStage: true },
+    select: { id: true, pipelineId: true },
   })
 }
 

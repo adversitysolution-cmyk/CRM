@@ -49,10 +49,9 @@ import {
   setStageRoles,
   deleteStage,
 } from "@/actions/pipelines"
-import { AssignmentRuleForm, type AssignmentMember } from "@/components/pipelines/assignment-rule-form"
 import { AutomationSettings } from "@/components/pipelines/automation-settings"
 import { planAllows, PLAN_LABEL, minimumPlanFor } from "@/lib/plan"
-import type { AssignmentType, AutomationActionType, MemberRole, Plan } from "@prisma/client"
+import type { AutomationActionType, MemberRole, Plan } from "@prisma/client"
 
 export type StageRow = {
   id: string
@@ -69,7 +68,6 @@ export type StageRow = {
   allowPayment: boolean
   allowWebhook: boolean
   roles: MemberRole[]
-  assignmentRule: { type: AssignmentType; targetUserId: string | null; targetRole: MemberRole | null } | null
   automationRules: { id: string; actionType: AutomationActionType; config: { subject?: string; body?: string }; active: boolean }[]
   webhooks: { id: string; url: string; active: boolean }[]
   leadCount: number
@@ -96,7 +94,7 @@ const FEATURE_OPTIONS: {
   { key: "allowWebhook", label: "Webhook", icon: Webhook, feature: "WEBHOOK" },
 ]
 
-export function StageList({ pipelineId, initialStages, members, plan }: { pipelineId: string; initialStages: StageRow[]; members: AssignmentMember[]; plan: Plan }) {
+export function StageList({ pipelineId, initialStages, plan }: { pipelineId: string; initialStages: StageRow[]; plan: Plan }) {
   const [stages, setStages] = React.useState(initialStages)
   const [reordering, startReorder] = React.useTransition()
   const router = useRouter()
@@ -125,7 +123,6 @@ export function StageList({ pipelineId, initialStages, members, plan }: { pipeli
       {stages.map((stage, index) => (
         <StageRowItem
           key={stage.id}
-          members={members}
           stage={stage}
           allStages={stages}
           plan={plan}
@@ -141,7 +138,6 @@ export function StageList({ pipelineId, initialStages, members, plan }: { pipeli
 }
 
 function StageRowItem({
-  members,
   stage,
   allStages,
   plan,
@@ -151,7 +147,6 @@ function StageRowItem({
   onMoveUp,
   onMoveDown,
 }: {
-  members: AssignmentMember[]
   stage: StageRow
   allStages: StageRow[]
   plan: Plan
@@ -420,8 +415,6 @@ function StageRowItem({
           <Trash2 className="size-4" />
         </Button>
       </div>
-
-      <AssignmentRuleForm key={JSON.stringify(stage.assignmentRule)} stageId={stage.id} rule={stage.assignmentRule} members={members} />
 
       <AutomationSettings
         stageId={stage.id}

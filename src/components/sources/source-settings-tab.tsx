@@ -10,6 +10,13 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -20,7 +27,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { updateSource, toggleSource, deleteSource } from "@/actions/sources"
+import { updateSource, toggleSource, deleteSource, setSourcePipeline } from "@/actions/sources"
 import type { ActionResult } from "@/actions/auth"
 
 const initialState: ActionResult = { ok: false }
@@ -29,15 +36,22 @@ export function SourceSettingsTab({
   sourceId,
   name,
   active,
+  pipelines,
+  currentPipelineId,
 }: {
   sourceId: string
   name: string
   active: boolean
+  pipelines: { id: string; name: string; isDefault: boolean }[]
+  currentPipelineId: string | null
 }) {
   const router = useRouter()
   const [state, formAction, pending] = useActionState(updateSource, initialState)
   const [confirmText, setConfirmText] = React.useState("")
   const [isPaused, setIsPaused] = React.useState(!active)
+  const defaultPipelineId = pipelines.find((p) => p.isDefault)?.id ?? pipelines[0]?.id ?? ""
+  const [pipelineId, setPipelineId] = React.useState(currentPipelineId ?? defaultPipelineId)
+  const [pipelinePending, setPipelinePending] = React.useState(false)
 
   async function handleToggle(checked: boolean) {
     setIsPaused(!checked)
@@ -46,6 +60,20 @@ export function SourceSettingsTab({
       setIsPaused(active)
       toast.error(result.message ?? "Could not update source")
     } else {
+      router.refresh()
+    }
+  }
+
+  async function handlePipelineChange(value: string) {
+    setPipelineId(value)
+    setPipelinePending(true)
+    const result = await setSourcePipeline(sourceId, value)
+    setPipelinePending(false)
+    if (!result.ok) {
+      setPipelineId(currentPipelineId ?? defaultPipelineId)
+      toast.error(result.message ?? "Could not update pipeline")
+    } else {
+      toast.success("Pipeline updated")
       router.refresh()
     }
   }
@@ -70,6 +98,31 @@ export function SourceSettingsTab({
               Save
             </Button>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Pipeline</CardTitle>
+          <CardDescription>
+            New leads from this source land in this pipeline&apos;s entry stage. Leads already
+            received keep the pipeline they were assigned at the time.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Select value={pipelineId} onValueChange={handlePipelineChange} disabled={pipelinePending}>
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Choose a pipeline" />
+            </SelectTrigger>
+            <SelectContent>
+              {pipelines.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.name}
+                  {p.isDefault ? " (default)" : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </CardContent>
       </Card>
 

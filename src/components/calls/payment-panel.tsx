@@ -24,11 +24,11 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog"
 import { createPayment } from "@/actions/payments"
+import { formatINR } from "@/lib/currency"
 
 type PaymentRow = {
   id: string
   amount: number
-  currency: string
   method: string
   reference: string | null
   receivedAt: Date
@@ -41,10 +41,6 @@ const METHOD_OPTIONS = [
   { value: "UPI", label: "UPI" },
   { value: "OTHER", label: "Other" },
 ] as const
-
-function formatMoney(n: number, currency: string) {
-  return n.toLocaleString(undefined, { style: "currency", currency, maximumFractionDigits: 2 })
-}
 
 export function PaymentPanel({
   leadId,
@@ -84,7 +80,7 @@ export function PaymentPanel({
               <div className="flex items-center gap-2 min-w-0">
                 <Wallet className="size-3.5 shrink-0 text-emerald-600" />
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-neutral-900">{formatMoney(p.amount, p.currency)}</p>
+                  <p className="text-xs font-bold text-neutral-900">{formatINR(p.amount)}</p>
                   <p className="text-[10px] text-neutral-500">
                     {p.method.replace(/_/g, " ").toLowerCase()} · {format(p.receivedAt, "MMM d, yyyy")}
                     {p.reference && ` · ref ${p.reference}`}
@@ -94,7 +90,7 @@ export function PaymentPanel({
             </div>
           ))}
           <p className="text-[11px] font-semibold text-neutral-600 text-right pt-1">
-            Total received: {formatMoney(total, payments[0]?.currency ?? "USD")}
+            Total received: {formatINR(total)}
           </p>
         </div>
       )}

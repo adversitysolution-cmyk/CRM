@@ -16,22 +16,18 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog"
 import { createQuotation, sendQuotationEmail, deleteQuotation } from "@/actions/quotations"
+import { formatINR } from "@/lib/currency"
 
 type QuotationLineRow = { id: string; description: string; quantity: number; unitPrice: number | string }
 type QuotationRow = {
   id: string
   number: string
   status: "DRAFT" | "SENT"
-  currency: string
   taxRate: number | null
   discount: number | null
   notes: string | null
   createdAt: Date
   lines: { id: string; description: string; quantity: number; unitPrice: number }[]
-}
-
-function formatMoney(n: number, currency: string) {
-  return n.toLocaleString(undefined, { style: "currency", currency, maximumFractionDigits: 2 })
 }
 
 function lineTotal(lines: { quantity: number; unitPrice: number }[]) {
@@ -113,7 +109,7 @@ function QuotationRowItem({ quotation }: { quotation: QuotationRow }) {
         <FileText className="size-3.5 shrink-0 text-neutral-500" />
         <div className="min-w-0">
           <p className="text-xs font-bold text-neutral-900">
-            {quotation.number} · {formatMoney(withTax, quotation.currency)}
+            {quotation.number} · {formatINR(withTax)}
           </p>
           <p className="text-[10px] text-neutral-500">
             {quotation.status === "SENT" ? "Sent" : "Draft"} · {quotation.lines.length} item{quotation.lines.length === 1 ? "" : "s"}
@@ -313,23 +309,23 @@ function CreateQuotationDialog({
         <div className="rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-3 text-xs space-y-1">
           <div className="flex justify-between text-neutral-600">
             <span>Subtotal</span>
-            <span>{formatMoney(subtotal, "USD")}</span>
+            <span>{formatINR(subtotal)}</span>
           </div>
           {discountNum > 0 && (
             <div className="flex justify-between text-neutral-600">
               <span>Discount</span>
-              <span>-{formatMoney(discountNum, "USD")}</span>
+              <span>-{formatINR(discountNum)}</span>
             </div>
           )}
           {taxRateNum > 0 && (
             <div className="flex justify-between text-neutral-600">
               <span>Tax ({taxRateNum}%)</span>
-              <span>{formatMoney(afterDiscount * (taxRateNum / 100), "USD")}</span>
+              <span>{formatINR(afterDiscount * (taxRateNum / 100))}</span>
             </div>
           )}
           <div className="flex justify-between font-bold text-neutral-900 pt-1 border-t border-[#E2DFD8]">
             <span>Total</span>
-            <span>{formatMoney(total, "USD")}</span>
+            <span>{formatINR(total)}</span>
           </div>
         </div>
 
