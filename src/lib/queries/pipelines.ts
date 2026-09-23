@@ -54,3 +54,65 @@ export async function getPipelineDetail(organizationId: string, pipelineId: stri
     })),
   }
 }
+
+/**
+ * The kanban board's data: stages as columns, leads grouped by stageId, one
+ * query for each rather than one per column (the SSH-tunneled dev DB makes
+ * per-round-trip latency real; this pattern matches getTelecallerDashboard
+ * and friends elsewhere in the app).
+ */
+export async function getKanbanBoard(organizationId: string, pipelineId: string) {
+  const [pipeline, leads] = await Promise.all([
+    prisma.pipeline.findFirst({
+      where: { id: pipelineId, organizationId },
+      include: { stages: { orderBy: { position: "asc" } } },
+    }),
+    prisma.lead.findMany({
+      relationLoadStrategy: "join",
+      where: { organizationId, pipelineId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        value: true,
+        stageId: true,
+        assignedTo: { select: { id: true, name: true } },
+      },
+      orderBy: { receivedAt: "desc" },
+    }),
+  ])
+  if (!pipeline) return null
+
+  const leadsByStage = new Map<string, typeof leads>()
+  for (const lead of leads) {
+    if (!lead.stageId) continue
+    const bucket = leadsByStage.get(lead.stageId)
+    if (bucket) bucket.push(lead)
+    else leadsByStage.set(lead.stageId, [lead])
+  }
+
+  return {
+    id: pipeline.id,
+    name: pipeline.name,
+    columns: pipeline.stages.map((s) => {
+      const stageLeads = leadsByStage.get(s.id) ?? []
+      return {
+        id: s.id,
+        name: s.name,
+        color: s.color,
+        isWonStage: s.isWonStage,
+        isLostStage: s.isLostStage,
+        totalValue: stageLeads.reduce((sum, l) => sum + Number(l.value ?? 0), 0),
+        leads: stageLeads.map((l) => ({
+          id: l.id,
+          name: l.name,
+          email: l.email,
+          phone: l.phone,
+          value: l.value ? Number(l.value) : null,
+          assignedTo: l.assignedTo,
+        })),
+      }
+    }),
+  }
+}

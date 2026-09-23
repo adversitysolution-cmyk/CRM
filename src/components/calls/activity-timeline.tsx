@@ -1,4 +1,4 @@
-import { PhoneCall, MessageCircle, Mail, Clock, StickyNote } from "lucide-react"
+import { PhoneCall, MessageCircle, Mail, Clock, StickyNote, ArrowRightLeft } from "lucide-react"
 import { StageBadge } from "@/components/calls/stage-badge"
 import { OUTCOME_LABEL } from "@/lib/lead-stage"
 import { format } from "date-fns"
@@ -33,12 +33,22 @@ type NoteEntry = {
   by: string
 }
 
-type ActivityEntry = CallEntry | MessageEntry | NoteEntry
+type StageChangeEntry = {
+  kind: "stageChange"
+  id: string
+  createdAt: Date
+  fromStageName: string | null
+  toStageName: string
+  by: string
+}
+
+type ActivityEntry = CallEntry | MessageEntry | NoteEntry | StageChangeEntry
 
 export function ActivityTimeline({
   callLogs,
   messages,
   notes = [],
+  stageChanges = [],
 }: {
   callLogs: {
     id: string
@@ -63,6 +73,13 @@ export function ActivityTimeline({
     createdAt: Date
     body: string
     author: { name: string }
+  }[]
+  stageChanges?: {
+    id: string
+    createdAt: Date
+    fromStageName: string | null
+    toStageName: string
+    changedBy: { name: string }
   }[]
 }) {
   const entries: ActivityEntry[] = [
@@ -99,6 +116,16 @@ export function ActivityTimeline({
         by: n.author.name,
       })
     ),
+    ...stageChanges.map(
+      (s): StageChangeEntry => ({
+        kind: "stageChange",
+        id: s.id,
+        createdAt: s.createdAt,
+        fromStageName: s.fromStageName,
+        toStageName: s.toStageName,
+        by: s.changedBy.name,
+      })
+    ),
   ].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
 
   if (entries.length === 0) {
@@ -125,6 +152,26 @@ export function ActivityTimeline({
                 {entry.nextFollowUpAt && ` · follow up ${format(entry.nextFollowUpAt, "MMM d")}`}
               </p>
               {entry.notes && <p className="mt-2 text-xs text-neutral-700 leading-relaxed">{entry.notes}</p>}
+            </div>
+          )
+        }
+
+        if (entry.kind === "stageChange") {
+          return (
+            <div key={`stage-${entry.id}`} className="rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-3.5">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-xs font-bold text-neutral-900">
+                  <ArrowRightLeft className="size-3.5 text-violet-600" />
+                  Stage changed
+                </span>
+                <span className="text-[11px] text-neutral-500 font-mono">
+                  {format(entry.createdAt, "MMM d, yyyy · h:mm a")}
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-neutral-500">
+                by {entry.by} ·{" "}
+                {entry.fromStageName ? `${entry.fromStageName} → ${entry.toStageName}` : entry.toStageName}
+              </p>
             </div>
           )
         }

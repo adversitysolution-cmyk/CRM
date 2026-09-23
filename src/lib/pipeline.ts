@@ -37,6 +37,7 @@ export async function ensureDefaultPipeline(tx: TxClient, organizationId: string
           isEntryStage: stage === "NEW",
           isWonStage: stage === "CONVERTED",
           isLostStage: stage === "LOST" || stage === "NOT_INTERESTED",
+          legacyStageValue: stage,
         },
       })
     )

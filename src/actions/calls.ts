@@ -11,7 +11,7 @@ import {
   type ScriptLeadContext,
 } from "@/lib/ai-script"
 import { assignAllUnassignedLeads } from "@/lib/assignment"
-import { resolveDefaultPipelineStage } from "@/lib/stage"
+import { resolveStageByLegacyValue } from "@/lib/stage"
 import { placeCall } from "@/lib/providers/telephony"
 import { sendWhatsAppMessage } from "@/lib/providers/whatsapp"
 import { sendLeadEmail } from "@/lib/mailer"
@@ -136,11 +136,20 @@ export async function logCall(
   const now = new Date()
   const stageAfter = parsed.data.stageAfter as LeadStage
 
-  // Resolves the matching PipelineStage so pipelineId/stageId stay in sync
-  // with the legacy enum on every write — see src/lib/stage.ts. Read before
-  // the transaction since it's the org's default pipeline either way, not
-  // data this transaction itself changes.
-  const resolvedStage = await resolveDefaultPipelineStage(organization.id, stageAfter)
+  // Resolves the matching PipelineStage by its stable legacy value (not by
+  // name — survives renames) so pipelineId/stageId stay in sync with the
+  // legacy enum on every write. See src/lib/stage.ts. Falls back to the
+  // org's default pipeline if this lead somehow predates Sprint 2 seeding.
+  const pipelineId =
+    lead.pipelineId ??
+    (await prisma.pipeline.findFirst({ where: { organizationId: organization.id, isDefault: true }, select: { id: true } }))?.id
+
+  const [resolvedStage, oldStage] = await Promise.all([
+    pipelineId ? resolveStageByLegacyValue(pipelineId, stageAfter) : Promise.resolve(null),
+    lead.stageId ? prisma.pipelineStage.findUnique({ where: { id: lead.stageId }, select: { name: true } }) : Promise.resolve(null),
+  ])
+
+  const stageActuallyChanged = resolvedStage && resolvedStage.id !== lead.stageId
 
   await prisma.$transaction([
     prisma.callLog.create({
@@ -167,6 +176,19 @@ export async function logCall(
         convertedAt: stageAfter === "CONVERTED" ? now : lead.convertedAt,
       },
     }),
+    ...(stageActuallyChanged
+      ? [
+          prisma.leadStageChange.create({
+            data: {
+              leadId: lead.id,
+              organizationId: organization.id,
+              fromStageName: oldStage?.name ?? null,
+              toStageName: resolvedStage!.name,
+              changedById: user.id,
+            },
+          }),
+        ]
+      : []),
   ])
 
   revalidatePath(`/dashboard/calls/${lead.id}`)

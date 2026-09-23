@@ -1,7 +1,7 @@
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import type { Metadata } from "next"
-import { ChevronLeft } from "lucide-react"
+import { ChevronLeft, LayoutGrid } from "lucide-react"
 import { requireOrg, requireNonTelecaller } from "@/lib/auth"
 import { getPipelineDetail } from "@/lib/queries/pipelines"
 import { PipelineNameControl } from "@/components/pipelines/pipeline-name-control"
@@ -42,6 +42,13 @@ export default async function PipelineDetailPage({
             </span>
           )}
         </div>
+        <Link
+          href={`/dashboard/pipelines/${pipeline.id}/board`}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-900 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-neutral-800 transition-colors"
+        >
+          <LayoutGrid className="size-3.5" />
+          View board
+        </Link>
       </div>
 
       <div className="rounded-2xl border border-[#E2DFD8] bg-white p-4 shadow-2xs">

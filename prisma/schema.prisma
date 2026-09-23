@@ -83,24 +83,25 @@ enum CampaignStatus {
 }
 
 model User {
-  id            String          @id @default(cuid())
-  email         String          @unique
-  name          String
-  passwordHash  String
-  isSuperAdmin  Boolean         @default(false)
-  active        Boolean         @default(true)
+  id                 String            @id @default(cuid())
+  email              String            @unique
+  name               String
+  passwordHash       String
+  isSuperAdmin       Boolean           @default(false)
+  active             Boolean           @default(true)
   /// Set true when a platform admin creates this account with a temp
   /// password; forces a password change before the dashboard is reachable.
-  mustChangePassword Boolean    @default(false)
-  createdAt     DateTime        @default(now())
-  memberships   Membership[]
-  sessions      Session[]
-  loginEvents   LoginEvent[]
-  adminActions  AdminAuditLog[] @relation("AdminActions")
-  assignedLeads Lead[]          @relation("AssignedLeads")
-  callsLogged   CallLog[]       @relation("CallsLogged")
-  messagesSent  LeadMessage[]   @relation("MessagesSent")
-  leadNotes     LeadNote[]      @relation("LeadNotesAuthored")
+  mustChangePassword Boolean           @default(false)
+  createdAt          DateTime          @default(now())
+  memberships        Membership[]
+  sessions           Session[]
+  loginEvents        LoginEvent[]
+  adminActions       AdminAuditLog[]   @relation("AdminActions")
+  assignedLeads      Lead[]            @relation("AssignedLeads")
+  callsLogged        CallLog[]         @relation("CallsLogged")
+  messagesSent       LeadMessage[]     @relation("MessagesSent")
+  leadNotes          LeadNote[]        @relation("LeadNotesAuthored")
+  stageChanges       LeadStageChange[] @relation("StageChangesLogged")
 }
 
 model Session {
@@ -115,16 +116,16 @@ model Session {
 }
 
 model Organization {
-  id                  String          @id @default(cuid())
+  id                  String             @id @default(cuid())
   name                String
   companyType         String
-  timezone            String          @default("UTC")
-  plan                Plan            @default(BASIC)
+  timezone            String             @default("UTC")
+  plan                Plan               @default(BASIC)
   subscriptionStatus  SubscriptionStatus @default(ACTIVE)
   /// Free-text description of what the business sells/does, used as AI context
   /// for call scripts and drafted WhatsApp/email messages. Set from Settings.
   businessDescription String?
-  createdAt           DateTime        @default(now())
+  createdAt           DateTime           @default(now())
   memberships         Membership[]
   sources             LeadSource[]
   leads               Lead[]
@@ -135,6 +136,7 @@ model Organization {
   leadNotes           LeadNote[]
   campaigns           Campaign[]
   pipelines           Pipeline[]
+  leadStageChanges    LeadStageChange[]
 }
 
 model Membership {
@@ -183,9 +185,9 @@ model Lead {
   dedupeKey      String?
   receivedAt     DateTime     @default(now())
 
-  stage           LeadStage     @default(NEW)
+  stage           LeadStage         @default(NEW)
   assignedToId    String?
-  assignedTo      User?         @relation("AssignedLeads", fields: [assignedToId], references: [id], onDelete: SetNull)
+  assignedTo      User?             @relation("AssignedLeads", fields: [assignedToId], references: [id], onDelete: SetNull)
   assignedAt      DateTime?
   lastContactedAt DateTime?
   nextFollowUpAt  DateTime?
@@ -193,21 +195,22 @@ model Lead {
   aiScript        String?
   aiScriptAt      DateTime?
   campaignId      String?
-  campaign        Campaign?     @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  campaign        Campaign?         @relation(fields: [campaignId], references: [id], onDelete: SetNull)
   /// pipelineId/stageId are the org-configurable replacement for the fixed
   /// `stage` enum above. Both are written together by every stage-transition
   /// path (see src/lib/stage.ts) so they never drift while the enum is still
   /// the source of truth for funnel/telecaller reporting — that reporting
   /// cuts over once Sprint 3 lets pipelines diverge from the seeded default.
   pipelineId      String?
-  pipeline        Pipeline?     @relation(fields: [pipelineId], references: [id], onDelete: SetNull)
+  pipeline        Pipeline?         @relation(fields: [pipelineId], references: [id], onDelete: SetNull)
   stageId         String?
-  pipelineStage   PipelineStage? @relation(fields: [stageId], references: [id], onDelete: SetNull)
-  value           Decimal?      @db.Decimal(12, 2)
+  pipelineStage   PipelineStage?    @relation(fields: [stageId], references: [id], onDelete: SetNull)
+  value           Decimal?          @db.Decimal(12, 2)
   probability     Int?
   callLogs        CallLog[]
   messages        LeadMessage[]
   notes           LeadNote[]
+  stageChanges    LeadStageChange[]
 
   @@unique([organizationId, dedupeKey])
   @@index([organizationId, receivedAt(sort: Desc), id(sort: Desc)])
@@ -254,6 +257,12 @@ model PipelineStage {
   isEntryStage Boolean             @default(false)
   isWonStage   Boolean             @default(false)
   isLostStage  Boolean             @default(false)
+  /// Set only at seed time for the 7 default-pipeline stages (see
+  /// ensureDefaultPipeline) and never touched by rename/reorder — this is
+  /// what lets the legacy LeadStage dropdown on the call-log form keep
+  /// resolving to the right stage even after an admin renames it. Null on
+  /// any stage an admin adds themselves.
+  legacyStageValue LeadStage?
   createdAt    DateTime            @default(now())
   leads        Lead[]
   roles        PipelineStageRole[]
@@ -292,6 +301,27 @@ model Campaign {
   leads          Lead[]
 
   @@index([organizationId, status])
+}
+
+/**
+ * One row per stage move — kanban drag or a call log resolving to a
+ * different stage — so the activity timeline shows a single, honest history
+ * of where a lead has been, regardless of which UI moved it.
+ */
+model LeadStageChange {
+  id             String       @id @default(cuid())
+  leadId         String
+  lead           Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  fromStageName  String?
+  toStageName    String
+  changedById    String
+  changedBy      User         @relation("StageChangesLogged", fields: [changedById], references: [id])
+  createdAt      DateTime     @default(now())
+
+  @@index([leadId, createdAt(sort: Desc)])
+  @@index([organizationId, createdAt(sort: Desc)])
 }
 
 /**

@@ -78,6 +78,10 @@ export async function getLeadCallDetail(
         orderBy: { createdAt: "desc" },
         include: { author: { select: { id: true, name: true } } },
       },
+      stageChanges: {
+        orderBy: { createdAt: "desc" },
+        include: { changedBy: { select: { id: true, name: true } } },
+      },
     },
   })
 }

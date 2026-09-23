@@ -4,6 +4,7 @@ import { z } from "zod"
 import { revalidatePath } from "next/cache"
 import { prisma } from "@/lib/db"
 import { requireOrg } from "@/lib/auth"
+import { resolveStageTransition } from "@/lib/stage"
 import type { ActionResult } from "@/actions/auth"
 import type { MemberRole } from "@prisma/client"
 
@@ -312,5 +313,74 @@ export async function deleteStage(_prev: unknown, formData: FormData): Promise<A
 
   revalidatePath(`/dashboard/pipelines/${stage.pipelineId}`)
   revalidatePath("/dashboard/leads")
+  return { ok: true }
+}
+
+/**
+ * The kanban board's drag-and-drop move — the single mutation path a card
+ * drop goes through. Everything resolveStageTransition enforces (org
+ * scoping, PipelineStageRole) applies here; the transaction that follows is
+ * what actually makes it atomic: the lead's stage and the timeline entry
+ * either both land or neither does.
+ */
+export async function moveLeadCard(leadId: string, toStageId: string): Promise<ActionResult> {
+  const { organization, user, membership } = await requireOrg()
+
+  const lead = await prisma.lead.findFirst({
+    where: { id: leadId, organizationId: organization.id },
+    include: { pipelineStage: { select: { name: true } } },
+  })
+  if (!lead) return { ok: false, message: "Lead not found" }
+
+  const result = await resolveStageTransition(organization.id, toStageId, membership.role as MemberRole)
+  if (!result.ok) return { ok: false, message: result.message }
+  const { transition } = result
+
+  if (transition.stageId === lead.stageId) return { ok: true }
+
+  await prisma.$transaction([
+    prisma.lead.update({
+      where: { id: lead.id },
+      data: {
+        stageId: transition.stageId,
+        pipelineId: transition.pipelineId,
+        stage: transition.stage,
+        convertedAt: transition.isWonStage ? new Date() : lead.convertedAt,
+      },
+    }),
+    prisma.leadStageChange.create({
+      data: {
+        leadId: lead.id,
+        organizationId: organization.id,
+        fromStageName: lead.pipelineStage?.name ?? null,
+        toStageName: transition.stageName,
+        changedById: user.id,
+      },
+    }),
+  ])
+
+  revalidatePath(`/dashboard/pipelines/${transition.pipelineId}/board`)
+  revalidatePath(`/dashboard/calls/${lead.id}`)
+  revalidatePath("/dashboard/leads")
+  return { ok: true }
+}
+
+const setLeadValueSchema = z.object({
+  leadId: z.string().min(1),
+  value: z.coerce.number().min(0).max(999_999_999).nullable(),
+})
+
+export async function setLeadValue(leadId: string, value: number | null): Promise<ActionResult> {
+  const { organization } = await requireOrg()
+
+  const parsed = setLeadValueSchema.safeParse({ leadId, value })
+  if (!parsed.success) return { ok: false, message: "Invalid value" }
+
+  const lead = await prisma.lead.findFirst({ where: { id: leadId, organizationId: organization.id } })
+  if (!lead) return { ok: false, message: "Lead not found" }
+
+  await prisma.lead.update({ where: { id: leadId }, data: { value: parsed.data.value } })
+
+  if (lead.pipelineId) revalidatePath(`/dashboard/pipelines/${lead.pipelineId}/board`)
   return { ok: true }
 }

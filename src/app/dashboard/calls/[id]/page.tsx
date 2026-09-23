@@ -141,6 +141,7 @@ export default async function CallLeadPage({
                 callLogs={lead.callLogs}
                 messages={lead.messages}
                 notes={lead.notes}
+                stageChanges={lead.stageChanges}
               />
             </div>
           </div>
@@ -167,6 +168,7 @@ export default async function CallLeadPage({
                 callLogs={lead.callLogs}
                 messages={lead.messages}
                 notes={lead.notes}
+                stageChanges={lead.stageChanges}
               />
             </div>
           </div>
