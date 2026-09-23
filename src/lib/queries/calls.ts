@@ -66,6 +66,9 @@ export async function getLeadCallDetail(
       source: true,
       assignedTo: { select: { id: true, name: true, email: true } },
       campaign: { select: { id: true, name: true } },
+      pipelineStage: {
+        select: { allowWhatsApp: true, allowEmail: true, allowMeeting: true, allowQuotation: true, allowPayment: true, allowWebhook: true },
+      },
       callLogs: {
         orderBy: { createdAt: "desc" },
         include: { calledBy: { select: { id: true, name: true } } },

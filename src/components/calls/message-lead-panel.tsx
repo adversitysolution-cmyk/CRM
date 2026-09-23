@@ -18,30 +18,45 @@ export function MessageLeadPanel({
   leadId,
   hasPhone,
   hasEmail,
+  allowWhatsApp = true,
+  allowEmail = true,
 }: {
   leadId: string
   hasPhone: boolean
   hasEmail: boolean
+  allowWhatsApp?: boolean
+  allowEmail?: boolean
 }) {
+  type Tab = { value: string; label: string; icon: typeof MessageCircle; node: React.ReactNode }
+  const tabs: Tab[] = []
+  if (allowWhatsApp) {
+    tabs.push({ value: "whatsapp", label: "WhatsApp", icon: MessageCircle, node: <WhatsAppComposer leadId={leadId} hasPhone={hasPhone} /> })
+  }
+  if (allowEmail) {
+    tabs.push({ value: "email", label: "Email", icon: Mail, node: <EmailComposer leadId={leadId} hasEmail={hasEmail} /> })
+  }
+
   return (
     <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
       <h3 className="text-base font-bold text-neutral-900 mb-4">Message lead</h3>
-      <Tabs defaultValue="whatsapp">
-        <TabsList className="mb-4">
-          <TabsTrigger value="whatsapp" className="text-xs">
-            <MessageCircle className="size-3.5 mr-1" /> WhatsApp
-          </TabsTrigger>
-          <TabsTrigger value="email" className="text-xs">
-            <Mail className="size-3.5 mr-1" /> Email
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="whatsapp">
-          <WhatsAppComposer leadId={leadId} hasPhone={hasPhone} />
-        </TabsContent>
-        <TabsContent value="email">
-          <EmailComposer leadId={leadId} hasEmail={hasEmail} />
-        </TabsContent>
-      </Tabs>
+      {tabs.length === 0 ? (
+        <p className="text-xs text-neutral-500">Messaging isn&apos;t enabled for this lead&apos;s current stage.</p>
+      ) : (
+        <Tabs defaultValue={tabs[0].value}>
+          <TabsList className="mb-4">
+            {tabs.map((t) => (
+              <TabsTrigger key={t.value} value={t.value} className="text-xs">
+                <t.icon className="size-3.5 mr-1" /> {t.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {tabs.map((t) => (
+            <TabsContent key={t.value} value={t.value}>
+              {t.node}
+            </TabsContent>
+          ))}
+        </Tabs>
+      )}
     </div>
   )
 }

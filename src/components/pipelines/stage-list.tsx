@@ -14,6 +14,12 @@ import {
   DoorOpen,
   Trophy,
   XCircle,
+  MessageCircle,
+  Mail,
+  Video,
+  FileText,
+  CreditCard,
+  Webhook,
 } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -39,6 +45,7 @@ import {
   reorderStages,
   renameStage,
   setStageFlags,
+  setStageFeatureFlags,
   setStageRoles,
   deleteStage,
 } from "@/actions/pipelines"
@@ -52,6 +59,12 @@ export type StageRow = {
   isEntryStage: boolean
   isWonStage: boolean
   isLostStage: boolean
+  allowWhatsApp: boolean
+  allowEmail: boolean
+  allowMeeting: boolean
+  allowQuotation: boolean
+  allowPayment: boolean
+  allowWebhook: boolean
   roles: MemberRole[]
   leadCount: number
 }
@@ -61,6 +74,15 @@ const ROLE_OPTIONS: { value: MemberRole; label: string }[] = [
   { value: "ADMIN", label: "Admin" },
   { value: "MEMBER", label: "Member" },
   { value: "TELECALLER", label: "Telecaller" },
+]
+
+const FEATURE_OPTIONS: { key: keyof StageRow & string; label: string; icon: typeof MessageCircle }[] = [
+  { key: "allowWhatsApp", label: "WhatsApp", icon: MessageCircle },
+  { key: "allowEmail", label: "Email", icon: Mail },
+  { key: "allowMeeting", label: "Meeting", icon: Video },
+  { key: "allowQuotation", label: "Quotation", icon: FileText },
+  { key: "allowPayment", label: "Payment", icon: CreditCard },
+  { key: "allowWebhook", label: "Webhook", icon: Webhook },
 ]
 
 export function StageList({ pipelineId, initialStages }: { pipelineId: string; initialStages: StageRow[] }) {
@@ -156,6 +178,17 @@ function StageRowItem({
   function toggleFlag(flag: "isEntryStage" | "isWonStage" | "isLostStage", value: boolean) {
     startTransition(async () => {
       const result = await setStageFlags(stage.id, { [flag]: value })
+      if (result.ok) {
+        router.refresh()
+      } else {
+        toast.error(result.message ?? "Couldn't update stage")
+      }
+    })
+  }
+
+  function toggleFeature(key: (typeof FEATURE_OPTIONS)[number]["key"], value: boolean) {
+    startTransition(async () => {
+      const result = await setStageFeatureFlags(stage.id, { [key]: value })
       if (result.ok) {
         router.refresh()
       } else {
@@ -293,6 +326,26 @@ function StageRowItem({
               <XCircle className="size-3 text-red-500" />
               Lost
             </label>
+          </div>
+
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-semibold text-neutral-500">
+              Actions available on a lead while it&apos;s in this stage
+            </p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+              {FEATURE_OPTIONS.map((opt) => (
+                <label key={opt.key} className="flex items-center gap-1.5 text-[11px] font-medium text-neutral-700">
+                  <Switch
+                    size="sm"
+                    checked={stage[opt.key] as boolean}
+                    disabled={pending}
+                    onCheckedChange={(v) => toggleFeature(opt.key, v)}
+                  />
+                  <opt.icon className="size-3 text-neutral-400" />
+                  {opt.label}
+                </label>
+              ))}
+            </div>
           </div>
 
           <div className="space-y-1.5">

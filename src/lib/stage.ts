@@ -58,6 +58,41 @@ function deriveLegacyStage(stage: Pick<StageForTransition, "isWonStage" | "isLos
   return "CONTACTED"
 }
 
+export type StageFeature = "WHATSAPP" | "EMAIL" | "MEETING" | "QUOTATION" | "PAYMENT" | "WEBHOOK"
+
+type StageFlags = {
+  allowWhatsApp: boolean
+  allowEmail: boolean
+  allowMeeting: boolean
+  allowQuotation: boolean
+  allowPayment: boolean
+  allowWebhook: boolean
+}
+
+/**
+ * The one place every lead-detail action button checks whether it's
+ * available in a lead's current stage — components never read a boolean
+ * flag directly. `stage: null` (a lead with no stageId yet, e.g. pre-Sprint-2
+ * data) fails open: nothing is hidden just because a lead predates pipelines.
+ */
+export function stageAllows(stage: StageFlags | null, feature: StageFeature): boolean {
+  if (!stage) return true
+  switch (feature) {
+    case "WHATSAPP":
+      return stage.allowWhatsApp
+    case "EMAIL":
+      return stage.allowEmail
+    case "MEETING":
+      return stage.allowMeeting
+    case "QUOTATION":
+      return stage.allowQuotation
+    case "PAYMENT":
+      return stage.allowPayment
+    case "WEBHOOK":
+      return stage.allowWebhook
+  }
+}
+
 export type StageTransition = {
   stageId: string
   pipelineId: string

@@ -248,24 +248,37 @@ model Pipeline {
  * moves off the legacy enum.
  */
 model PipelineStage {
-  id           String              @id @default(cuid())
-  pipelineId   String
-  pipeline     Pipeline            @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
-  name         String
-  color        String              @default("#6B7280")
-  position     Int
-  isEntryStage Boolean             @default(false)
-  isWonStage   Boolean             @default(false)
-  isLostStage  Boolean             @default(false)
+  id               String              @id @default(cuid())
+  pipelineId       String
+  pipeline         Pipeline            @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  name             String
+  color            String              @default("#6B7280")
+  position         Int
+  isEntryStage     Boolean             @default(false)
+  isWonStage       Boolean             @default(false)
+  isLostStage      Boolean             @default(false)
   /// Set only at seed time for the 7 default-pipeline stages (see
   /// ensureDefaultPipeline) and never touched by rename/reorder — this is
   /// what lets the legacy LeadStage dropdown on the call-log form keep
   /// resolving to the right stage even after an admin renames it. Null on
   /// any stage an admin adds themselves.
   legacyStageValue LeadStage?
-  createdAt    DateTime            @default(now())
-  leads        Lead[]
-  roles        PipelineStageRole[]
+  /// Which lead-detail actions are available while a lead sits in this
+  /// stage — checked through stageAllows() (src/lib/stage.ts), never read
+  /// directly by a component. WhatsApp/Email default true so this migration
+  /// doesn't hide anything that already worked; the other four default
+  /// false since nothing consumes them yet (Meeting/Quotation/Payment land
+  /// in later sprints, Webhook with automation rules) — flipping one on now
+  /// is inert until its feature ships.
+  allowWhatsApp    Boolean             @default(true)
+  allowEmail       Boolean             @default(true)
+  allowMeeting     Boolean             @default(false)
+  allowQuotation   Boolean             @default(false)
+  allowPayment     Boolean             @default(false)
+  allowWebhook     Boolean             @default(false)
+  createdAt        DateTime            @default(now())
+  leads            Lead[]
+  roles            PipelineStageRole[]
 
   @@index([pipelineId, position])
 }

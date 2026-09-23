@@ -195,6 +195,36 @@ export async function setStageFlags(
   return { ok: true }
 }
 
+type StageFeatureFlags = {
+  allowWhatsApp?: boolean
+  allowEmail?: boolean
+  allowMeeting?: boolean
+  allowQuotation?: boolean
+  allowPayment?: boolean
+  allowWebhook?: boolean
+}
+
+/**
+ * Toggles which lead-detail actions this stage exposes. Read through
+ * stageAllows() (src/lib/stage.ts), never a raw boolean, so adding a
+ * seventh feature later is a change to that one function, not every screen
+ * that checks a flag.
+ */
+export async function setStageFeatureFlags(stageId: string, flags: StageFeatureFlags): Promise<ActionResult> {
+  const { organization, membership } = await requireOrg()
+  requirePipelineManager(membership.role)
+
+  const stage = await prisma.pipelineStage.findFirst({
+    where: { id: stageId, pipeline: { organizationId: organization.id } },
+  })
+  if (!stage) return { ok: false, message: "Stage not found" }
+
+  await prisma.pipelineStage.update({ where: { id: stage.id }, data: flags })
+
+  revalidatePath(`/dashboard/pipelines/${stage.pipelineId}`)
+  return { ok: true }
+}
+
 const reorderSchema = z.object({
   pipelineId: z.string().min(1),
   stageIds: z.array(z.string().min(1)).min(1),

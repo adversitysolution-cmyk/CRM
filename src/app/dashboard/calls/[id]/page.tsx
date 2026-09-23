@@ -10,6 +10,7 @@ import {
 } from "lucide-react"
 import { requireOrg } from "@/lib/auth"
 import { getLeadCallDetail, getTelecallersForOrg } from "@/lib/queries/calls"
+import { stageAllows } from "@/lib/stage"
 import { StageBadge } from "@/components/calls/stage-badge"
 import { LogCallForm } from "@/components/calls/log-call-form"
 import { AiScriptPanel } from "@/components/calls/ai-script-panel"
@@ -53,6 +54,8 @@ export default async function CallLeadPage({
   const dataFields = Object.entries(
     lead.data as Record<string, unknown>,
   ).filter(([, v]) => typeof v === "string" || typeof v === "number")
+  const allowWhatsApp = stageAllows(lead.pipelineStage, "WHATSAPP")
+  const allowEmail = stageAllows(lead.pipelineStage, "EMAIL")
 
   return (
     <div className="space-y-6">
@@ -153,6 +156,8 @@ export default async function CallLeadPage({
               leadId={lead.id}
               hasPhone={Boolean(lead.phone)}
               hasEmail={Boolean(lead.email)}
+              allowWhatsApp={allowWhatsApp}
+              allowEmail={allowEmail}
             />
 
             <LeadDetailsCard lead={lead} dataFields={dataFields} />
