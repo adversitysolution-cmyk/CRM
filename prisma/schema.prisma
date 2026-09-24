@@ -118,11 +118,13 @@ model User {
   loginEvents        LoginEvent[]
   adminActions       AdminAuditLog[]   @relation("AdminActions")
   assignedLeads      Lead[]            @relation("AssignedLeads")
+  stageDefaultFor    PipelineStage[]   @relation("StageDefaultAssignee")
   callsLogged        CallLog[]         @relation("CallsLogged")
   messagesSent       LeadMessage[]     @relation("MessagesSent")
   leadNotes          LeadNote[]        @relation("LeadNotesAuthored")
   stageChanges       LeadStageChange[] @relation("StageChangesLogged")
   quotationsCreated  Quotation[]
+  quotationStatusChanges QuotationStatusChange[]
   meetingsCreated    Meeting[]
   paymentsRecorded   Payment[]
 }
@@ -148,6 +150,13 @@ model Organization {
   /// Free-text description of what the business sells/does, used as AI context
   /// for call scripts and drafted WhatsApp/email messages. Set from Settings.
   businessDescription    String?
+  /// Printed on every quotation PDF footer — payment terms, validity
+  /// wording, whatever this org always states on a quote. Set from Settings.
+  quotationTermsText     String?
+  /// Days from creation a quotation stays valid; shown on the PDF as an
+  /// expiry date ("Valid until …") rather than stored as a fixed date, so
+  /// changing this org-wide only affects quotations created after the change.
+  quotationValidityDays  Int                     @default(15)
   createdAt              DateTime                @default(now())
   memberships            Membership[]
   sources                LeadSource[]
@@ -174,6 +183,10 @@ model Membership {
   userId         String
   organizationId String
   role           MemberRole   @default(MEMBER)
+  /// Free-text function label an admin gives this person (e.g. "Business
+  /// Developer — Demos") — purely descriptive, shown next to their name;
+  /// carries no permission weight of its own (role still does that).
+  title          String?
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   createdAt      DateTime     @default(now())
@@ -317,6 +330,16 @@ model PipelineStage {
   allowQuotation   Boolean             @default(false)
   allowPayment     Boolean             @default(false)
   allowWebhook     Boolean             @default(false)
+  /// Auto-handoff target: the one specific person a lead is reassigned to
+  /// the moment it enters this stage (via moveLeadStage — kanban drag, the
+  /// call-log form, or an admin move, all the same path). Null means no
+  /// auto-assign, stage entry leaves whoever's assigned untouched — this is
+  /// the norm for early stages (New/Attempted) that stay manually assigned
+  /// to a telecaller. Unlike the AssignmentRule feature removed earlier,
+  /// this is never a pool or round-robin — one admin-picked person per
+  /// stage, always the same person until an admin changes it here.
+  defaultAssigneeId String?
+  defaultAssignee   User?               @relation("StageDefaultAssignee", fields: [defaultAssigneeId], references: [id], onDelete: SetNull)
   createdAt        DateTime            @default(now())
   leads            Lead[]
   roles            PipelineStageRole[]
@@ -638,9 +661,17 @@ model BillingWebhookEvent {
   @@index([organizationId, createdAt(sort: Desc)])
 }
 
+/// SENT can move to NEGOTIATION, APPROVED, or DECLINED; NEGOTIATION can
+/// still move to APPROVED or DECLINED. APPROVED/DECLINED are terminal for
+/// this quotation — a changed-their-mind lead gets a new quotation, not a
+/// reopened one. Declining also prompts for a follow-up date on the lead
+/// (src/actions/quotations.ts) so a "no" doesn't just go silent.
 enum QuotationStatus {
   DRAFT
   SENT
+  NEGOTIATION
+  APPROVED
+  DECLINED
 }
 
 /**
@@ -669,8 +700,27 @@ model Quotation {
   createdAt      DateTime        @default(now())
   sentAt         DateTime?
   lines          QuotationLine[]
+  statusChanges  QuotationStatusChange[]
 
   @@index([organizationId, leadId])
+}
+
+/**
+ * One row per status transition (Sent → Negotiation → Approved/Declined,
+ * etc.) — the auditable history of how a quotation actually played out,
+ * shown alongside it rather than only keeping the current status.
+ */
+model QuotationStatusChange {
+  id           String          @id @default(cuid())
+  quotationId  String
+  quotation    Quotation       @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  fromStatus   QuotationStatus
+  toStatus     QuotationStatus
+  changedById  String
+  changedBy    User            @relation(fields: [changedById], references: [id])
+  createdAt    DateTime        @default(now())
+
+  @@index([quotationId, createdAt])
 }
 
 model QuotationLine {

@@ -18,7 +18,8 @@ export default async function DashboardLayout({
 }) {
   const { organization, user, membership } = await requireOrg()
   const isTelecaller = membership.role === "TELECALLER"
-  const dueFollowUps = isTelecaller
+  const isWorker = isTelecaller || membership.role === "MEMBER"
+  const dueFollowUps = isWorker
     ? await getDueFollowUpCount(organization.id, user.id)
     : 0
 
@@ -28,6 +29,7 @@ export default async function DashboardLayout({
         organizationName={organization.name}
         companyType={organization.companyType}
         userName={user.name}
+        userTitle={membership.title}
         role={membership.role}
         dueFollowUps={dueFollowUps}
       />

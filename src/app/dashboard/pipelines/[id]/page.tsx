@@ -4,8 +4,9 @@ import type { Metadata } from "next"
 import { ChevronLeft, LayoutGrid } from "lucide-react"
 import { requireOrg, requireNonTelecaller } from "@/lib/auth"
 import { getPipelineDetail } from "@/lib/queries/pipelines"
+import { getAssignableMembersForOrg } from "@/lib/queries/calls"
 import { PipelineNameControl } from "@/components/pipelines/pipeline-name-control"
-import { StageList } from "@/components/pipelines/stage-list"
+import { PipelineStagesView } from "@/components/pipelines/pipeline-stages-view"
 import { AddStageForm } from "@/components/pipelines/add-stage-form"
 
 export const metadata: Metadata = { title: "Pipeline" }
@@ -20,7 +21,10 @@ export default async function PipelineDetailPage({
   if (membership.role !== "OWNER" && membership.role !== "ADMIN") redirect("/dashboard/leads")
 
   const { id } = await params
-  const pipeline = await getPipelineDetail(organization.id, id)
+  const [pipeline, assignableMembers] = await Promise.all([
+    getPipelineDetail(organization.id, id),
+    getAssignableMembersForOrg(organization.id),
+  ])
   if (!pipeline) notFound()
 
   return (
@@ -55,7 +59,12 @@ export default async function PipelineDetailPage({
         <AddStageForm pipelineId={pipeline.id} />
       </div>
 
-      <StageList pipelineId={pipeline.id} initialStages={pipeline.stages} plan={organization.plan} />
+      <PipelineStagesView
+        pipelineId={pipeline.id}
+        initialStages={pipeline.stages}
+        plan={organization.plan}
+        assignableMembers={assignableMembers.map((m) => ({ id: m.userId, name: m.user.name, title: m.title }))}
+      />
     </div>
   )
 }

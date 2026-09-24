@@ -43,14 +43,20 @@ function toRow(lead: {
     }
 }
 
-/** This is the telecaller's own workspace — everyone else manages leads (stage, assignment) from /dashboard/leads. */
+/**
+ * This is an individual worker's own workspace — Telecaller or Member, both
+ * of whom can be the assignedToId on a lead now (a Member typically via a
+ * stage's auto-handoff, see moveLeadStage). Everyone else manages leads
+ * (stage, assignment) from /dashboard/leads.
+ */
 export default async function CallsQueuePage({
     searchParams,
 }: {
     searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
     const { organization, user, membership } = await requireOrg()
-    if (membership.role !== "TELECALLER") redirect("/dashboard/leads")
+    const isTelecaller = membership.role === "TELECALLER"
+    if (!isTelecaller && membership.role !== "MEMBER") redirect("/dashboard/leads")
 
     const params = await searchParams
     const requestedTab = typeof params.tab === "string" ? params.tab : "new"
@@ -83,9 +89,13 @@ export default async function CallsQueuePage({
     return (
         <div className="space-y-6">
             <div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-900">My Call Queue</h1>
+                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-900">
+                    {isTelecaller ? "My Call Queue" : "My Leads"}
+                </h1>
                 <p className="mt-1 text-xs sm:text-sm text-neutral-600">
-                    New leads first, then follow-ups due — an admin assigns leads to you from the Leads page.
+                    {isTelecaller
+                        ? "New leads first, then follow-ups due — an admin assigns leads to you from the Leads page."
+                        : "Leads handed to you — either an admin assigned them directly, or a stage auto-handed one off to you."}
                 </p>
             </div>
 

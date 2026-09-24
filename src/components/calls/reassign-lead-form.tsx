@@ -11,17 +11,17 @@ const initialState: ActionResult = { ok: false }
 export function ReassignLeadForm({
   leadId,
   currentAssigneeId,
-  telecallers,
+  assignees,
 }: {
   leadId: string
   currentAssigneeId: string | null
-  telecallers: { id: string; name: string }[]
+  assignees: { id: string; name: string; title: string | null }[]
 }) {
   const [, formAction] = useActionState(reassignLead, initialState)
   const formRef = React.useRef<HTMLFormElement>(null)
   const [assignee, setAssignee] = React.useState(currentAssigneeId ?? "")
 
-  if (telecallers.length === 0) return null
+  if (assignees.length === 0) return null
 
   return (
     <form ref={formRef} action={formAction} className="flex items-center gap-2">
@@ -38,9 +38,10 @@ export function ReassignLeadForm({
           <SelectValue placeholder="Assign to..." />
         </SelectTrigger>
         <SelectContent>
-          {telecallers.map((t) => (
-            <SelectItem key={t.id} value={t.id}>
-              {t.name}
+          {assignees.map((a) => (
+            <SelectItem key={a.id} value={a.id}>
+              {a.name}
+              {a.title ? ` — ${a.title}` : ""}
             </SelectItem>
           ))}
         </SelectContent>

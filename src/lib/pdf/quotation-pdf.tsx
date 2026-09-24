@@ -36,6 +36,9 @@ export type QuotationPdfData = {
   number: string
   organizationName: string
   createdAt: Date
+  validUntil: Date | null
+  /// Org-wide payment/validity wording set from Settings — printed verbatim in the footer.
+  termsText: string | null
   leadName: string | null
   leadEmail: string | null
   leadPhone: string | null
@@ -73,6 +76,7 @@ function QuotationDocument({ data }: { data: QuotationPdfData }) {
             <Text style={styles.title}>QUOTATION</Text>
             <Text style={styles.meta}>{data.number}</Text>
             <Text style={styles.meta}>{data.createdAt.toLocaleDateString()}</Text>
+            {data.validUntil && <Text style={styles.meta}>Valid until {data.validUntil.toLocaleDateString()}</Text>}
           </View>
         </View>
 
@@ -127,6 +131,13 @@ function QuotationDocument({ data }: { data: QuotationPdfData }) {
           <View style={styles.notes}>
             <Text style={styles.label}>Notes</Text>
             <Text>{data.notes}</Text>
+          </View>
+        )}
+
+        {data.termsText && (
+          <View style={styles.notes}>
+            <Text style={styles.label}>Terms</Text>
+            <Text>{data.termsText}</Text>
           </View>
         )}
       </Page>

@@ -8,6 +8,7 @@ import { stageAllows } from "@/lib/stage"
 import { renderQuotationPdf } from "@/lib/pdf/quotation-pdf"
 import { sendLeadEmail } from "@/lib/mailer"
 import type { ActionResult } from "@/actions/auth"
+import type { QuotationStatus } from "@prisma/client"
 
 /** Same "who may work this lead" rule as logCall/sendEmailToLead: the assigned telecaller, or an org manager. */
 async function getOwnedLead(organizationId: string, leadId: string, userId: string, role: string) {
@@ -99,7 +100,7 @@ async function loadQuotationForPdf(organizationId: string, quotationId: string) 
     include: {
       lines: { orderBy: { position: "asc" } },
       lead: { select: { name: true, email: true, phone: true } },
-      organization: { select: { name: true } },
+      organization: { select: { name: true, quotationTermsText: true, quotationValidityDays: true } },
     },
   })
   if (!quotation) return null
@@ -110,7 +111,8 @@ async function loadQuotationForPdf(organizationId: string, quotationId: string) 
       number: quotation.number,
       organizationName: quotation.organization.name,
       createdAt: quotation.createdAt,
-      currency: quotation.currency,
+      validUntil: new Date(quotation.createdAt.getTime() + quotation.organization.quotationValidityDays * 24 * 60 * 60 * 1000),
+      termsText: quotation.organization.quotationTermsText,
       leadName: quotation.lead.name,
       leadEmail: quotation.lead.email,
       leadPhone: quotation.lead.phone,
@@ -169,4 +171,63 @@ export async function sendQuotationEmail(quotationId: string): Promise<SendQuota
     ok: true,
     data: { status: result.ok ? "SENT" : "QUEUED", providerMessage: result.ok ? undefined : result.message },
   }
+}
+
+const VALID_TRANSITIONS: Record<QuotationStatus, QuotationStatus[]> = {
+  DRAFT: [],
+  SENT: ["NEGOTIATION", "APPROVED", "DECLINED"],
+  NEGOTIATION: ["APPROVED", "DECLINED"],
+  APPROVED: [],
+  DECLINED: [],
+}
+
+const setStatusSchema = z.object({
+  quotationId: z.string().min(1),
+  status: z.enum(["NEGOTIATION", "APPROVED", "DECLINED"]),
+  followUpAt: z.string().optional(),
+})
+
+export type SetQuotationStatusResult = ActionResult<{ status: QuotationStatus }>
+
+/**
+ * Moves a quotation through Sent → Negotiation → Approved/Declined (never
+ * reopened once Approved/Declined — a changed-their-mind lead gets a new
+ * quotation). Every transition is logged to QuotationStatusChange, so the
+ * quotation panel can show a full history, not just the current status.
+ * Declining requires a follow-up date — a "no" schedules the next attempt
+ * on this lead rather than going silent.
+ */
+export async function setQuotationStatus(input: z.input<typeof setStatusSchema>): Promise<SetQuotationStatusResult> {
+  const { organization, user, membership } = await requireOrg()
+
+  const parsed = setStatusSchema.safeParse(input)
+  if (!parsed.success) return { ok: false, message: "Invalid request" }
+
+  const quotation = await prisma.quotation.findFirst({ where: { id: parsed.data.quotationId, organizationId: organization.id } })
+  if (!quotation) return { ok: false, message: "Quotation not found" }
+
+  const lead = await getOwnedLead(organization.id, quotation.leadId, user.id, membership.role)
+  if (!lead) return { ok: false, message: "Not authorized" }
+
+  if (!VALID_TRANSITIONS[quotation.status].includes(parsed.data.status)) {
+    return { ok: false, message: `A ${quotation.status.toLowerCase()} quotation can't move to ${parsed.data.status.toLowerCase()}` }
+  }
+
+  let followUpAt: Date | null = null
+  if (parsed.data.status === "DECLINED") {
+    if (!parsed.data.followUpAt) return { ok: false, message: "Pick a follow-up date so this lead doesn't go silent" }
+    followUpAt = new Date(parsed.data.followUpAt)
+    if (Number.isNaN(followUpAt.getTime())) return { ok: false, message: "Invalid follow-up date" }
+  }
+
+  await prisma.$transaction([
+    prisma.quotation.update({ where: { id: quotation.id }, data: { status: parsed.data.status } }),
+    prisma.quotationStatusChange.create({
+      data: { quotationId: quotation.id, fromStatus: quotation.status, toStatus: parsed.data.status, changedById: user.id },
+    }),
+    ...(followUpAt ? [prisma.lead.update({ where: { id: lead.id }, data: { nextFollowUpAt: followUpAt } })] : []),
+  ])
+
+  revalidatePath(`/dashboard/calls/${lead.id}`)
+  return { ok: true, data: { status: parsed.data.status } }
 }

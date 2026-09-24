@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { toast } from "sonner"
+import { format } from "date-fns"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
@@ -14,26 +15,48 @@ import {
 } from "@/actions/calls"
 import { MessageCircle, Mail, Sparkles, Loader2, Send } from "lucide-react"
 
+export type MessageHistoryItem = {
+  id: string
+  channel: "WHATSAPP" | "EMAIL"
+  status: "SENT" | "QUEUED" | "FAILED"
+  subject: string | null
+  body: string
+  createdAt: Date
+  sentBy: { name: string }
+}
+
 export function MessageLeadPanel({
   leadId,
   hasPhone,
   hasEmail,
   allowWhatsApp = true,
   allowEmail = true,
+  messages = [],
 }: {
   leadId: string
   hasPhone: boolean
   hasEmail: boolean
   allowWhatsApp?: boolean
   allowEmail?: boolean
+  messages?: MessageHistoryItem[]
 }) {
   type Tab = { value: string; label: string; icon: typeof MessageCircle; node: React.ReactNode }
   const tabs: Tab[] = []
   if (allowWhatsApp) {
-    tabs.push({ value: "whatsapp", label: "WhatsApp", icon: MessageCircle, node: <WhatsAppComposer leadId={leadId} hasPhone={hasPhone} /> })
+    tabs.push({
+      value: "whatsapp",
+      label: "WhatsApp",
+      icon: MessageCircle,
+      node: <WhatsAppComposer leadId={leadId} hasPhone={hasPhone} history={messages.filter((m) => m.channel === "WHATSAPP")} />,
+    })
   }
   if (allowEmail) {
-    tabs.push({ value: "email", label: "Email", icon: Mail, node: <EmailComposer leadId={leadId} hasEmail={hasEmail} /> })
+    tabs.push({
+      value: "email",
+      label: "Email",
+      icon: Mail,
+      node: <EmailComposer leadId={leadId} hasEmail={hasEmail} history={messages.filter((m) => m.channel === "EMAIL")} />,
+    })
   }
 
   return (
@@ -61,7 +84,41 @@ export function MessageLeadPanel({
   )
 }
 
-function WhatsAppComposer({ leadId, hasPhone }: { leadId: string; hasPhone: boolean }) {
+const STATUS_LABEL: Record<MessageHistoryItem["status"], { text: string; className: string }> = {
+  SENT: { text: "Sent", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
+  QUEUED: { text: "Queued", className: "border-amber-200 bg-amber-50 text-amber-800" },
+  FAILED: { text: "Failed", className: "border-red-200 bg-red-50 text-red-700" },
+}
+
+/** Every past message on this channel, oldest first — so the newest sits right above the compose box, chat-style. Nobody has to guess what was already said last time this lead was opened. */
+function MessageHistoryList({ history }: { history: MessageHistoryItem[] }) {
+  if (history.length === 0) {
+    return <p className="text-[11px] text-neutral-400">No messages sent on this channel yet.</p>
+  }
+  const ordered = [...history].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+  return (
+    <div className="max-h-56 space-y-2 overflow-y-auto rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-3">
+      {ordered.map((m) => {
+        const status = STATUS_LABEL[m.status]
+        return (
+          <div key={m.id} className="rounded-lg border border-[#ECE9E2] bg-white p-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-neutral-800">{m.sentBy.name}</span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className={`rounded-md border px-1.5 py-0.5 text-[9px] font-medium ${status.className}`}>{status.text}</span>
+                <span className="text-[10px] font-mono text-neutral-400">{format(m.createdAt, "MMM d, h:mm a")}</span>
+              </div>
+            </div>
+            {m.subject && <p className="mt-1 text-xs font-semibold text-neutral-900">{m.subject}</p>}
+            <p className="mt-1 text-xs text-neutral-700 whitespace-pre-wrap">{m.body}</p>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function WhatsAppComposer({ leadId, hasPhone, history }: { leadId: string; hasPhone: boolean; history: MessageHistoryItem[] }) {
   const [body, setBody] = React.useState("")
   const [drafting, startDrafting] = React.useTransition()
   const [sending, startSending] = React.useTransition()
@@ -72,6 +129,7 @@ function WhatsAppComposer({ leadId, hasPhone }: { leadId: string; hasPhone: bool
 
   return (
     <div className="space-y-3">
+      <MessageHistoryList history={history} />
       <div className="flex items-center justify-between">
         <span className="text-[11px] text-neutral-500">Drafted for WhatsApp — casual, under 60 words</span>
         <Button
@@ -134,7 +192,7 @@ function WhatsAppComposer({ leadId, hasPhone }: { leadId: string; hasPhone: bool
   )
 }
 
-function EmailComposer({ leadId, hasEmail }: { leadId: string; hasEmail: boolean }) {
+function EmailComposer({ leadId, hasEmail, history }: { leadId: string; hasEmail: boolean; history: MessageHistoryItem[] }) {
   const [subject, setSubject] = React.useState("")
   const [body, setBody] = React.useState("")
   const [drafting, startDrafting] = React.useTransition()
@@ -146,6 +204,7 @@ function EmailComposer({ leadId, hasEmail }: { leadId: string; hasEmail: boolean
 
   return (
     <div className="space-y-3">
+      <MessageHistoryList history={history} />
       <div className="flex items-center justify-between">
         <span className="text-[11px] text-neutral-500">Short professional follow-up</span>
         <Button

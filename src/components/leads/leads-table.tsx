@@ -57,18 +57,18 @@ export type LeadRow = {
 export function LeadsTable({
   leads,
   canReassign,
-  telecallers,
+  assignees,
   campaigns,
 }: {
   leads: LeadRow[]
   canReassign: boolean
-  telecallers: { id: string; name: string }[]
+  assignees: { id: string; name: string; title: string | null }[]
   campaigns: { id: string; name: string }[]
 }) {
   const router = useRouter()
   const [pendingDelete, setPendingDelete] = React.useState<LeadRow | null>(null)
   const [selected, setSelected] = React.useState<Set<string>>(new Set())
-  const [bulkTelecaller, setBulkTelecaller] = React.useState("")
+  const [bulkAssignee, setBulkAssignee] = React.useState("")
   const [bulkPending, setBulkPending] = React.useState(false)
 
   // A prior selection could reference leads no longer on this page (filter/page changed) — drop those silently.
@@ -109,14 +109,14 @@ export function LeadsTable({
   }
 
   async function handleBulkAssign() {
-    if (!bulkTelecaller || selected.size === 0) return
+    if (!bulkAssignee || selected.size === 0) return
     setBulkPending(true)
-    const result = await bulkAssignLeads([...selected], bulkTelecaller)
+    const result = await bulkAssignLeads([...selected], bulkAssignee)
     setBulkPending(false)
     if (result.ok) {
       toast.success(`Assigned ${result.data?.assigned ?? selected.size} lead(s)`)
       setSelected(new Set())
-      setBulkTelecaller("")
+      setBulkAssignee("")
       router.refresh()
     } else {
       toast.error(result.message ?? "Could not assign leads")
@@ -130,21 +130,22 @@ export function LeadsTable({
           <span className="text-xs font-semibold text-neutral-700">
             {selected.size} lead{selected.size === 1 ? "" : "s"} selected
           </span>
-          <Select value={bulkTelecaller} onValueChange={setBulkTelecaller} disabled={bulkPending}>
+          <Select value={bulkAssignee} onValueChange={setBulkAssignee} disabled={bulkPending}>
             <SelectTrigger className="h-9 w-56 rounded-xl border-[#D8D5CD] bg-white text-xs">
-              <SelectValue placeholder="Assign to telecaller…" />
+              <SelectValue placeholder="Assign to…" />
             </SelectTrigger>
             <SelectContent>
-              {telecallers.map((t) => (
-                <SelectItem key={t.id} value={t.id}>
-                  {t.name}
+              {assignees.map((a) => (
+                <SelectItem key={a.id} value={a.id}>
+                  {a.name}
+                  {a.title ? ` — ${a.title}` : ""}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
           <Button
             size="sm"
-            disabled={!bulkTelecaller || bulkPending}
+            disabled={!bulkAssignee || bulkPending}
             onClick={handleBulkAssign}
             className="h-9 rounded-xl bg-neutral-900 text-white hover:bg-neutral-800 text-xs font-semibold"
           >
@@ -221,8 +222,8 @@ export function LeadsTable({
                 <PipelineStageBadge stage={lead.pipelineStage} legacyStage={lead.stage} />
               </TableCell>
               <TableCell>
-                {canReassign && telecallers.length > 0 ? (
-                  <ReassignLeadForm leadId={lead.id} currentAssigneeId={lead.assignedTo?.id ?? null} telecallers={telecallers} />
+                {canReassign && assignees.length > 0 ? (
+                  <ReassignLeadForm leadId={lead.id} currentAssigneeId={lead.assignedTo?.id ?? null} assignees={assignees} />
                 ) : (
                   <span className="text-xs text-neutral-600">
                     {lead.assignedTo?.name ?? <span className="text-neutral-400">Unassigned</span>}

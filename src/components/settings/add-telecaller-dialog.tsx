@@ -13,6 +13,13 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { CopyButton } from "@/components/copy-button"
 import { createTelecaller, type CreateTelecallerResult } from "@/actions/telecallers"
@@ -22,11 +29,13 @@ const initialState: CreateTelecallerResult = { ok: false }
 
 export function AddTelecallerDialog() {
   const [open, setOpen] = React.useState(false)
+  const [role, setRole] = React.useState<"TELECALLER" | "MEMBER">("TELECALLER")
   const [state, formAction, pending] = useActionState(createTelecaller, initialState)
   const formRef = React.useRef<HTMLFormElement>(null)
 
   function close() {
     setOpen(false)
+    setRole("TELECALLER")
     formRef.current?.reset()
   }
 
@@ -37,14 +46,17 @@ export function AddTelecallerDialog() {
         className="rounded-xl bg-neutral-900 text-white hover:bg-neutral-800 shadow-sm text-xs font-semibold h-10 px-4"
       >
         <Plus className="size-3.5 mr-1.5" />
-        Add telecaller
+        Add team member
       </Button>
 
       <Dialog
         open={open}
         onOpenChange={(next) => {
           setOpen(next)
-          if (!next) formRef.current?.reset()
+          if (!next) {
+            setRole("TELECALLER")
+            formRef.current?.reset()
+          }
         }}
       >
         <DialogContent className="rounded-2xl border-[#E2DFD8] bg-white sm:max-w-md">
@@ -54,7 +66,7 @@ export function AddTelecallerDialog() {
                 <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 mb-2 border border-emerald-100">
                   <CheckCircle2 className="size-5" />
                 </div>
-                <DialogTitle className="text-neutral-900">Telecaller added</DialogTitle>
+                <DialogTitle className="text-neutral-900">Team member added</DialogTitle>
                 <DialogDescription className="text-neutral-600">
                   {state.data.emailed
                     ? "Login details were emailed to them."
@@ -85,9 +97,9 @@ export function AddTelecallerDialog() {
           ) : (
             <>
               <DialogHeader>
-                <DialogTitle className="text-neutral-900">Add a telecaller</DialogTitle>
+                <DialogTitle className="text-neutral-900">Add a team member</DialogTitle>
                 <DialogDescription className="text-neutral-600">
-                  They&apos;ll get their own login, scoped to a call queue of assigned leads only.
+                  They&apos;ll get their own login, scoped to a queue of leads assigned to them only.
                 </DialogDescription>
               </DialogHeader>
               <form ref={formRef} action={formAction} className="space-y-4">
@@ -120,6 +132,39 @@ export function AddTelecallerDialog() {
                     <p className="text-[11px] text-red-600">{state.fieldErrors.email[0]}</p>
                   )}
                 </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="tc-role" className="text-xs font-semibold text-neutral-700">
+                      Role
+                    </Label>
+                    <Select value={role} onValueChange={(v) => setRole(v as typeof role)}>
+                      <SelectTrigger id="tc-role" className="h-10 w-full rounded-xl border-[#D8D5CD] bg-white text-sm text-neutral-900">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="TELECALLER">Telecaller</SelectItem>
+                        <SelectItem value="MEMBER">Member</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <input type="hidden" name="role" value={role} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="tc-title" className="text-xs font-semibold text-neutral-700">
+                      Title <span className="font-normal text-neutral-400">(optional)</span>
+                    </Label>
+                    <Input
+                      id="tc-title"
+                      name="title"
+                      placeholder="e.g. Business Developer"
+                      className="h-10 rounded-xl border-[#D8D5CD] bg-white text-sm text-neutral-900"
+                    />
+                  </div>
+                </div>
+                <p className="text-[11px] text-neutral-500">
+                  Title is just a label shown next to their name — it doesn&apos;t change what they can do.
+                  A Telecaller only sees their own call queue; a Member also sees Leads, Sources, and Call
+                  Reports the way any non-admin staff does.
+                </p>
                 <DialogFooter>
                   <Button
                     type="button"
@@ -134,7 +179,7 @@ export function AddTelecallerDialog() {
                     disabled={pending}
                     className="rounded-xl bg-neutral-900 text-white hover:bg-neutral-800 text-xs font-semibold"
                   >
-                    {pending ? <Loader2 className="size-4 animate-spin" /> : "Add telecaller"}
+                    {pending ? <Loader2 className="size-4 animate-spin" /> : "Add team member"}
                   </Button>
                 </DialogFooter>
               </form>

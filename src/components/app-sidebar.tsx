@@ -58,31 +58,49 @@ const TELECALLER_NAV_ITEMS = [
   { href: "/dashboard/calls", label: "My Calls", icon: PhoneCall },
 ]
 
+const MEMBER_LEADS_ITEM = { href: "/dashboard/calls", label: "My Leads", icon: PhoneCall }
+
+const ROLE_LABEL: Record<string, string> = {
+  OWNER: "Owner",
+  ADMIN: "Admin",
+  MEMBER: "Workspace Member",
+  TELECALLER: "Telecaller",
+}
+
 export function AppSidebar({
   organizationName,
   companyType,
   userName,
+  userTitle,
   role,
   dueFollowUps = 0,
 }: {
   organizationName: string
   companyType: string
   userName: string
+  userTitle?: string | null
   role: string
   dueFollowUps?: number
 }) {
   const pathname = usePathname()
   const isTelecaller = role === "TELECALLER"
+  const isMember = role === "MEMBER"
   const canManageTelecallers = role === "OWNER" || role === "ADMIN"
   const NAV_ITEMS = isTelecaller
     ? TELECALLER_NAV_ITEMS
-    : STAFF_NAV_ITEMS.filter(
-        (item) =>
-          canManageTelecallers ||
-          (item.href !== "/dashboard/settings/telecallers" &&
-            item.href !== "/dashboard/campaigns" &&
-            item.href !== "/dashboard/pipelines"),
-      )
+    : (() => {
+        const staff = STAFF_NAV_ITEMS.filter(
+          (item) =>
+            canManageTelecallers ||
+            (item.href !== "/dashboard/settings/telecallers" &&
+              item.href !== "/dashboard/campaigns" &&
+              item.href !== "/dashboard/pipelines"),
+        )
+        // A Member is also an individual worker (see requireOrg's canOperate
+        // logic) — they get their own assigned-leads queue in addition to
+        // the broader read access other Members-only items already give.
+        return isMember ? [MEMBER_LEADS_ITEM, ...staff] : staff
+      })()
 
   return (
     <Sidebar
@@ -174,7 +192,7 @@ export function AppSidebar({
                   {userName}
                 </p>
                 <p className="truncate text-[10px] text-neutral-500">
-                  Workspace Member
+                  {userTitle || ROLE_LABEL[role] || "Workspace Member"}
                 </p>
               </div>
             </button>

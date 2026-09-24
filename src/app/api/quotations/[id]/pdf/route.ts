@@ -17,7 +17,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     include: {
       lines: { orderBy: { position: "asc" } },
       lead: { select: { name: true, email: true, phone: true } },
-      organization: { select: { name: true } },
+      organization: { select: { name: true, quotationTermsText: true, quotationValidityDays: true } },
     },
   })
   if (!quotation) return NextResponse.json({ error: "Not found" }, { status: 404 })
@@ -26,6 +26,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     number: quotation.number,
     organizationName: quotation.organization.name,
     createdAt: quotation.createdAt,
+    validUntil: new Date(quotation.createdAt.getTime() + quotation.organization.quotationValidityDays * 24 * 60 * 60 * 1000),
+    termsText: quotation.organization.quotationTermsText,
     leadName: quotation.lead.name,
     leadEmail: quotation.lead.email,
     leadPhone: quotation.lead.phone,

@@ -102,3 +102,36 @@ export async function changePassword(
 
   return { ok: true }
 }
+
+const quotationSettingsSchema = z.object({
+  quotationTermsText: z.string().trim().max(2000).optional(),
+  quotationValidityDays: z.coerce.number().int().min(1).max(365),
+})
+
+/** Printed on every quotation PDF footer / used to compute its "Valid until" date — see src/lib/pdf/quotation-pdf.tsx. */
+export async function updateQuotationSettings(
+  _prev: unknown,
+  formData: FormData
+): Promise<ActionResult> {
+  const { organization, membership } = await requireOrg()
+  if (membership.role !== "OWNER" && membership.role !== "ADMIN") {
+    return { ok: false, message: "Only owners and admins can edit quotation settings" }
+  }
+
+  const parsed = quotationSettingsSchema.safeParse({
+    quotationTermsText: formData.get("quotationTermsText") || undefined,
+    quotationValidityDays: formData.get("quotationValidityDays") || 15,
+  })
+  if (!parsed.success) return { ok: false, fieldErrors: parsed.error.flatten().fieldErrors }
+
+  await prisma.organization.update({
+    where: { id: organization.id },
+    data: {
+      quotationTermsText: parsed.data.quotationTermsText ?? null,
+      quotationValidityDays: parsed.data.quotationValidityDays,
+    },
+  })
+
+  revalidatePath("/dashboard/settings")
+  return { ok: true }
+}

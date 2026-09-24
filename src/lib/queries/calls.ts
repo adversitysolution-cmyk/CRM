@@ -93,7 +93,10 @@ export async function getLeadCallDetail(
       },
       quotations: {
         orderBy: { createdAt: "desc" },
-        include: { lines: { orderBy: { position: "asc" } } },
+        include: {
+          lines: { orderBy: { position: "asc" } },
+          statusChanges: { orderBy: { createdAt: "asc" }, include: { changedBy: { select: { name: true } } } },
+        },
       },
       meetings: {
         orderBy: { scheduledAt: "desc" },
@@ -114,20 +117,32 @@ export async function getTelecallerById(organizationId: string, telecallerId: st
   })
 }
 
-export async function getTelecallersForOrg(organizationId: string) {
+/**
+ * Everyone a lead can actually be handed to — Telecallers and Members, not
+ * Owner/Admin (they manage the workspace, they don't sit in a personal
+ * queue). Used for the Leads page's assign-to dropdowns and the pipeline
+ * stage's "default owner" picker; includes `title` (the free-text function
+ * label, e.g. "Business Developer") so those pickers can show it. Active
+ * members only — a deactivated person shouldn't be pickable for new work.
+ */
+export async function getAssignableMembersForOrg(organizationId: string) {
   return prisma.membership.findMany({
     relationLoadStrategy: "join",
-    where: { organizationId, role: "TELECALLER" },
+    where: { organizationId, role: { in: ["TELECALLER", "MEMBER"] }, user: { active: true } },
     include: {
-      user: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          active: true,
-          createdAt: true,
-        },
-      },
+      user: { select: { id: true, name: true, email: true, active: true } },
+    },
+    orderBy: { createdAt: "asc" },
+  })
+}
+
+/** Same Telecaller+Member set as getAssignableMembersForOrg, but including inactive ones — for the team management page, which needs to show/reactivate them. */
+export async function getTeamForOrg(organizationId: string) {
+  return prisma.membership.findMany({
+    relationLoadStrategy: "join",
+    where: { organizationId, role: { in: ["TELECALLER", "MEMBER"] } },
+    include: {
+      user: { select: { id: true, name: true, email: true, active: true, createdAt: true } },
     },
     orderBy: { createdAt: "asc" },
   })

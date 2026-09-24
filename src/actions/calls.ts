@@ -222,12 +222,12 @@ export async function reassignLead(
       where: {
         userId: parsed.data.assignedToId,
         organizationId: organization.id,
-        role: "TELECALLER",
+        role: { in: ["TELECALLER", "MEMBER"] },
       },
     }),
   ])
   if (!lead || !telecaller)
-    return { ok: false, message: "Lead or telecaller not found" }
+    return { ok: false, message: "Lead or team member not found" }
 
   await prisma.lead.update({
     where: { id: lead.id },
@@ -247,10 +247,12 @@ const bulkAssignSchema = z.object({
 export type BulkAssignResult = ActionResult<{ assigned: number }>
 
 /**
- * The only way leads get assigned now — an owner/admin filters the leads
- * list down to a set (by pipeline, source, etc.), selects some or all of
- * them, and picks one telecaller for the whole batch. There is no automatic
- * assignment anywhere else in the app.
+ * The only way leads get assigned by hand — an owner/admin filters the
+ * leads list down to a set (by pipeline, source, etc.), selects some or all
+ * of them, and picks one telecaller or member for the whole batch. The only
+ * *other* way a lead's assignment ever changes is moveLeadStage's per-stage
+ * default-owner auto-handoff (src/lib/move-lead-stage.ts) — never a pool or
+ * background rule, just a stage's admin-configured single owner.
  */
 export async function bulkAssignLeads(leadIds: string[], assignedToId: string): Promise<BulkAssignResult> {
   const { organization, membership } = await requireOrg()
@@ -262,9 +264,9 @@ export async function bulkAssignLeads(leadIds: string[], assignedToId: string): 
   if (!parsed.success) return { ok: false, message: "Invalid request" }
 
   const telecaller = await prisma.membership.findFirst({
-    where: { userId: parsed.data.assignedToId, organizationId: organization.id, role: "TELECALLER" },
+    where: { userId: parsed.data.assignedToId, organizationId: organization.id, role: { in: ["TELECALLER", "MEMBER"] } },
   })
-  if (!telecaller) return { ok: false, message: "Telecaller not found" }
+  if (!telecaller) return { ok: false, message: "Team member not found" }
 
   const result = await prisma.lead.updateMany({
     where: { id: { in: parsed.data.leadIds }, organizationId: organization.id },

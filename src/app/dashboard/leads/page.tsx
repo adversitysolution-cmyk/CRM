@@ -5,7 +5,7 @@ import { requireOrg, requireNonTelecaller } from "@/lib/auth"
 import { listLeadsPage } from "@/lib/queries/leads"
 import { listSourcesForOrg } from "@/lib/queries/sources"
 import { listPipelinesForOrg } from "@/lib/queries/pipelines"
-import { getTelecallersForOrg } from "@/lib/queries/calls"
+import { getAssignableMembersForOrg } from "@/lib/queries/calls"
 import { listCampaignsForOrg } from "@/lib/queries/campaigns"
 import { formatInZone } from "@/lib/timezone"
 import { LeadsFilterBar } from "@/components/leads/filter-bar"
@@ -46,11 +46,11 @@ export default async function LeadsPage({
   const filters = { q, source, pipeline, from, to }
   const hasFilters = !!(q || source || pipeline || from || to)
 
-  const [{ leads, total }, sources, pipelines, telecallers, campaigns] = await Promise.all([
+  const [{ leads, total }, sources, pipelines, assignableMembers, campaigns] = await Promise.all([
     listLeadsPage({ organizationId: organization.id, timeZone: organization.timezone, filters, page, pageSize: PAGE_SIZE }),
     listSourcesForOrg(organization.id),
     listPipelinesForOrg(organization.id),
-    canReassign ? getTelecallersForOrg(organization.id) : Promise.resolve([]),
+    canReassign ? getAssignableMembersForOrg(organization.id) : Promise.resolve([]),
     canReassign ? listCampaignsForOrg(organization.id) : Promise.resolve([]),
   ])
 
@@ -131,7 +131,7 @@ export default async function LeadsPage({
             <LeadsTable
               leads={rows}
               canReassign={canReassign}
-              telecallers={telecallers.map((t) => ({ id: t.userId, name: t.user.name }))}
+              assignees={assignableMembers.map((m) => ({ id: m.userId, name: m.user.name, title: m.title }))}
               campaigns={campaigns.map((c) => ({ id: c.id, name: c.name }))}
             />
           </div>

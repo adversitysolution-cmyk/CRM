@@ -32,6 +32,7 @@ export async function getPipelineDetail(organizationId: string, pipelineId: stri
           automationRules: { orderBy: { actionType: "asc" } },
           webhooks: { orderBy: { createdAt: "asc" } },
           roles: { select: { role: true } },
+          defaultAssignee: { select: { id: true, name: true } },
           _count: { select: { leads: true } },
         },
       },
@@ -58,6 +59,7 @@ export async function getPipelineDetail(organizationId: string, pipelineId: stri
       allowPayment: s.allowPayment,
       allowWebhook: s.allowWebhook,
       roles: s.roles.map((r) => r.role),
+      defaultAssignee: s.defaultAssignee,
       leadCount: s._count.leads,
       automationRules: s.automationRules.map((r) => ({
         id: r.id,

@@ -9,7 +9,7 @@ import {
   ChevronLeft,
 } from "lucide-react"
 import { requireOrg } from "@/lib/auth"
-import { getLeadCallDetail, getTelecallersForOrg } from "@/lib/queries/calls"
+import { getLeadCallDetail, getAssignableMembersForOrg } from "@/lib/queries/calls"
 import { stageAllows } from "@/lib/stage"
 import { PipelineStageBadge } from "@/components/calls/pipeline-stage-badge"
 import { LogCallForm } from "@/components/calls/log-call-form"
@@ -41,18 +41,23 @@ export default async function CallLeadPage({
 
   const canManageAll =
     membership.role === "OWNER" || membership.role === "ADMIN"
-  const isTelecaller = membership.role === "TELECALLER"
+  // Telecaller and Member are both "individual worker" roles now — a Member
+  // (e.g. a Business Developer a stage auto-handed a lead to, see
+  // moveLeadStage's defaultAssignee) works their assigned leads exactly like
+  // a Telecaller does. Owner/Admin never work a lead directly.
+  const isWorker = membership.role === "TELECALLER" || membership.role === "MEMBER"
   const isOwnLead = lead.assignedToId === user.id
   if (!canManageAll && !isOwnLead) notFound()
 
-  // Only the assigned telecaller works the lead (calls, messages, logs outcomes).
-  // Owners/admins get a read-only history and can reassign, but don't call/message —
-  // that's the telecaller's job, not something the workspace itself does.
-  const canOperate = isTelecaller && isOwnLead
+  // Only the assigned worker (Telecaller or Member) operates the lead (calls,
+  // messages, logs outcomes). Owners/admins get a read-only history and can
+  // reassign, but don't call/message — that's the assignee's job, not
+  // something the workspace itself does.
+  const canOperate = isWorker && isOwnLead
   const canEdit = canOperate || canManageAll
   const canSeeRawPhone = canManageAll
-  const telecallers = canManageAll
-    ? await getTelecallersForOrg(organization.id)
+  const assignableMembers = canManageAll
+    ? await getAssignableMembersForOrg(organization.id)
     : []
   const dataFields = Object.entries(
     lead.data as Record<string, unknown>,
@@ -64,12 +69,18 @@ export default async function CallLeadPage({
     id: q.id,
     number: q.number,
     status: q.status,
-    currency: q.currency,
     taxRate: q.taxRate ? Number(q.taxRate) : null,
     discount: q.discount ? Number(q.discount) : null,
     notes: q.notes,
     createdAt: q.createdAt,
     lines: q.lines.map((l) => ({ id: l.id, description: l.description, quantity: l.quantity, unitPrice: Number(l.unitPrice) })),
+    statusChanges: q.statusChanges.map((c) => ({
+      id: c.id,
+      fromStatus: c.fromStatus,
+      toStatus: c.toStatus,
+      createdAt: c.createdAt,
+      changedBy: { name: c.changedBy.name },
+    })),
   }))
   const allowMeeting = stageAllows(lead.pipelineStage, "MEETING", organization.plan)
   const allowPayment = stageAllows(lead.pipelineStage, "PAYMENT", organization.plan)
@@ -138,9 +149,10 @@ export default async function CallLeadPage({
           <ReassignLeadForm
             leadId={lead.id}
             currentAssigneeId={lead.assignedToId}
-            telecallers={telecallers.map((t) => ({
-              id: t.userId,
-              name: t.user.name,
+            assignees={assignableMembers.map((m) => ({
+              id: m.userId,
+              name: m.user.name,
+              title: m.title,
             }))}
           />
         )}
@@ -187,6 +199,15 @@ export default async function CallLeadPage({
               hasEmail={Boolean(lead.email)}
               allowWhatsApp={allowWhatsApp}
               allowEmail={allowEmail}
+              messages={lead.messages.map((m) => ({
+                id: m.id,
+                channel: m.channel,
+                status: m.status,
+                subject: m.subject,
+                body: m.body,
+                createdAt: m.createdAt,
+                sentBy: { name: m.sentBy.name },
+              }))}
             />
 
             <QuotationPanel leadId={lead.id} quotations={quotations} allowQuotation={allowQuotation} />

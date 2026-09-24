@@ -311,6 +311,33 @@ export async function setStageRoles(stageId: string, roles: MemberRole[]): Promi
   return { ok: true }
 }
 
+/**
+ * The one specific person a lead auto-hands off to on entering this stage
+ * (moveLeadStage reads this). null clears it — entry then leaves whoever's
+ * assigned untouched, same as any stage that never had one set.
+ */
+export async function setStageDefaultAssignee(stageId: string, userId: string | null): Promise<ActionResult> {
+  const { organization, membership } = await requireOrg()
+  requirePipelineManager(membership.role)
+
+  const stage = await prisma.pipelineStage.findFirst({
+    where: { id: stageId, pipeline: { organizationId: organization.id } },
+  })
+  if (!stage) return { ok: false, message: "Stage not found" }
+
+  if (userId) {
+    const target = await prisma.membership.findFirst({
+      where: { userId, organizationId: organization.id, role: { in: ["TELECALLER", "MEMBER"] } },
+    })
+    if (!target) return { ok: false, message: "Choose a telecaller or member from this workspace" }
+  }
+
+  await prisma.pipelineStage.update({ where: { id: stage.id }, data: { defaultAssigneeId: userId } })
+
+  revalidatePath(`/dashboard/pipelines/${stage.pipelineId}`)
+  return { ok: true }
+}
+
 const deleteStageSchema = z.object({
   stageId: z.string().min(1),
   reassignToStageId: z.string().optional(),

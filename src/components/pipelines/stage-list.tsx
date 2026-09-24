@@ -47,8 +47,10 @@ import {
   setStageFlags,
   setStageFeatureFlags,
   setStageRoles,
+  setStageDefaultAssignee,
   deleteStage,
 } from "@/actions/pipelines"
+import { UserCircle2 } from "lucide-react"
 import { AutomationSettings } from "@/components/pipelines/automation-settings"
 import { planAllows, PLAN_LABEL, minimumPlanFor } from "@/lib/plan"
 import type { AutomationActionType, MemberRole, Plan } from "@prisma/client"
@@ -68,10 +70,13 @@ export type StageRow = {
   allowPayment: boolean
   allowWebhook: boolean
   roles: MemberRole[]
+  defaultAssignee: { id: string; name: string } | null
   automationRules: { id: string; actionType: AutomationActionType; config: { subject?: string; body?: string }; active: boolean }[]
   webhooks: { id: string; url: string; active: boolean }[]
   leadCount: number
 }
+
+export type AssignableMember = { id: string; name: string; title: string | null }
 
 const ROLE_OPTIONS: { value: MemberRole; label: string }[] = [
   { value: "OWNER", label: "Owner" },
@@ -94,7 +99,17 @@ const FEATURE_OPTIONS: {
   { key: "allowWebhook", label: "Webhook", icon: Webhook, feature: "WEBHOOK" },
 ]
 
-export function StageList({ pipelineId, initialStages, plan }: { pipelineId: string; initialStages: StageRow[]; plan: Plan }) {
+export function StageList({
+  pipelineId,
+  initialStages,
+  plan,
+  assignableMembers,
+}: {
+  pipelineId: string
+  initialStages: StageRow[]
+  plan: Plan
+  assignableMembers: AssignableMember[]
+}) {
   const [stages, setStages] = React.useState(initialStages)
   const [reordering, startReorder] = React.useTransition()
   const router = useRouter()
@@ -126,6 +141,7 @@ export function StageList({ pipelineId, initialStages, plan }: { pipelineId: str
           stage={stage}
           allStages={stages}
           plan={plan}
+          assignableMembers={assignableMembers}
           isFirst={index === 0}
           isLast={index === stages.length - 1}
           disabled={reordering}
@@ -141,6 +157,7 @@ function StageRowItem({
   stage,
   allStages,
   plan,
+  assignableMembers,
   isFirst,
   isLast,
   disabled,
@@ -150,6 +167,7 @@ function StageRowItem({
   stage: StageRow
   allStages: StageRow[]
   plan: Plan
+  assignableMembers: AssignableMember[]
   isFirst: boolean
   isLast: boolean
   disabled: boolean
@@ -217,6 +235,17 @@ function StageRowItem({
         router.refresh()
       } else {
         toast.error(result.message ?? "Couldn't update roles")
+      }
+    })
+  }
+
+  function setDefaultAssignee(userId: string) {
+    startTransition(async () => {
+      const result = await setStageDefaultAssignee(stage.id, userId === "none" ? null : userId)
+      if (result.ok) {
+        router.refresh()
+      } else {
+        toast.error(result.message ?? "Couldn't update the default owner")
       }
     })
   }
@@ -403,6 +432,29 @@ function StageRowItem({
                 </label>
               ))}
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <p className="flex items-center gap-1.5 text-[11px] font-semibold text-neutral-500">
+              <UserCircle2 className="size-3" />
+              Default owner — a lead is auto-handed to this one person the moment it enters this stage
+            </p>
+            <Select value={stage.defaultAssignee?.id ?? "none"} onValueChange={setDefaultAssignee} disabled={pending}>
+              <SelectTrigger className="h-9 w-full max-w-72 rounded-lg border-[#D8D5CD] bg-white text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none" className="text-xs text-neutral-500">
+                  No auto-handoff — stays with whoever&apos;s assigned
+                </SelectItem>
+                {assignableMembers.map((m) => (
+                  <SelectItem key={m.id} value={m.id} className="text-xs text-neutral-800">
+                    {m.name}
+                    {m.title ? ` — ${m.title}` : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
 

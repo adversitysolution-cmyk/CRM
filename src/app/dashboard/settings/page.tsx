@@ -1,9 +1,10 @@
 import type { Metadata } from "next"
 import { requireOrg, requireNonTelecaller } from "@/lib/auth"
 import { CompanySettingsForm } from "@/components/settings/company-settings-form"
+import { QuotationSettingsForm } from "@/components/settings/quotation-settings-form"
 import { ProfileSettingsForm } from "@/components/settings/profile-settings-form"
 import { PasswordSettingsForm } from "@/components/settings/password-settings-form"
-import { Building2, User, ShieldCheck } from "lucide-react"
+import { Building2, FileText, User, ShieldCheck } from "lucide-react"
 
 export const metadata: Metadata = { title: "Settings — LeadHub CRM" }
 
@@ -47,6 +48,32 @@ export default async function SettingsPage() {
             companyType={organization.companyType}
             timezone={organization.timezone}
             businessDescription={organization.businessDescription}
+            disabled={!canEditCompany}
+          />
+        </div>
+      </section>
+
+      <div className="border-t border-[#E7E5E0]" />
+
+      {/* Section 1.5: Quotation Settings */}
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-10">
+        <div className="lg:col-span-4 space-y-2">
+          <div className="flex items-center gap-2">
+            <div className="flex size-7 items-center justify-center rounded-lg bg-[#EFECE6] text-neutral-800">
+              <FileText className="size-4" />
+            </div>
+            <h2 className="text-base font-bold text-neutral-900">Quotation Settings</h2>
+          </div>
+          <p className="text-xs sm:text-sm text-neutral-500 leading-relaxed">
+            How your quotations validity and terms print — applies to every quotation created after you save,
+            not existing ones.
+          </p>
+        </div>
+
+        <div className="lg:col-span-8">
+          <QuotationSettingsForm
+            quotationTermsText={organization.quotationTermsText}
+            quotationValidityDays={organization.quotationValidityDays}
             disabled={!canEditCompany}
           />
         </div>
