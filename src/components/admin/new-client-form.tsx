@@ -28,7 +28,17 @@ const PLANS = [
   { value: "ENTERPRISE", label: "Enterprise" },
 ] as const
 
-export function NewClientForm() {
+export function NewClientForm({
+  requestId,
+  defaultOrganizationName,
+  defaultOwnerName,
+  defaultOwnerEmail,
+}: {
+  requestId?: string
+  defaultOrganizationName?: string
+  defaultOwnerName?: string
+  defaultOwnerEmail?: string
+} = {}) {
   const [state, formAction, pending] = useActionState(adminCreateOrganization, initialState)
   const [timezone, setTimezone] = useState("UTC")
   const router = useRouter()
@@ -54,6 +64,7 @@ export function NewClientForm() {
 
   return (
     <form action={formAction} className="space-y-4 rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
+      {requestId && <input type="hidden" name="requestId" value={requestId} />}
       {!state.ok && state.message && (
         <Alert variant="destructive" className="border-rose-200 bg-rose-50 text-rose-800 text-xs">
           <AlertDescription>{state.message}</AlertDescription>
@@ -68,6 +79,7 @@ export function NewClientForm() {
           id="organizationName"
           name="organizationName"
           placeholder="e.g. Arete Manufacturing"
+          defaultValue={defaultOrganizationName}
           minLength={2}
           maxLength={80}
           required
@@ -141,6 +153,7 @@ export function NewClientForm() {
             id="ownerName"
             name="ownerName"
             placeholder="Full name"
+            defaultValue={defaultOwnerName}
             required
             className="h-10 rounded-xl border-[#D8D5CD] bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
           />
@@ -158,6 +171,7 @@ export function NewClientForm() {
             name="ownerEmail"
             type="email"
             placeholder="owner@company.com"
+            defaultValue={defaultOwnerEmail}
             required
             className="h-10 rounded-xl border-[#D8D5CD] bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
           />

@@ -3,7 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { LayoutDashboard, Building2, ShieldCheck } from "lucide-react"
+import { LayoutDashboard, Building2, PhoneIncoming, ShieldCheck } from "lucide-react"
 import {
   Sidebar,
   SidebarContent,
@@ -22,6 +22,7 @@ import { adminLogOut } from "@/actions/admin"
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
+  { href: "/admin/requests", label: "Requests", icon: PhoneIncoming },
   { href: "/admin/clients", label: "Clients", icon: Building2 },
 ]
 

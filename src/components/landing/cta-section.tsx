@@ -29,8 +29,8 @@ export function CtaSection() {
               size="lg"
               className="w-full sm:w-auto h-12 rounded-xl bg-neutral-900 px-8 text-sm font-semibold text-white shadow-sm transition-all hover:bg-neutral-800 hover:shadow-md"
             >
-              <Link href="/signup">
-                <span>Create Your Sales Workspace Free</span>
+              <Link href="/request-callback">
+                <span>Request a Callback</span>
                 <ArrowRight className="ml-2 size-4" />
               </Link>
             </Button>

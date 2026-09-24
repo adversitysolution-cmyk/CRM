@@ -13,41 +13,6 @@ export type ActionResult<T = undefined> =
   | { ok: true; data?: T }
   | { ok: false; message?: string; fieldErrors?: Record<string, string[]> }
 
-const signUpSchema = z.object({
-  name: z.string().trim().min(1, "Name is required").max(120),
-  email: z.string().trim().toLowerCase().email("Enter a valid email"),
-  password: z.string().min(10, "Password must be at least 10 characters"),
-})
-
-export async function signUp(_prev: unknown, formData: FormData): Promise<ActionResult> {
-  const parsed = signUpSchema.safeParse({
-    name: formData.get("name"),
-    email: formData.get("email"),
-    password: formData.get("password"),
-  })
-  if (!parsed.success) {
-    return { ok: false, fieldErrors: parsed.error.flatten().fieldErrors }
-  }
-
-  const hdrs = await headers()
-  const ip = hdrs.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown"
-  const limited = rateLimit(`signup:${ip}`, RATE_LIMITS.signup.limit, RATE_LIMITS.signup.windowMs)
-  if (!limited.allowed) {
-    return { ok: false, message: "Too many signups from this network. Try again later." }
-  }
-
-  const { name, email, password } = parsed.data
-  const existing = await prisma.user.findUnique({ where: { email } })
-  if (existing) {
-    return { ok: false, fieldErrors: { email: ["An account with this email already exists"] } }
-  }
-
-  const passwordHash = await hashPassword(password)
-  const user = await prisma.user.create({ data: { name, email, passwordHash } })
-  await createSession(user.id)
-  redirect("/onboarding")
-}
-
 const logInSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
   password: z.string().min(1),

@@ -3,7 +3,17 @@ import { NewClientForm } from "@/components/admin/new-client-form"
 
 export const metadata: Metadata = { title: "New Client — LeadHub Admin" }
 
-export default function AdminNewClientPage() {
+export default async function AdminNewClientPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+  const params = await searchParams
+  const requestId = typeof params.requestId === "string" ? params.requestId : undefined
+  const name = typeof params.name === "string" ? params.name : undefined
+  const email = typeof params.email === "string" ? params.email : undefined
+  const company = typeof params.company === "string" ? params.company : undefined
+
   return (
     <div className="space-y-6 max-w-xl">
       <div>
@@ -14,7 +24,12 @@ export default function AdminNewClientPage() {
         </p>
       </div>
 
-      <NewClientForm />
+      <NewClientForm
+        requestId={requestId}
+        defaultOrganizationName={company}
+        defaultOwnerName={name}
+        defaultOwnerEmail={email}
+      />
     </div>
   )
 }

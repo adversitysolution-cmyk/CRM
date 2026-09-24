@@ -33,6 +33,13 @@ enum AdminAction {
   ORG_PLAN_CHANGED
 }
 
+enum CallbackRequestStatus {
+  NEW
+  CONTACTED
+  CONVERTED
+  DECLINED
+}
+
 enum Plan {
   BASIC
   PRO
@@ -159,6 +166,7 @@ model Organization {
   meetings               Meeting[]
   payments               Payment[]
   billingWebhookEvents   BillingWebhookEvent[]
+  callbackRequests       CallbackRequest[]
 }
 
 model Membership {
@@ -507,6 +515,29 @@ model AdminAuditLog {
   @@index([createdAt])
 }
 
+/**
+ * A visitor asking to be called back from the public "Request a callback"
+ * page (src/app/(auth)/request-callback) — there is no self-service signup
+ * any more. A super admin works these from /admin/requests and, once a plan
+ * is agreed on the call, uses "Create client from this" to actually
+ * provision the org via adminCreateOrganization, which sets convertedOrgId
+ * and flips status to CONVERTED.
+ */
+model CallbackRequest {
+  id             String                @id @default(cuid())
+  name           String
+  email          String
+  phone          String?
+  companyName    String?
+  message        String?
+  status         CallbackRequestStatus @default(NEW)
+  convertedOrgId String?
+  convertedOrg   Organization?         @relation(fields: [convertedOrgId], references: [id], onDelete: SetNull)
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  @@index([status, createdAt(sort: Desc)])
+}
 
 /**
  * Auto-sends an email or WhatsApp message when a lead enters this stage.

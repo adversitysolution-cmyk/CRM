@@ -76,8 +76,8 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/signup" className="hover:text-neutral-950 transition-colors">
-                  Register
+                <Link href="/request-callback" className="hover:text-neutral-950 transition-colors">
+                  Request a Callback
                 </Link>
               </li>
             </ul>

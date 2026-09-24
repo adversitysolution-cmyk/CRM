@@ -44,8 +44,8 @@ export function Hero() {
               size="lg"
               className="w-full sm:w-auto h-11 rounded-xl bg-neutral-900 px-7 text-sm font-semibold text-white shadow-sm transition-all hover:bg-neutral-800 hover:shadow-md"
             >
-              <Link href="/signup">
-                <span>Start Closing Leads Free</span>
+              <Link href="/request-callback">
+                <span>Request a Callback</span>
                 <ArrowRight className="ml-2 size-4" />
               </Link>
             </Button>

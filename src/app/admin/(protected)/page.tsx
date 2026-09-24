@@ -9,6 +9,7 @@ import {
   Gauge,
   LogIn,
   UserPlus,
+  PhoneIncoming,
   ArrowRight,
   Trash2,
 } from "lucide-react"
@@ -69,8 +70,26 @@ export default async function AdminOverviewPage() {
           icon={LogIn}
           hint={`${stats.failedLoginsToday} failed attempts in the same window`}
         />
-        <AdminStatCard label="New signups (24h)" value={stats.signupsToday} icon={UserPlus} />
+        <AdminStatCard label="New accounts (24h)" value={stats.signupsToday} icon={UserPlus} />
       </div>
+
+      <Link
+        href="/admin/requests"
+        className="block rounded-2xl border border-[#E2DFD8] bg-white p-4 shadow-2xs transition-colors hover:bg-[#FAF8F5]"
+      >
+        <div className="flex items-center gap-3">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#F4F1EB] text-neutral-700">
+            <PhoneIncoming className="size-4" />
+          </div>
+          <div className="flex-1">
+            <p className="text-sm font-bold text-neutral-900">
+              {stats.pendingRequests} pending callback request{stats.pendingRequests === 1 ? "" : "s"}
+            </p>
+            <p className="text-xs text-neutral-500">People who asked to be called back and haven&apos;t been converted yet</p>
+          </div>
+          <ArrowRight className="size-4 text-neutral-400" />
+        </div>
+      </Link>
 
       <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
         <div className="mb-4">

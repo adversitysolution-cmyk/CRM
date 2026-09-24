@@ -39,8 +39,8 @@ export default function LoginPage() {
 
         <div className="mt-6 pt-5 border-t border-[#ECE9E2] text-center text-xs text-neutral-600">
           New to LeadHub?{" "}
-          <Link href="/signup" className="font-semibold text-neutral-900 underline underline-offset-4 hover:text-indigo-600 transition-colors">
-            Create an account
+          <Link href="/request-callback" className="font-semibold text-neutral-900 underline underline-offset-4 hover:text-indigo-600 transition-colors">
+            Request a callback
           </Link>
         </div>
       </div>

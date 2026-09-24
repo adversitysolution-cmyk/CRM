@@ -17,6 +17,7 @@ type PlatformStatsRow = {
   logins_today: number
   failed_logins_today: number
   signups_today: number
+  pending_requests: number
 }
 
 /**
@@ -47,7 +48,8 @@ export async function getPlatformStats() {
         (SELECT avg("latencyMs")::float FROM "ApiRequestLog" WHERE "createdAt" >= ${last7Start}) AS avg_latency_ms,
         (SELECT count(*)::int FROM "LoginEvent" WHERE "createdAt" >= ${todayStart} AND success = true) AS logins_today,
         (SELECT count(*)::int FROM "LoginEvent" WHERE "createdAt" >= ${todayStart} AND success = false) AS failed_logins_today,
-        (SELECT count(*)::int FROM "User" WHERE "createdAt" >= ${todayStart}) AS signups_today
+        (SELECT count(*)::int FROM "User" WHERE "createdAt" >= ${todayStart}) AS signups_today,
+        (SELECT count(*)::int FROM "CallbackRequest" WHERE status = 'NEW') AS pending_requests
     `,
     prisma.adminAuditLog.findMany({ orderBy: { createdAt: "desc" }, take: 5 }),
   ])
@@ -68,6 +70,7 @@ export async function getPlatformStats() {
     loginsToday: row.logins_today,
     failedLoginsToday: row.failed_logins_today,
     signupsToday: row.signups_today,
+    pendingRequests: row.pending_requests,
     recentDeletions,
   }
 }
@@ -222,4 +225,11 @@ async function getOrgApiCallsPerDay(organizationId: string, days: number) {
   }
 
   return [...counts.entries()].map(([date, count]) => ({ date, count }))
+}
+
+export async function listCallbackRequests() {
+  return prisma.callbackRequest.findMany({
+    orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+    include: { convertedOrg: { select: { id: true, name: true } } },
+  })
 }

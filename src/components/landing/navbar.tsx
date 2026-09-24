@@ -66,8 +66,8 @@ export function Navbar() {
             asChild
             className="rounded-xl bg-neutral-900 px-5 text-sm font-medium text-white shadow-sm transition-all hover:bg-neutral-800 hover:shadow-md"
           >
-            <Link href="/signup">
-              <span>Get started free</span>
+            <Link href="/request-callback">
+              <span>Request a callback</span>
               <ArrowRight className="ml-1.5 size-3.5" />
             </Link>
           </Button>
@@ -126,7 +126,7 @@ export function Navbar() {
                 Sign in
               </Link>
               <Button asChild className="w-full rounded-xl bg-neutral-900 text-white hover:bg-neutral-800">
-                <Link href="/signup">Get started free</Link>
+                <Link href="/request-callback">Request a callback</Link>
               </Button>
             </div>
           </div>

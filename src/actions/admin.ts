@@ -136,14 +136,19 @@ const createClientSchema = z.object({
   ownerName: z.string().trim().min(1, "Owner name is required").max(120),
   ownerEmail: z.string().trim().toLowerCase().email("Enter a valid email"),
   plan: z.enum(["BASIC", "PRO", "ENTERPRISE"]),
+  requestId: z.string().trim().min(1).optional(),
 })
 
 /**
  * Onboards a new paying client: creates their Organization + owner User in
  * one transaction, emails the owner a temporary password (they're forced to
  * change it on first login via User.mustChangePassword), and logs the action
- * for the platform audit trail. This is the only way an org gets created
- * outside of self-signup.
+ * for the platform audit trail. This is the only way an org ever gets
+ * created — there is no self-signup any more, only the "Request a callback"
+ * form (CallbackRequest) which a super admin turns into a real client here.
+ * When requestId is set (came from /admin/requests's "Create client from
+ * this"), that request is marked CONVERTED and linked to the new org in the
+ * same transaction.
  */
 export async function adminCreateOrganization(
   _prev: unknown,
@@ -158,12 +163,13 @@ export async function adminCreateOrganization(
     ownerName: formData.get("ownerName"),
     ownerEmail: formData.get("ownerEmail"),
     plan: formData.get("plan"),
+    requestId: formData.get("requestId") || undefined,
   })
   if (!parsed.success) {
     return { ok: false, fieldErrors: parsed.error.flatten().fieldErrors }
   }
 
-  const { organizationName, companyType, timezone, ownerName, ownerEmail, plan } = parsed.data
+  const { organizationName, companyType, timezone, ownerName, ownerEmail, plan, requestId } = parsed.data
 
   const existing = await prisma.user.findUnique({ where: { email: ownerEmail } })
   if (existing) {
@@ -184,6 +190,12 @@ export async function adminCreateOrganization(
       data: { userId: user.id, organizationId: organization.id, role: "OWNER" },
     })
     await ensureDefaultPipeline(tx, organization.id)
+    if (requestId) {
+      await tx.callbackRequest.updateMany({
+        where: { id: requestId },
+        data: { status: "CONVERTED", convertedOrgId: organization.id },
+      })
+    }
     await tx.adminAuditLog.create({
       data: {
         adminUserId: admin.id,
@@ -207,6 +219,7 @@ export async function adminCreateOrganization(
 
   revalidatePath("/admin/clients")
   revalidatePath("/admin")
+  if (requestId) revalidatePath("/admin/requests")
 
   if (!emailResult.ok) {
     // Org is created either way — surface the credentials so the admin can hand them over manually.
