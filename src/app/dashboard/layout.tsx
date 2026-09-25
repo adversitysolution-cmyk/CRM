@@ -17,7 +17,7 @@ export default async function DashboardLayout({
   children: React.ReactNode
 }) {
   const { organization, user, membership } = await requireOrg()
-  const isTelecaller = membership.role === "TELECALLER"
+  const isTelecaller = membership.role === "TELECALLER" || membership.role === "MEMBER"
   const isWorker = isTelecaller || membership.role === "MEMBER"
   const dueFollowUps = isWorker
     ? await getDueFollowUpCount(organization.id, user.id)

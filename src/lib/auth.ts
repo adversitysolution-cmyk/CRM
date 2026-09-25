@@ -41,11 +41,11 @@ export async function requireOrg() {
 }
 
 /**
- * Telecallers only get the call-center workspace, not the full dashboard.
+ * Individual workers only get their personal dashboard and assigned-leads queue.
  * Call this at the top of every dashboard page that isn't under /dashboard/calls.
  */
 export function requireNonTelecaller(membership: { role: string }) {
-  if (membership.role === "TELECALLER") redirect("/dashboard/calls")
+  if (membership.role === "TELECALLER" || membership.role === "MEMBER") redirect("/dashboard")
 }
 
 /** Same as requireOrg but returns null instead of redirecting (for API routes). */

@@ -66,18 +66,13 @@ export function PipelineFlowDiagram({ stages }: { stages: StageRow[] }) {
             </div>
 
             <div className="mt-3 border-t border-[#ECE9E2] pt-2">
-              <p className="text-[9px] font-semibold uppercase tracking-wide text-neutral-400">Default owner</p>
+              <p className="text-[9px] font-semibold uppercase tracking-wide text-neutral-400">Handled by</p>
               <p className="text-[11px] font-medium text-neutral-700">
-                {stage.defaultAssignee ? stage.defaultAssignee.name : <span className="text-neutral-400">Manual only</span>}
+                {stage.handlerType === "TEAM"
+                  ? stage.handlerTeam?.name ?? "Team not set"
+                  : stage.handlerType === "TELECALLER" ? "Telecaller" : "Current owner"}
               </p>
             </div>
-
-            {stage.roles.length > 0 && (
-              <div className="mt-2">
-                <p className="text-[9px] font-semibold uppercase tracking-wide text-neutral-400">Who can move in</p>
-                <p className="text-[11px] font-medium text-neutral-700">{stage.roles.join(", ")}</p>
-              </div>
-            )}
           </div>
 
           {i < stages.length - 1 && (

@@ -65,7 +65,7 @@ export async function logIn(_prev: unknown, formData: FormData): Promise<ActionR
 
   const membership = await prisma.membership.findFirst({ where: { userId: user.id } })
   if (!membership) redirect("/onboarding")
-  redirect(membership.role === "TELECALLER" ? "/dashboard/calls" : "/dashboard")
+  redirect("/dashboard")
 }
 
 const setPasswordSchema = z
@@ -108,7 +108,7 @@ export async function completeForcedPasswordChange(
 
   const membership = await prisma.membership.findFirst({ where: { userId: user.id } })
   if (!membership) redirect("/onboarding")
-  redirect(membership.role === "TELECALLER" ? "/dashboard/calls" : "/dashboard")
+  redirect("/dashboard")
 }
 
 export async function logOut() {

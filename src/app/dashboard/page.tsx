@@ -1,7 +1,8 @@
 import Link from "next/link"
 import type { Metadata } from "next"
-import { CheckCircle2, Radio, Users, TrendingUp, CalendarDays, Plus, ArrowRight } from "lucide-react"
-import { requireOrg, requireNonTelecaller } from "@/lib/auth"
+import { CheckCircle2, Radio, Users, TrendingUp, CalendarDays, Plus, ArrowRight, PhoneCall } from "lucide-react"
+import { requireOrg } from "@/lib/auth"
+import { prisma } from "@/lib/db"
 import { getOverviewStats, getLeadsPerDay, getLeadsBySource, getRecentLeads } from "@/lib/queries/stats"
 import { StatCard } from "@/components/stat-card"
 import { Button } from "@/components/ui/button"
@@ -13,7 +14,25 @@ export const metadata: Metadata = { title: "Overview — LeadHub CRM" }
 
 export default async function DashboardOverviewPage() {
   const { organization, membership } = await requireOrg()
-  requireNonTelecaller(membership)
+  if (membership.role === "TELECALLER" || membership.role === "MEMBER") {
+    const since = new Date(); since.setHours(0, 0, 0, 0)
+    const [open, due, movesToday, callsToday, recent] = await Promise.all([
+      prisma.lead.count({ where: { organizationId: organization.id, assignedToId: membership.userId, pipelineStage: { isWonStage: false, isLostStage: false } } }),
+      prisma.lead.count({ where: { organizationId: organization.id, assignedToId: membership.userId, nextFollowUpAt: { lte: new Date() }, pipelineStage: { isWonStage: false, isLostStage: false } } }),
+      prisma.leadStageChange.count({ where: { organizationId: organization.id, changedById: membership.userId, createdAt: { gte: since } } }),
+      prisma.callLog.count({ where: { organizationId: organization.id, calledById: membership.userId, createdAt: { gte: since } } }),
+      prisma.leadStageChange.findMany({ where: { organizationId: organization.id, changedById: membership.userId }, include: { lead: { select: { id: true, name: true } } }, orderBy: { createdAt: "desc" }, take: 6 }),
+    ])
+    return <div className="space-y-6">
+      <div><h1 className="text-2xl font-extrabold tracking-tight text-neutral-900">My Dashboard</h1><p className="mt-1 text-sm text-neutral-600">Your current workload and completed handoffs.</p></div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard label="Open leads" value={open} icon={Users} /><StatCard label="Due follow-ups" value={due} icon={CalendarDays} /><StatCard label="Stage moves today" value={movesToday} icon={CheckCircle2} /><StatCard label="Calls today" value={callsToday} icon={PhoneCall} />
+      </div>
+      <div className="rounded-2xl border border-[#E2DFD8] bg-white p-5 shadow-2xs"><div className="mb-4 flex items-center justify-between"><div><h2 className="font-bold text-neutral-900">Recent activity</h2><p className="text-xs text-neutral-500">Completed work remains here after ownership moves to the next person.</p></div><Button asChild variant="outline" size="sm"><Link href="/dashboard/calls">Open my leads</Link></Button></div>
+        <div className="space-y-2">{recent.map((item) => <div key={item.id} className="flex items-center justify-between rounded-xl border border-[#ECE9E2] px-3 py-2 text-xs"><span><strong>{item.lead.name ?? "Unnamed lead"}</strong> moved to {item.toStageName}{item.toAssigneeName ? ` · handed to ${item.toAssigneeName}` : ""}</span><span className="text-neutral-400">{formatInZone(item.createdAt, organization.timezone)}</span></div>)}{recent.length === 0 && <p className="py-6 text-center text-xs text-neutral-500">No completed stage moves yet.</p>}</div>
+      </div>
+    </div>
+  }
 
   const sources = await getLeadsBySource(organization.id)
   const hasSource = sources.length > 0

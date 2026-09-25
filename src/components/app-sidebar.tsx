@@ -48,17 +48,16 @@ const STAFF_NAV_ITEMS = [
   { href: "/dashboard/api-keys", label: "API keys", icon: KeyRound },
   {
     href: "/dashboard/settings/telecallers",
-    label: "Telecallers",
+    label: "My Team",
     icon: UserCog,
   },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ]
 
-const TELECALLER_NAV_ITEMS = [
-  { href: "/dashboard/calls", label: "My Calls", icon: PhoneCall },
+const WORKER_NAV_ITEMS = [
+  { href: "/dashboard", label: "My Dashboard", icon: LayoutDashboard },
+  { href: "/dashboard/calls", label: "My Leads", icon: PhoneCall },
 ]
-
-const MEMBER_LEADS_ITEM = { href: "/dashboard/calls", label: "My Leads", icon: PhoneCall }
 
 const ROLE_LABEL: Record<string, string> = {
   OWNER: "Owner",
@@ -86,8 +85,8 @@ export function AppSidebar({
   const isTelecaller = role === "TELECALLER"
   const isMember = role === "MEMBER"
   const canManageTelecallers = role === "OWNER" || role === "ADMIN"
-  const NAV_ITEMS = isTelecaller
-    ? TELECALLER_NAV_ITEMS
+  const NAV_ITEMS = isTelecaller || isMember
+    ? WORKER_NAV_ITEMS
     : (() => {
         const staff = STAFF_NAV_ITEMS.filter(
           (item) =>
@@ -99,16 +98,24 @@ export function AppSidebar({
         // A Member is also an individual worker (see requireOrg's canOperate
         // logic) — they get their own assigned-leads queue in addition to
         // the broader read access other Members-only items already give.
-        return isMember ? [MEMBER_LEADS_ITEM, ...staff] : staff
+        return staff
       })()
 
   return (
     <Sidebar
       collapsible="offcanvas"
+      style={{
+        "--sidebar": "#FFFFFF",
+        "--sidebar-foreground": "#171717",
+        "--sidebar-accent": "#F4F1EA",
+        "--sidebar-accent-foreground": "#171717",
+        "--sidebar-border": "#E2DFD8",
+        "--sidebar-ring": "#A3A3A3",
+      } as React.CSSProperties}
       className="border-r border-[#E2DFD8] bg-white"
     >
       {/* Workspace Header */}
-      <SidebarHeader className="border-b border-[#ECE9E2] p-4">
+      <SidebarHeader className="border-b border-[#ECE9E2] bg-white p-4">
         <div className="flex items-center gap-3">
           <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-neutral-900 font-bold text-white text-sm shadow-xs">
             {organizationName.charAt(0).toUpperCase()}
@@ -125,7 +132,7 @@ export function AppSidebar({
       </SidebarHeader>
 
       {/* Main Navigation */}
-      <SidebarContent className="px-3 py-3">
+      <SidebarContent className="bg-white px-3 py-3">
         <SidebarGroup className="p-0">
           <SidebarGroupLabel className="px-3 text-[10px] font-bold tracking-wider text-neutral-400 uppercase mb-1.5">
             Workspace
@@ -149,7 +156,7 @@ export function AppSidebar({
                       className={`h-9 rounded-xl px-3 text-xs transition-all ${
                         active
                           ? "!bg-neutral-900 !text-white font-semibold shadow-xs [&_svg]:!text-white"
-                          : "text-neutral-600 hover:text-neutral-950 hover:bg-[#F4F1EA] font-medium"
+                          : "!text-neutral-600 hover:!text-neutral-950 hover:!bg-[#F4F1EA] font-medium [&_svg]:!text-neutral-500"
                       }`}
                     >
                       <Link href={item.href}>
@@ -178,10 +185,10 @@ export function AppSidebar({
       </SidebarContent>
 
       {/* Profile & Account Footer */}
-      <SidebarFooter className="border-t border-[#ECE9E2] p-3">
+      <SidebarFooter className="border-t border-[#ECE9E2] bg-white p-3">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button className="flex w-full items-center gap-2.5 rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-2 text-left transition-all hover:bg-[#F2EFE9] hover:border-[#D8D5CD] cursor-pointer">
+            <button className="flex w-full items-center gap-2.5 rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-2 text-left transition-colors hover:border-[#D8D5CD] hover:bg-[#F2EFE9] cursor-pointer">
               <Avatar className="size-7 rounded-lg">
                 <AvatarFallback className="rounded-lg bg-neutral-900 text-white text-[11px] font-bold">
                   {userName.slice(0, 2).toUpperCase()}

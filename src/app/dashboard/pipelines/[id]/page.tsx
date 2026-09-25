@@ -3,8 +3,7 @@ import { notFound, redirect } from "next/navigation"
 import type { Metadata } from "next"
 import { ChevronLeft, LayoutGrid } from "lucide-react"
 import { requireOrg, requireNonTelecaller } from "@/lib/auth"
-import { getPipelineDetail } from "@/lib/queries/pipelines"
-import { getAssignableMembersForOrg } from "@/lib/queries/calls"
+import { getPipelineDetail, listTeamsForOrg } from "@/lib/queries/pipelines"
 import { PipelineNameControl } from "@/components/pipelines/pipeline-name-control"
 import { PipelineStagesView } from "@/components/pipelines/pipeline-stages-view"
 import { AddStageForm } from "@/components/pipelines/add-stage-form"
@@ -21,9 +20,9 @@ export default async function PipelineDetailPage({
   if (membership.role !== "OWNER" && membership.role !== "ADMIN") redirect("/dashboard/leads")
 
   const { id } = await params
-  const [pipeline, assignableMembers] = await Promise.all([
+  const [pipeline, teams] = await Promise.all([
     getPipelineDetail(organization.id, id),
-    getAssignableMembersForOrg(organization.id),
+    listTeamsForOrg(organization.id),
   ])
   if (!pipeline) notFound()
 
@@ -63,7 +62,7 @@ export default async function PipelineDetailPage({
         pipelineId={pipeline.id}
         initialStages={pipeline.stages}
         plan={organization.plan}
-        assignableMembers={assignableMembers.map((m) => ({ id: m.userId, name: m.user.name, title: m.title }))}
+        teams={teams}
       />
     </div>
   )

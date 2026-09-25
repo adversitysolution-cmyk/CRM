@@ -8,12 +8,11 @@ import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { FollowUpPicker } from "@/components/calls/follow-up-picker"
-import { logCall } from "@/actions/calls"
-import type { ActionResult } from "@/actions/auth"
+import { logCall, type LogCallResult } from "@/actions/calls"
 import { CALL_OUTCOMES, OUTCOME_LABEL } from "@/lib/lead-stage"
 import { Loader2, PhoneCall } from "lucide-react"
 
-const initialState: ActionResult = { ok: false }
+const initialState: LogCallResult = { ok: false }
 
 export type LogCallStageOption = { id: string; name: string; color: string }
 
@@ -39,9 +38,9 @@ export function LogCallForm({
         >
             <input type="hidden" name="leadId" value={leadId} />
 
-            {state.ok && (
+            {state.ok && !state.data?.ownershipTransferred && (
                 <Alert className="border-emerald-200 bg-emerald-50 text-emerald-800 text-xs">
-                    <AlertDescription>Call logged.</AlertDescription>
+                    <AlertDescription>Call logged{state.data?.toStageName ? ` · lead is now in ${state.data.toStageName}` : ""}.</AlertDescription>
                 </Alert>
             )}
             {!state.ok && state.message && (

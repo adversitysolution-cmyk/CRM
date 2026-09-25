@@ -38,6 +38,9 @@ export async function ensureDefaultPipeline(tx: TxClient, organizationId: string
           isWonStage: stage === "CONVERTED",
           isLostStage: stage === "LOST" || stage === "NOT_INTERESTED",
           legacyStageValue: stage,
+          handlerType: stage === "CONVERTED" || stage === "NOT_INTERESTED" || stage === "LOST"
+            ? "KEEP_CURRENT"
+            : "TELECALLER",
         },
       })
     )

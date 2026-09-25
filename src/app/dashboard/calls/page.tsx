@@ -3,19 +3,11 @@ import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 import { PhoneCall } from "lucide-react"
 import { requireOrg } from "@/lib/auth"
-import { getTelecallerDashboard } from "@/lib/queries/calls"
+import { getWorkerStageQueue } from "@/lib/queries/calls"
 import { LeadQueueTable, type QueueLeadRow } from "@/components/calls/lead-queue-table"
 import { EmptyState } from "@/components/empty-state"
 
-export const metadata: Metadata = { title: "My Calls" }
-
-const TABS = [
-    { key: "new", label: "New" },
-    { key: "followup", label: "Follow-up" },
-    { key: "all", label: "All" },
-] as const
-
-type TabKey = (typeof TABS)[number]["key"]
+export const metadata: Metadata = { title: "My Leads" }
 
 function toRow(lead: {
     id: string
@@ -57,34 +49,26 @@ export default async function CallsQueuePage({
     const { organization, user, membership } = await requireOrg()
     const isTelecaller = membership.role === "TELECALLER"
     if (!isTelecaller && membership.role !== "MEMBER") redirect("/dashboard/leads")
+    const workerRole: "TELECALLER" | "MEMBER" = membership.role === "TELECALLER" ? "TELECALLER" : "MEMBER"
 
     const params = await searchParams
-    const requestedTab = typeof params.tab === "string" ? params.tab : "new"
-    const tab: TabKey = TABS.some((t) => t.key === requestedTab) ? (requestedTab as TabKey) : "new"
-
-    const { overdue, upcoming, newLeads, inProgress, closed, all } = await getTelecallerDashboard(
+    const { leads, stages } = await getWorkerStageQueue(
         organization.id,
-        user.id
+        user.id,
+        membership.id,
+        workerRole,
     )
-
-    const totalOpen = overdue.length + upcoming.length + newLeads.length + inProgress.length
-    const followUp = [...overdue, ...upcoming]
-
-    const tabCounts: Record<TabKey, number> = {
-        new: newLeads.length,
-        followup: followUp.length,
-        all: all.length,
-    }
-
-    const rows: QueueLeadRow[] =
-        tab === "new" ? newLeads.map(toRow) : tab === "followup" ? followUp.map(toRow) : all.map(toRow)
-
-    const emptyText =
-        tab === "new"
-            ? "No new leads waiting — you're caught up."
-            : tab === "followup"
-                ? "No follow-ups due. Nothing scheduled needs attention yet."
-                : "No leads assigned to you yet."
+    const requestedStage = typeof params.stage === "string" ? params.stage : null
+    const firstStageWithLead = stages.find((stage) => leads.some((lead) => lead.stageId === stage.id))
+    const activeStageId = requestedStage === "all"
+        ? "all"
+        : stages.some((stage) => stage.id === requestedStage)
+            ? requestedStage!
+            : firstStageWithLead?.id ?? stages[0]?.id ?? "all"
+    const rows = (activeStageId === "all" ? leads : leads.filter((lead) => lead.stageId === activeStageId)).map(toRow)
+    const moved = params.moved === "1"
+    const movedStage = typeof params.to === "string" ? params.to : null
+    const movedOwner = typeof params.owner === "string" ? params.owner : null
 
     return (
         <div className="space-y-6">
@@ -95,42 +79,57 @@ export default async function CallsQueuePage({
                 <p className="mt-1 text-xs sm:text-sm text-neutral-600">
                     {isTelecaller
                         ? "New leads first, then follow-ups due — an admin assigns leads to you from the Leads page."
-                        : "Leads handed to you — either an admin assigned them directly, or a stage auto-handed one off to you."}
+                        : "Leads handed to you automatically when a pipeline enters a stage handled by your business team."}
                 </p>
             </div>
 
-            {totalOpen === 0 && closed.length === 0 ? (
+            {moved && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+                    Call logged. Lead moved to {movedStage ?? "the next stage"}{movedOwner ? ` and handed to ${movedOwner}` : ""}.
+                </div>
+            )}
+
+            {leads.length === 0 ? (
                 <EmptyState
                     icon={PhoneCall}
                     title="No leads in your queue"
-                    description="An admin assigns leads to telecallers from the Leads page — check back once you've been assigned some."
+                    description={isTelecaller
+                        ? "An admin assigns leads to telecallers from the Leads page — check back once you've been assigned some."
+                        : "A lead will appear here when it enters a pipeline stage handled by your business team."}
                 />
             ) : (
                 <>
-                    <div className="flex items-center gap-1 border-b border-[#ECE9E2]">
-                        {TABS.map((t) => {
-                            const active = t.key === tab
+                    <div className="flex flex-wrap items-center gap-1 border-b border-[#ECE9E2]">
+                        {stages.map((stage) => {
+                            const active = stage.id === activeStageId
+                            const sameNameCount = stages.filter((item) => item.name === stage.name).length
+                            const label = sameNameCount > 1 ? `${stage.pipeline.name} · ${stage.name}` : stage.name
+                            const count = leads.filter((lead) => lead.stageId === stage.id).length
                             return (
                                 <Link
-                                    key={t.key}
-                                    href={t.key === "new" ? "/dashboard/calls" : `/dashboard/calls?tab=${t.key}`}
+                                    key={stage.id}
+                                    href={`/dashboard/calls?stage=${stage.id}`}
                                     className={`relative flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold transition-colors ${active ? "text-neutral-900" : "text-neutral-500 hover:text-neutral-700"
                                         }`}
                                 >
-                                    {t.label}
+                                    {label}
                                     <span
                                         className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${active ? "bg-neutral-900 text-white" : "bg-[#F0EDE6] text-neutral-500"
                                             }`}
                                     >
-                                        {tabCounts[t.key]}
+                                        {count}
                                     </span>
                                     {active && <span className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-neutral-900" />}
                                 </Link>
                             )
                         })}
+                        <Link href="/dashboard/calls?stage=all" className={`relative flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold ${activeStageId === "all" ? "text-neutral-900" : "text-neutral-500 hover:text-neutral-700"}`}>
+                            All <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${activeStageId === "all" ? "bg-neutral-900 text-white" : "bg-[#F0EDE6] text-neutral-500"}`}>{leads.length}</span>
+                            {activeStageId === "all" && <span className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-neutral-900" />}
+                        </Link>
                     </div>
 
-                    <LeadQueueTable leads={rows} showFollowUp={tab === "followup"} emptyText={emptyText} />
+                    <LeadQueueTable leads={rows} emptyText="No leads are assigned to you in this stage." />
                 </>
             )}
         </div>

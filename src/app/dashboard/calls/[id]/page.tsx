@@ -23,6 +23,7 @@ import { PaymentPanel } from "@/components/calls/payment-panel"
 import { ActivityTimeline } from "@/components/calls/activity-timeline"
 import { EditLeadDialog } from "@/components/calls/edit-lead-dialog"
 import { QuickNoteForm } from "@/components/calls/quick-note-form"
+import { LeadValueEstimateForm } from "@/components/calls/lead-value-estimate-form"
 import { maskPhone } from "@/lib/mask"
 import { formatDistanceToNow } from "date-fns"
 
@@ -42,9 +43,9 @@ export default async function CallLeadPage({
   const canManageAll =
     membership.role === "OWNER" || membership.role === "ADMIN"
   // Telecaller and Member are both "individual worker" roles now — a Member
-  // (e.g. a Business Developer a stage auto-handed a lead to, see
-  // moveLeadStage's defaultAssignee) works their assigned leads exactly like
-  // a Telecaller does. Owner/Admin never work a lead directly.
+  // (e.g. a Business Developer, manually assigned from the Leads page) works
+  // their assigned leads exactly like a Telecaller does. Owner/Admin never
+  // work a lead directly.
   const isWorker = membership.role === "TELECALLER" || membership.role === "MEMBER"
   const isOwnLead = lead.assignedToId === user.id
   if (!canManageAll && !isOwnLead) notFound()
@@ -191,6 +192,8 @@ export default async function CallLeadPage({
           </div>
 
           <div className="lg:col-span-2 space-y-6">
+            <LeadValueEstimateForm leadId={lead.id} />
+
             <AiScriptPanel leadId={lead.id} initialScript={lead.aiScript} />
 
             <MessageLeadPanel

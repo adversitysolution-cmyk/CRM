@@ -24,7 +24,6 @@ import {
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
-import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import {
   Dialog,
@@ -46,14 +45,13 @@ import {
   renameStage,
   setStageFlags,
   setStageFeatureFlags,
-  setStageRoles,
-  setStageDefaultAssignee,
+  setStageHandler,
   deleteStage,
 } from "@/actions/pipelines"
 import { UserCircle2 } from "lucide-react"
 import { AutomationSettings } from "@/components/pipelines/automation-settings"
 import { planAllows, PLAN_LABEL, minimumPlanFor } from "@/lib/plan"
-import type { AutomationActionType, MemberRole, Plan } from "@prisma/client"
+import type { AutomationActionType, Plan, StageHandlerType } from "@prisma/client"
 
 export type StageRow = {
   id: string
@@ -69,21 +67,12 @@ export type StageRow = {
   allowQuotation: boolean
   allowPayment: boolean
   allowWebhook: boolean
-  roles: MemberRole[]
-  defaultAssignee: { id: string; name: string } | null
+  handlerType: StageHandlerType
+  handlerTeam: { id: string; name: string } | null
   automationRules: { id: string; actionType: AutomationActionType; config: { subject?: string; body?: string }; active: boolean }[]
   webhooks: { id: string; url: string; active: boolean }[]
   leadCount: number
 }
-
-export type AssignableMember = { id: string; name: string; title: string | null }
-
-const ROLE_OPTIONS: { value: MemberRole; label: string }[] = [
-  { value: "OWNER", label: "Owner" },
-  { value: "ADMIN", label: "Admin" },
-  { value: "MEMBER", label: "Member" },
-  { value: "TELECALLER", label: "Telecaller" },
-]
 
 const FEATURE_OPTIONS: {
   key: keyof StageRow & string
@@ -103,12 +92,12 @@ export function StageList({
   pipelineId,
   initialStages,
   plan,
-  assignableMembers,
+  teams,
 }: {
   pipelineId: string
   initialStages: StageRow[]
   plan: Plan
-  assignableMembers: AssignableMember[]
+  teams: { id: string; name: string; _count: { memberships: number } }[]
 }) {
   const [stages, setStages] = React.useState(initialStages)
   const [reordering, startReorder] = React.useTransition()
@@ -141,7 +130,7 @@ export function StageList({
           stage={stage}
           allStages={stages}
           plan={plan}
-          assignableMembers={assignableMembers}
+          teams={teams}
           isFirst={index === 0}
           isLast={index === stages.length - 1}
           disabled={reordering}
@@ -157,7 +146,7 @@ function StageRowItem({
   stage,
   allStages,
   plan,
-  assignableMembers,
+  teams,
   isFirst,
   isLast,
   disabled,
@@ -167,7 +156,7 @@ function StageRowItem({
   stage: StageRow
   allStages: StageRow[]
   plan: Plan
-  assignableMembers: AssignableMember[]
+  teams: { id: string; name: string; _count: { memberships: number } }[]
   isFirst: boolean
   isLast: boolean
   disabled: boolean
@@ -227,25 +216,15 @@ function StageRowItem({
     })
   }
 
-  function toggleRole(role: MemberRole, checked: boolean) {
-    const next = checked ? [...stage.roles, role] : stage.roles.filter((r) => r !== role)
+  function updateHandler(value: string) {
     startTransition(async () => {
-      const result = await setStageRoles(stage.id, next)
+      const result = value.startsWith("team:")
+        ? await setStageHandler(stage.id, { type: "TEAM", teamId: value.slice(5) })
+        : await setStageHandler(stage.id, { type: value as "KEEP_CURRENT" | "TELECALLER" })
       if (result.ok) {
         router.refresh()
       } else {
-        toast.error(result.message ?? "Couldn't update roles")
-      }
-    })
-  }
-
-  function setDefaultAssignee(userId: string) {
-    startTransition(async () => {
-      const result = await setStageDefaultAssignee(stage.id, userId === "none" ? null : userId)
-      if (result.ok) {
-        router.refresh()
-      } else {
-        toast.error(result.message ?? "Couldn't update the default owner")
+        toast.error(result.message ?? "Couldn't update the stage handler")
       }
     })
   }
@@ -417,44 +396,35 @@ function StageRowItem({
           </div>
 
           <div className="space-y-1.5">
-            <p className="text-[11px] font-semibold text-neutral-500">
-              Who can move a lead into this stage — leave all unchecked for no restriction
-            </p>
-            <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-              {ROLE_OPTIONS.map((opt) => (
-                <label key={opt.value} className="flex items-center gap-1.5 text-[11px] text-neutral-700">
-                  <Checkbox
-                    checked={stage.roles.includes(opt.value)}
-                    disabled={pending}
-                    onCheckedChange={(v) => toggleRole(opt.value, v === true)}
-                  />
-                  {opt.label}
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
             <p className="flex items-center gap-1.5 text-[11px] font-semibold text-neutral-500">
               <UserCircle2 className="size-3" />
-              Default owner — a lead is auto-handed to this one person the moment it enters this stage
+              Stage handled by
             </p>
-            <Select value={stage.defaultAssignee?.id ?? "none"} onValueChange={setDefaultAssignee} disabled={pending}>
+            <Select
+              value={stage.handlerType === "TEAM" && stage.handlerTeam ? `team:${stage.handlerTeam.id}` : stage.handlerType}
+              onValueChange={updateHandler}
+              disabled={pending}
+            >
               <SelectTrigger className="h-9 w-full max-w-72 rounded-lg border-[#D8D5CD] bg-white text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="none" className="text-xs text-neutral-500">
-                  No auto-handoff — stays with whoever&apos;s assigned
+                <SelectItem value="KEEP_CURRENT" className="text-xs text-neutral-500">
+                  Keep current owner
                 </SelectItem>
-                {assignableMembers.map((m) => (
-                  <SelectItem key={m.id} value={m.id} className="text-xs text-neutral-800">
-                    {m.name}
-                    {m.title ? ` — ${m.title}` : ""}
+                <SelectItem value="TELECALLER" className="text-xs text-neutral-800">
+                  Telecaller (assigned manually)
+                </SelectItem>
+                {teams.map((team) => (
+                  <SelectItem key={team.id} value={`team:${team.id}`} className="text-xs text-neutral-800">
+                    {team.name} · {team._count.memberships} member{team._count.memberships === 1 ? "" : "s"}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            <p className="text-[10px] text-neutral-500">
+              Team stages automatically hand the lead to the active member with the lightest open workload.
+            </p>
           </div>
         </div>
 

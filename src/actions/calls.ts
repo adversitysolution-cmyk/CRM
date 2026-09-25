@@ -2,6 +2,7 @@
 
 import { z } from "zod"
 import { revalidatePath } from "next/cache"
+import { redirect } from "next/navigation"
 import { prisma } from "@/lib/db"
 import { requireOrg } from "@/lib/auth"
 import {
@@ -15,6 +16,7 @@ import { dispatchStageEntryAutomations } from "@/lib/automation-dispatch"
 import { placeCall } from "@/lib/providers/telephony"
 import { sendWhatsAppMessage } from "@/lib/providers/whatsapp"
 import { sendLeadEmail } from "@/lib/mailer"
+import { stageAllows } from "@/lib/stage"
 import type { ActionResult } from "@/actions/auth"
 import type {
   CallOutcome,
@@ -30,11 +32,73 @@ async function getOwnedLead(
 ) {
   const lead = await prisma.lead.findFirst({
     where: { id: leadId, organizationId },
+    include: { pipelineStage: true },
   })
   if (!lead) return null
   const canManageAll = role === "OWNER" || role === "ADMIN"
   if (!canManageAll && lead.assignedToId !== userId) return null
   return lead
+}
+
+const updateLeadEstimateSchema = z.object({
+  leadId: z.string().min(1),
+  estimatedValue: z.coerce
+    .number()
+    .positive("Enter an estimated value greater than 0")
+    .max(999_999_999, "Estimated value is too large"),
+})
+
+export type UpdateLeadEstimateResult = ActionResult<{ savedAt: number }>
+
+/**
+ * Workers can submit an estimate only for the lead currently assigned to
+ * them. The saved amount is intentionally returned without the value: the
+ * worker UI confirms submission but keeps pipeline value reporting private
+ * to owners/admins on the Kanban board.
+ */
+export async function updateLeadEstimate(
+  _previous: unknown,
+  formData: FormData,
+): Promise<UpdateLeadEstimateResult> {
+  const { organization, user, membership } = await requireOrg()
+  if (membership.role !== "TELECALLER" && membership.role !== "MEMBER") {
+    return { ok: false, message: "Only the assigned worker can submit an estimate" }
+  }
+
+  const parsed = updateLeadEstimateSchema.safeParse({
+    leadId: formData.get("leadId"),
+    estimatedValue: formData.get("estimatedValue"),
+  })
+  if (!parsed.success) {
+    return {
+      ok: false,
+      fieldErrors: parsed.error.flatten().fieldErrors,
+    }
+  }
+
+  const lead = await prisma.lead.findFirst({
+    where: {
+      id: parsed.data.leadId,
+      organizationId: organization.id,
+      assignedToId: user.id,
+    },
+    select: { id: true, pipelineId: true },
+  })
+  if (!lead) {
+    return { ok: false, message: "Lead not found or no longer assigned to you" }
+  }
+
+  await prisma.lead.update({
+    where: { id: lead.id },
+    data: { value: parsed.data.estimatedValue },
+  })
+
+  revalidatePath(`/dashboard/calls/${lead.id}`)
+  if (lead.pipelineId) {
+    revalidatePath(`/dashboard/pipelines/${lead.pipelineId}/board`)
+  }
+
+  return { ok: true, data: { savedAt: Date.now() } }
 }
 
 async function buildScriptContext(
@@ -91,10 +155,17 @@ const logCallSchema = z.object({
   durationSec: z.coerce.number().int().min(0).max(36000).optional(),
 })
 
+export type LogCallResult = ActionResult<{
+  ownershipTransferred: boolean
+  toStageName: string
+  toAssigneeName: string | null
+  teamName: string | null
+}>
+
 export async function logCall(
   _prev: unknown,
   formData: FormData,
-): Promise<ActionResult> {
+): Promise<LogCallResult> {
   const { organization, user, membership } = await requireOrg()
 
   const parsed = logCallSchema.safeParse({
@@ -129,6 +200,12 @@ export async function logCall(
   let stageChangeId: string | null = null
   let finalStageId: string | null = null
   let pipelineId: string | null = null
+  let handoff: {
+    ownershipTransferred: boolean
+    toStageName: string
+    toAssigneeName: string | null
+    teamName: string | null
+  } | null = null
   try {
     const result = await prisma.$transaction(async tx => {
       const moved = await moveLeadStage(tx, {
@@ -146,6 +223,7 @@ export async function logCall(
     stageChangeId = result.stageChangeId
     finalStageId = result.lead.stageId
     pipelineId = result.lead.pipelineId
+    handoff = result.handoff
   } catch (error) {
     if (error instanceof StageMoveError) return { ok: false, message: error.message }
     throw error
@@ -161,9 +239,17 @@ export async function logCall(
     })
   }
 
+  if (handoff?.ownershipTransferred) {
+    revalidatePath("/dashboard/calls")
+    revalidatePath("/dashboard")
+    const query = new URLSearchParams({ moved: "1", to: handoff.toStageName })
+    if (handoff.toAssigneeName) query.set("owner", handoff.toAssigneeName)
+    redirect(`/dashboard/calls?${query.toString()}`)
+  }
   revalidatePath(`/dashboard/calls/${lead.id}`)
   revalidatePath("/dashboard/calls")
-  return { ok: true }
+  revalidatePath("/dashboard")
+  return { ok: true, data: handoff! }
 }
 
 export type GenerateScriptResult = ActionResult<{ script: string }>
@@ -264,7 +350,7 @@ export async function bulkAssignLeads(leadIds: string[], assignedToId: string): 
   if (!parsed.success) return { ok: false, message: "Invalid request" }
 
   const telecaller = await prisma.membership.findFirst({
-    where: { userId: parsed.data.assignedToId, organizationId: organization.id, role: { in: ["TELECALLER", "MEMBER"] } },
+    where: { userId: parsed.data.assignedToId, organizationId: organization.id, role: "TELECALLER" },
   })
   if (!telecaller) return { ok: false, message: "Team member not found" }
 
@@ -327,6 +413,8 @@ export async function generateWhatsAppDraft(
   )
   if (!lead)
     return { ok: false, message: "Lead not found or not assigned to you" }
+  if (!stageAllows(lead.pipelineStage, "WHATSAPP", organization.plan))
+    return { ok: false, message: "WhatsApp is not enabled for this stage" }
 
   const context = await buildScriptContext(lead, organization)
   const body = await generateWhatsAppMessage(context)
@@ -345,6 +433,8 @@ export async function generateEmailDraftForLead(
   )
   if (!lead)
     return { ok: false, message: "Lead not found or not assigned to you" }
+  if (!stageAllows(lead.pipelineStage, "EMAIL", organization.plan))
+    return { ok: false, message: "Email is not enabled for this stage" }
 
   const context = await buildScriptContext(lead, organization)
   const draft = await generateEmailDraft(context)
@@ -381,6 +471,8 @@ export async function sendWhatsAppToLead(
   )
   if (!lead)
     return { ok: false, message: "Lead not found or not assigned to you" }
+  if (!stageAllows(lead.pipelineStage, "WHATSAPP", organization.plan))
+    return { ok: false, message: "WhatsApp is not enabled for this stage" }
   if (!lead.phone)
     return { ok: false, message: "This lead has no phone number on file" }
 
@@ -440,6 +532,8 @@ export async function sendEmailToLead(
   )
   if (!lead)
     return { ok: false, message: "Lead not found or not assigned to you" }
+  if (!stageAllows(lead.pipelineStage, "EMAIL", organization.plan))
+    return { ok: false, message: "Email is not enabled for this stage" }
   if (!lead.email)
     return { ok: false, message: "This lead has no email on file" }
 

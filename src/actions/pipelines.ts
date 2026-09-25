@@ -8,9 +8,6 @@ import { moveLeadStage, StageMoveError } from "@/lib/move-lead-stage"
 import { dispatchStageEntryAutomations } from "@/lib/automation-dispatch"
 import { planAllows, PLAN_LABEL, minimumPlanFor, type StageFeature } from "@/lib/plan"
 import type { ActionResult } from "@/actions/auth"
-import type { MemberRole } from "@prisma/client"
-
-const MEMBER_ROLES = ["OWNER", "ADMIN", "MEMBER", "TELECALLER"] as const
 
 /**
  * "Configure" is its own permission axis from "Move" (PipelineStageRole)
@@ -42,7 +39,7 @@ export async function createPipeline(_prev: unknown, formData: FormData): Promis
     })
     // Never a blank pipeline: seed one entry stage so a lead has somewhere to land.
     await tx.pipelineStage.create({
-      data: { pipelineId: pipeline.id, name: "New", position: 0, isEntryStage: true },
+      data: { pipelineId: pipeline.id, name: "New", position: 0, isEntryStage: true, handlerType: "TELECALLER" },
     })
     return pipeline
   })
@@ -284,39 +281,10 @@ export async function reorderStages(input: { pipelineId: string; stageIds: strin
   return { ok: true }
 }
 
-/** Replaces a stage's allowed-mover roles wholesale. An empty list means unrestricted (any role may move a lead here). */
-export async function setStageRoles(stageId: string, roles: MemberRole[]): Promise<ActionResult> {
-  const { organization, membership } = await requireOrg()
-  requirePipelineManager(membership.role)
-
-  const validRoles = roles.filter((r): r is MemberRole => (MEMBER_ROLES as readonly string[]).includes(r))
-
-  const stage = await prisma.pipelineStage.findFirst({
-    where: { id: stageId, pipeline: { organizationId: organization.id } },
-  })
-  if (!stage) return { ok: false, message: "Stage not found" }
-
-  await prisma.$transaction([
-    prisma.pipelineStageRole.deleteMany({ where: { pipelineStageId: stage.id } }),
-    ...(validRoles.length > 0
-      ? [
-          prisma.pipelineStageRole.createMany({
-            data: validRoles.map((role) => ({ pipelineStageId: stage.id, role })),
-          }),
-        ]
-      : []),
-  ])
-
-  revalidatePath(`/dashboard/pipelines/${stage.pipelineId}`)
-  return { ok: true }
-}
-
-/**
- * The one specific person a lead auto-hands off to on entering this stage
- * (moveLeadStage reads this). null clears it — entry then leaves whoever's
- * assigned untouched, same as any stage that never had one set.
- */
-export async function setStageDefaultAssignee(stageId: string, userId: string | null): Promise<ActionResult> {
+export async function setStageHandler(
+  stageId: string,
+  handler: { type: "KEEP_CURRENT" | "TELECALLER" } | { type: "TEAM"; teamId: string },
+): Promise<ActionResult> {
   const { organization, membership } = await requireOrg()
   requirePipelineManager(membership.role)
 
@@ -325,14 +293,18 @@ export async function setStageDefaultAssignee(stageId: string, userId: string | 
   })
   if (!stage) return { ok: false, message: "Stage not found" }
 
-  if (userId) {
-    const target = await prisma.membership.findFirst({
-      where: { userId, organizationId: organization.id, role: { in: ["TELECALLER", "MEMBER"] } },
-    })
-    if (!target) return { ok: false, message: "Choose a telecaller or member from this workspace" }
+  if (handler.type === "TEAM") {
+    const team = await prisma.team.findFirst({ where: { id: handler.teamId, organizationId: organization.id, active: true } })
+    if (!team) return { ok: false, message: "Team not found" }
   }
 
-  await prisma.pipelineStage.update({ where: { id: stage.id }, data: { defaultAssigneeId: userId } })
+  await prisma.pipelineStage.update({
+    where: { id: stage.id },
+    data: {
+      handlerType: handler.type,
+      handlerTeamId: handler.type === "TEAM" ? handler.teamId : null,
+    },
+  })
 
   revalidatePath(`/dashboard/pipelines/${stage.pipelineId}`)
   return { ok: true }
@@ -411,8 +383,8 @@ export async function deleteStage(_prev: unknown, formData: FormData): Promise<A
 /**
  * The kanban board's drag-and-drop move — the single mutation path a card
  * drop goes through, same as logCall. moveLeadStage (src/lib/move-lead-stage.ts)
- * enforces org scoping and PipelineStageRole, then runs the assignment rule
- * for the destination stage, all inside one transaction.
+ * enforces org scoping and transfers ownership for the destination stage
+ * inside one transaction.
  */
 export async function moveLeadCard(leadId: string, toStageId: string): Promise<ActionResult> {
   const { organization, user, membership } = await requireOrg()

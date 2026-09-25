@@ -27,17 +27,8 @@ import { Plus, Loader2, CheckCircle2 } from "lucide-react"
 
 const initialState: CreateTelecallerResult = { ok: false }
 
-export function AddTelecallerDialog() {
+export function AddTelecallerDialog({ teams }: { teams: { id: string; name: string }[] }) {
   const [open, setOpen] = React.useState(false)
-  const [role, setRole] = React.useState<"TELECALLER" | "MEMBER">("TELECALLER")
-  const [state, formAction, pending] = useActionState(createTelecaller, initialState)
-  const formRef = React.useRef<HTMLFormElement>(null)
-
-  function close() {
-    setOpen(false)
-    setRole("TELECALLER")
-    formRef.current?.reset()
-  }
 
   return (
     <>
@@ -49,17 +40,25 @@ export function AddTelecallerDialog() {
         Add team member
       </Button>
 
-      <Dialog
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next)
-          if (!next) {
-            setRole("TELECALLER")
-            formRef.current?.reset()
-          }
-        }}
-      >
-        <DialogContent className="rounded-2xl border-[#E2DFD8] bg-white sm:max-w-md">
+      <Dialog open={open} onOpenChange={setOpen}>
+        {open && <AddTeamMemberDialogContent teams={teams} onClose={() => setOpen(false)} />}
+      </Dialog>
+    </>
+  )
+}
+
+function AddTeamMemberDialogContent({
+  teams,
+  onClose,
+}: {
+  teams: { id: string; name: string }[]
+  onClose: () => void
+}) {
+  const [role, setRole] = React.useState<"TELECALLER" | "MEMBER">("TELECALLER")
+  const [state, formAction, pending] = useActionState(createTelecaller, initialState)
+
+  return (
+    <DialogContent className="rounded-2xl border-[#E2DFD8] bg-white sm:max-w-md">
           {state.ok && state.data ? (
             <>
               <DialogHeader>
@@ -89,7 +88,7 @@ export function AddTelecallerDialog() {
                 )}
               </div>
               <DialogFooter>
-                <Button onClick={close} className="rounded-xl bg-neutral-900 text-white hover:bg-neutral-800 text-xs font-semibold">
+                <Button onClick={onClose} className="rounded-xl bg-neutral-900 text-white hover:bg-neutral-800 text-xs font-semibold">
                   Done
                 </Button>
               </DialogFooter>
@@ -102,7 +101,7 @@ export function AddTelecallerDialog() {
                   They&apos;ll get their own login, scoped to a queue of leads assigned to them only.
                 </DialogDescription>
               </DialogHeader>
-              <form ref={formRef} action={formAction} className="space-y-4">
+              <form action={formAction} className="space-y-4">
                 {!state.ok && state.message && (
                   <Alert variant="destructive" className="border-red-200 bg-red-50/80 text-red-800 text-xs">
                     <AlertDescription>{state.message}</AlertDescription>
@@ -150,26 +149,40 @@ export function AddTelecallerDialog() {
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="tc-title" className="text-xs font-semibold text-neutral-700">
-                      Title <span className="font-normal text-neutral-400">(optional)</span>
+                      Title {role === "TELECALLER" && <span className="font-normal text-neutral-400">(optional)</span>}
                     </Label>
                     <Input
                       id="tc-title"
                       name="title"
+                      required={role === "MEMBER"}
                       placeholder="e.g. Business Developer"
                       className="h-10 rounded-xl border-[#D8D5CD] bg-white text-sm text-neutral-900"
                     />
                   </div>
                 </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-neutral-700">Gender <span className="font-normal text-neutral-400">(optional)</span></Label>
+                    <Select name="gender"><SelectTrigger className="h-10 w-full rounded-xl"><SelectValue placeholder="Choose" /></SelectTrigger><SelectContent>
+                      <SelectItem value="MALE">Male</SelectItem><SelectItem value="FEMALE">Female</SelectItem><SelectItem value="OTHER">Other</SelectItem><SelectItem value="PREFER_NOT_TO_SAY">Prefer not to say</SelectItem>
+                    </SelectContent></Select>
+                  </div>
+                  {role === "MEMBER" && <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold text-neutral-700">Business team</Label>
+                    <Select name="teamId" required><SelectTrigger className="h-10 w-full rounded-xl"><SelectValue placeholder="Choose team" /></SelectTrigger><SelectContent>
+                      {teams.map((team) => <SelectItem key={team.id} value={team.id}>{team.name}</SelectItem>)}
+                    </SelectContent></Select>
+                    {!state.ok && state.fieldErrors?.teamId && <p className="text-[11px] text-red-600">{state.fieldErrors.teamId[0]}</p>}
+                  </div>}
+                </div>
                 <p className="text-[11px] text-neutral-500">
-                  Title is just a label shown next to their name — it doesn&apos;t change what they can do.
-                  A Telecaller only sees their own call queue; a Member also sees Leads, Sources, and Call
-                  Reports the way any non-admin staff does.
+                  Telecallers receive their first leads manually. Members receive leads automatically when a pipeline stage hands work to their business team.
                 </p>
                 <DialogFooter>
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => setOpen(false)}
+                    onClick={onClose}
                     className="rounded-xl border-[#D8D5CD] bg-white text-neutral-700 hover:bg-[#F4F1EA] text-xs font-semibold"
                   >
                     Cancel
@@ -185,8 +198,6 @@ export function AddTelecallerDialog() {
               </form>
             </>
           )}
-        </DialogContent>
-      </Dialog>
-    </>
+    </DialogContent>
   )
 }

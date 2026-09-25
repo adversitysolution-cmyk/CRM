@@ -31,8 +31,7 @@ export async function getPipelineDetail(organizationId: string, pipelineId: stri
         include: {
           automationRules: { orderBy: { actionType: "asc" } },
           webhooks: { orderBy: { createdAt: "asc" } },
-          roles: { select: { role: true } },
-          defaultAssignee: { select: { id: true, name: true } },
+          handlerTeam: { select: { id: true, name: true } },
           _count: { select: { leads: true } },
         },
       },
@@ -58,8 +57,8 @@ export async function getPipelineDetail(organizationId: string, pipelineId: stri
       allowQuotation: s.allowQuotation,
       allowPayment: s.allowPayment,
       allowWebhook: s.allowWebhook,
-      roles: s.roles.map((r) => r.role),
-      defaultAssignee: s.defaultAssignee,
+      handlerType: s.handlerType,
+      handlerTeam: s.handlerTeam,
       leadCount: s._count.leads,
       automationRules: s.automationRules.map((r) => ({
         id: r.id,
@@ -70,6 +69,14 @@ export async function getPipelineDetail(organizationId: string, pipelineId: stri
       webhooks: s.webhooks.map((w) => ({ id: w.id, url: w.url, active: w.active })),
     })),
   }
+}
+
+export async function listTeamsForOrg(organizationId: string) {
+  return prisma.team.findMany({
+    where: { organizationId, active: true },
+    select: { id: true, name: true, _count: { select: { memberships: true } } },
+    orderBy: { name: "asc" },
+  })
 }
 
 /**
@@ -93,6 +100,8 @@ export async function getKanbanBoard(organizationId: string, pipelineId: string)
         email: true,
         phone: true,
         value: true,
+        sourceName: true,
+        receivedAt: true,
         stageId: true,
         assignedTo: { select: { id: true, name: true } },
       },
@@ -126,7 +135,9 @@ export async function getKanbanBoard(organizationId: string, pipelineId: string)
           name: l.name,
           email: l.email,
           phone: l.phone,
-          value: l.value ? Number(l.value) : null,
+          value: l.value !== null ? Number(l.value) : null,
+          sourceName: l.sourceName,
+          receivedAt: l.receivedAt.toISOString(),
           assignedTo: l.assignedTo,
         })),
       }

@@ -24,6 +24,11 @@ const createSchema = z.object({
   email: z.string().trim().toLowerCase().email("Enter a valid email"),
   role: z.enum(["TELECALLER", "MEMBER"]),
   title: z.string().trim().max(80).optional(),
+  gender: z.enum(["MALE", "FEMALE", "OTHER", "PREFER_NOT_TO_SAY"]).optional(),
+  teamId: z.string().optional(),
+}).superRefine((value, ctx) => {
+  if (value.role === "MEMBER" && !value.title) ctx.addIssue({ code: "custom", path: ["title"], message: "Title is required for members" })
+  if (value.role === "MEMBER" && !value.teamId) ctx.addIssue({ code: "custom", path: ["teamId"], message: "Choose a business team" })
 })
 
 export type CreateTelecallerResult = ActionResult<{ email: string; password: string; emailed: boolean }>
@@ -40,11 +45,18 @@ export async function createTelecaller(
     email: formData.get("email"),
     role: formData.get("role") || "TELECALLER",
     title: formData.get("title") || undefined,
+    gender: formData.get("gender") || undefined,
+    teamId: formData.get("teamId") || undefined,
   })
   if (!parsed.success) {
     return { ok: false, fieldErrors: parsed.error.flatten().fieldErrors }
   }
-  const { name, email, role, title } = parsed.data
+  const { name, email, role, title, gender, teamId } = parsed.data
+
+  if (role === "MEMBER") {
+    const team = await prisma.team.findFirst({ where: { id: teamId!, organizationId: organization.id, active: true } })
+    if (!team) return { ok: false, fieldErrors: { teamId: ["Choose an active business team"] } }
+  }
 
   const existing = await prisma.user.findUnique({ where: { email } })
   if (existing) {
@@ -56,9 +68,10 @@ export async function createTelecaller(
 
   await prisma.$transaction(async (tx) => {
     const user = await tx.user.create({ data: { name, email, passwordHash } })
-    await tx.membership.create({
-      data: { userId: user.id, organizationId: organization.id, role, title: title || null },
+    const createdMembership = await tx.membership.create({
+      data: { userId: user.id, organizationId: organization.id, role, title: title || null, gender: gender || null },
     })
+    if (role === "MEMBER") await tx.teamMembership.create({ data: { teamId: teamId!, membershipId: createdMembership.id } })
   })
 
   const roleLabel = role === "TELECALLER" ? "a telecaller" : title ? `a team member (${title})` : "a team member"

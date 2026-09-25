@@ -25,7 +25,7 @@ export function DashboardBreadcrumb() {
 
   return (
     <Breadcrumb>
-      <BreadcrumbList>
+      <BreadcrumbList className="text-neutral-500">
         {segments.map((segment, i) => {
           const href = "/" + segments.slice(0, i + 1).join("/")
           const isLast = i === segments.length - 1
@@ -34,9 +34,9 @@ export function DashboardBreadcrumb() {
             <div key={href} className="flex items-center gap-1.5">
               <BreadcrumbItem>
                 {isLast ? (
-                  <BreadcrumbPage>{label}</BreadcrumbPage>
+                  <BreadcrumbPage className="font-medium text-neutral-700">{label}</BreadcrumbPage>
                 ) : (
-                  <BreadcrumbLink href={href}>{label}</BreadcrumbLink>
+                  <BreadcrumbLink href={href} className="text-neutral-500 hover:text-neutral-800">{label}</BreadcrumbLink>
                 )}
               </BreadcrumbItem>
               {!isLast && <BreadcrumbSeparator />}

@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { List, Workflow } from "lucide-react"
-import { StageList, type StageRow, type AssignableMember } from "@/components/pipelines/stage-list"
+import { StageList, type StageRow } from "@/components/pipelines/stage-list"
 import { PipelineFlowDiagram } from "@/components/pipelines/pipeline-flow-diagram"
 import type { Plan } from "@prisma/client"
 
@@ -11,12 +11,12 @@ export function PipelineStagesView({
   pipelineId,
   initialStages,
   plan,
-  assignableMembers,
+  teams,
 }: {
   pipelineId: string
   initialStages: StageRow[]
   plan: Plan
-  assignableMembers: AssignableMember[]
+  teams: { id: string; name: string; _count: { memberships: number } }[]
 }) {
   const [view, setView] = React.useState<"edit" | "diagram">("edit")
 
@@ -46,7 +46,7 @@ export function PipelineStagesView({
       </div>
 
       {view === "edit" ? (
-        <StageList pipelineId={pipelineId} initialStages={initialStages} plan={plan} assignableMembers={assignableMembers} />
+        <StageList pipelineId={pipelineId} initialStages={initialStages} plan={plan} teams={teams} />
       ) : (
         <PipelineFlowDiagram stages={initialStages} />
       )}

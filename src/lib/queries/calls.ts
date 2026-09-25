@@ -128,7 +128,7 @@ export async function getTelecallerById(organizationId: string, telecallerId: st
 export async function getAssignableMembersForOrg(organizationId: string) {
   return prisma.membership.findMany({
     relationLoadStrategy: "join",
-    where: { organizationId, role: { in: ["TELECALLER", "MEMBER"] }, user: { active: true } },
+    where: { organizationId, role: "TELECALLER", user: { active: true } },
     include: {
       user: { select: { id: true, name: true, email: true, active: true } },
     },
@@ -143,6 +143,7 @@ export async function getTeamForOrg(organizationId: string) {
     where: { organizationId, role: { in: ["TELECALLER", "MEMBER"] } },
     include: {
       user: { select: { id: true, name: true, email: true, active: true, createdAt: true } },
+      teamMemberships: { include: { team: { select: { id: true, name: true, active: true } } } },
     },
     orderBy: { createdAt: "asc" },
   })
@@ -279,6 +280,46 @@ export async function getTelecallerDashboard(
   }
 
   return { overdue, upcoming, newLeads, inProgress, closed, all: leads }
+}
+
+/**
+ * Personal queue tabs come from the configured stages this worker can own.
+ * Telecallers see TELECALLER stages; Members see stages assigned to one of
+ * their business teams. The lead query remains assignment-scoped, so only
+ * the selected owner sees and operates a handed-off lead.
+ */
+export async function getWorkerStageQueue(
+  organizationId: string,
+  userId: string,
+  membershipId: string,
+  role: "TELECALLER" | "MEMBER",
+) {
+  const [leads, stages] = await Promise.all([
+    prisma.lead.findMany({
+      relationLoadStrategy: "join",
+      where: { organizationId, assignedToId: userId },
+      include: { source: true, pipeline: { select: { id: true, name: true } }, pipelineStage: true },
+      orderBy: [
+        { nextFollowUpAt: { sort: "asc", nulls: "last" } },
+        { receivedAt: "desc" },
+      ],
+      take: 300,
+    }),
+    prisma.pipelineStage.findMany({
+      where: {
+        pipeline: { organizationId },
+        ...(role === "TELECALLER"
+          ? { handlerType: "TELECALLER" as const }
+          : {
+              handlerType: "TEAM" as const,
+              handlerTeam: { memberships: { some: { membershipId } } },
+            }),
+      },
+      select: { id: true, name: true, color: true, position: true, pipeline: { select: { id: true, name: true } } },
+      orderBy: [{ pipeline: { createdAt: "asc" } }, { position: "asc" }],
+    }),
+  ])
+  return { leads, stages }
 }
 
 /** Overdue-or-due-now follow-up count for a telecaller's sidebar badge. Cheap single count query. */
