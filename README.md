@@ -85,6 +85,48 @@ npm run test:e2e           # builds and boots the app on :3100, needs a database
 
 ## Deployment
 
+### Run develop on a VPS with plain HTTP
+
+Use the standalone `docker-compose.develop.yml` for just Postgres, migrations,
+and the app on port 3000. No Caddy, domain, certificates, backups, or monitoring
+are required.
+
+```bash
+cd ~/leadhub
+git fetch origin
+git switch develop
+git pull --ff-only origin develop
+test -f .env || cp .env.example .env
+nano .env
+```
+
+Set `APP_URL=http://YOUR_VPS_IP:3000`, `POSTGRES_PASSWORD` to your database
+password, and `ENCRYPTION_KEY` to a key generated with `openssl rand -base64 32`.
+Keep an existing encryption key. For a new database, `openssl rand -hex 32`
+generates a URL-safe database password. Existing databases retain their original
+password: changing `.env` does not change it. Passwords embedded in the database
+URL must be URL-encoded if they contain reserved characters.
+
+```bash
+# Stop the old stack if you already started it; keep its database volume.
+docker compose down
+docker compose -f docker-compose.develop.yml up -d --build
+docker compose -f docker-compose.develop.yml ps -a
+docker compose -f docker-compose.develop.yml logs --tail=100 migrate app
+curl -f http://localhost:3000/api/health
+```
+
+Open `http://YOUR_VPS_IP:3000` (allow TCP 3000 in the VPS firewall if needed).
+The migration container should exit with code 0; the app and database stay
+running. HTTP supports login here because session cookies follow `APP_URL`'s
+scheme; use HTTPS for a public production deployment.
+
+If migration fails, inspect `docker compose -f docker-compose.develop.yml logs migrate`.
+Do not delete the database volume or use `down -v` to fix authentication errors.
+For subsequent updates, pull `develop` and rerun the same `up -d --build` command.
+
+### Full deployment with HTTPS
+
 One VPS, one `docker-compose.yml`: `app` (Next.js), `db` (Postgres, internal
 network only), `migrate` (runs once), `caddy` (automatic HTTPS), `backup`
 (nightly `pg_dump`), `uptime-kuma` (monitoring).

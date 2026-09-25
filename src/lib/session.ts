@@ -3,6 +3,7 @@ import { cache } from "react"
 import { prisma } from "@/lib/db"
 import { randomToken, sha256Hex } from "@/lib/crypto"
 import { SESSION_COOKIE } from "@/lib/session-cookie"
+import { env } from "@/lib/env"
 
 export { SESSION_COOKIE }
 const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000
@@ -20,7 +21,7 @@ export async function createSession(userId: string) {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
-    secure: process.env.NODE_ENV === "production",
+    secure: new URL(env.APP_URL).protocol === "https:",
     expires: expiresAt,
   })
   return token
@@ -64,7 +65,7 @@ export const getSession = cache(async () => {
       httpOnly: true,
       sameSite: "lax",
       path: "/",
-      secure: process.env.NODE_ENV === "production",
+      secure: new URL(env.APP_URL).protocol === "https:",
       expires: expiresAt,
     })
   }
