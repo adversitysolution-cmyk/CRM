@@ -87,9 +87,9 @@ npm run test:e2e           # builds and boots the app on :3100, needs a database
 
 ### Run develop on a VPS with plain HTTP
 
-Use the standalone `docker-compose.develop.yml` for just Postgres, migrations,
-and the app on port 3000. No Caddy, domain, certificates, backups, or monitoring
-are required.
+Use the standalone `docker-compose.develop.yml` for migrations and the app
+on port 3002, using `leadhub_test` in your existing `leadhub-db` container.
+No new Postgres, Caddy, backups, or monitoring containers are created.
 
 ```bash
 cd ~/leadhub
@@ -100,30 +100,36 @@ test -f .env || cp .env.example .env
 nano .env
 ```
 
-Set `APP_URL=http://YOUR_VPS_IP:3000`, `POSTGRES_PASSWORD` to your database
-password, and `ENCRYPTION_KEY` to a key generated with `openssl rand -base64 32`.
-Keep an existing encryption key. For a new database, `openssl rand -hex 32`
-generates a URL-safe database password. Existing databases retain their original
-password: changing `.env` does not change it. Passwords embedded in the database
-URL must be URL-encoded if they contain reserved characters.
+Set `APP_URL=http://YOUR_VPS_IP:3002`, `POSTGRES_PASSWORD` to the existing
+Postgres password, and preserve your existing `ENCRYPTION_KEY`. If no key
+exists, generate it with `openssl rand -base64 32`. Database passwords embedded
+in the URL must be URL-encoded if they contain reserved characters.
+
+Attach the existing database to a shared network once (its other network
+connections remain intact):
 
 ```bash
-# Stop the old stack if you already started it; keep its database volume.
-docker compose down
+docker network create leadhub-dev-net
+docker network connect leadhub-dev-net leadhub-db
+```
+
+Ensure `leadhub-db` is running and contains `leadhub_test`, then:
+
+```bash
 docker compose -f docker-compose.develop.yml up -d --build
 docker compose -f docker-compose.develop.yml ps -a
 docker compose -f docker-compose.develop.yml logs --tail=100 migrate app
-curl -f http://localhost:3000/api/health
+curl -f http://localhost:3002/api/health
 ```
 
-Open `http://YOUR_VPS_IP:3000` (allow TCP 3000 in the VPS firewall if needed).
-The migration container should exit with code 0; the app and database stay
-running. HTTP supports login here because session cookies follow `APP_URL`'s
-scheme; use HTTPS for a public production deployment.
+Open `http://YOUR_VPS_IP:3002` (allow TCP 3002 in the VPS firewall if needed).
+The migration container should exit with code 0; the app stays running.
+Session cookies follow `APP_URL`'s scheme to support HTTP login for development.
+Use HTTPS for a public production deployment.
 
 If migration fails, inspect `docker compose -f docker-compose.develop.yml logs migrate`.
-Do not delete the database volume or use `down -v` to fix authentication errors.
-For subsequent updates, pull `develop` and rerun the same `up -d --build` command.
+Do not delete database volumes to fix authentication errors. For subsequent
+updates, pull `develop` and rerun the same `up -d --build` command.
 
 ### Full deployment with HTTPS
 

@@ -13,7 +13,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 
   const { id } = await params
   const quotation = await prisma.quotation.findFirst({
-    where: { id, organizationId: membership.organizationId },
+    where: {
+      id,
+      organizationId: membership.organizationId,
+      ...(membership.role === "TELECALLER" || membership.role === "MEMBER"
+        ? { lead: { assignedToId: session.user.id } }
+        : {}),
+    },
     include: {
       lines: { orderBy: { position: "asc" } },
       lead: { select: { name: true, email: true, phone: true } },

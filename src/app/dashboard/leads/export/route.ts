@@ -2,6 +2,7 @@ import { requireOrg } from "@/lib/auth"
 import { listLeadsForExport } from "@/lib/queries/leads"
 import { buildLeadsWorkbook, leadsFileName } from "@/lib/export/xlsx"
 import { buildLeadsCsv } from "@/lib/export/csv"
+import type { LeadHealth } from "@/lib/lead-health"
 
 export async function GET(request: Request) {
   const { organization } = await requireOrg()
@@ -11,8 +12,13 @@ export async function GET(request: Request) {
   const from = url.searchParams.get("from")
   const to = url.searchParams.get("to")
   const source = url.searchParams.get("source")
-  const q = url.searchParams.get("q")
-  const filters = { from, to, source, q }
+    const q = url.searchParams.get("q")
+    const healthParam = url.searchParams.get("health")
+    const health: LeadHealth | null = healthParam === "HOT" || healthParam === "WARM" || healthParam === "COLD" || healthParam === "STALE"
+      ? healthParam as LeadHealth
+      : null
+    const pipeline = url.searchParams.get("pipeline")
+    const filters = { from, to, source, pipeline, health, q }
 
   const result = await listLeadsForExport({
     organizationId: organization.id,

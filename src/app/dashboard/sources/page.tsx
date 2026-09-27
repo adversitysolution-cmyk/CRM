@@ -6,6 +6,7 @@ import { listSourcesForOrg } from "@/lib/queries/sources"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/empty-state"
 import { SOURCE_TYPE_META } from "@/components/sources/source-types"
+import { AutoRefresh } from "@/components/leads/auto-refresh"
 
 export const metadata: Metadata = { title: "Sources — LeadHub CRM" }
 
@@ -16,6 +17,7 @@ export default async function SourcesPage() {
 
   return (
     <div className="space-y-6">
+      <AutoRefresh intervalMs={10_000} />
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-neutral-900">Lead Sources</h1>

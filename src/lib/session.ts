@@ -7,7 +7,6 @@ import { env } from "@/lib/env"
 
 export { SESSION_COOKIE }
 const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000
-const EXTEND_THRESHOLD_MS = 15 * 24 * 60 * 60 * 1000
 
 export async function createSession(userId: string) {
   const token = randomToken(32)
@@ -52,23 +51,7 @@ export const getSession = cache(async () => {
     where: { tokenHash },
     include: { user: true },
   })
-  if (!session || session.expiresAt < new Date()) return null
-
-  if (session.expiresAt.getTime() - Date.now() < EXTEND_THRESHOLD_MS) {
-    const expiresAt = new Date(Date.now() + SESSION_LIFETIME_MS)
-    await prisma.session.update({
-      where: { id: session.id },
-      data: { expiresAt },
-    })
-    const store2 = await cookies()
-    store2.set(SESSION_COOKIE, token, {
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
-      secure: new URL(env.APP_URL).protocol === "https:",
-      expires: expiresAt,
-    })
-  }
+  if (!session || !session.user.active || session.expiresAt < new Date()) return null
 
   return session
 })

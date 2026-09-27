@@ -1,8 +1,8 @@
-"use client"
+"use client";
 
-import * as React from "react"
-import Link from "next/link"
-import { usePathname } from "next/navigation"
+import * as React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Users,
@@ -14,7 +14,11 @@ import {
   UserCog,
   Megaphone,
   Workflow,
-} from "lucide-react"
+  ChartNoAxesCombined,
+  ClipboardList,
+  CreditCard,
+  Trophy,
+} from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -26,23 +30,25 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-} from "@/components/ui/sidebar"
+} from "@/components/ui/sidebar";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { SignOutButton } from "@/components/sign-out-button"
-import { logOut } from "@/actions/auth"
+} from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { SignOutButton } from "@/components/sign-out-button";
+import { logOut } from "@/actions/auth";
 
 const STAFF_NAV_ITEMS = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/leads", label: "Leads", icon: Users },
   { href: "/dashboard/campaigns", label: "Campaigns", icon: Megaphone },
   { href: "/dashboard/pipelines", label: "Pipelines", icon: Workflow },
+  { href: "/dashboard/customers", label: "Customers", icon: Trophy },
+  { href: "/dashboard/operations", label: "Operations", icon: ClipboardList },
   { href: "/dashboard/calls/reports", label: "Call Reports", icon: BarChart3 },
   { href: "/dashboard/sources", label: "Sources", icon: Radio },
   { href: "/dashboard/api-keys", label: "API keys", icon: KeyRound },
@@ -52,19 +58,30 @@ const STAFF_NAV_ITEMS = [
     icon: UserCog,
   },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
-]
+];
+
+const OWNER_REPORT_ITEM = {
+  href: "/dashboard/reports",
+  label: "Business Reports",
+  icon: ChartNoAxesCombined,
+};
+const OWNER_BILLING_ITEM = {
+  href: "/dashboard/billing",
+  label: "Plan & Billing",
+  icon: CreditCard,
+};
 
 const WORKER_NAV_ITEMS = [
   { href: "/dashboard", label: "My Dashboard", icon: LayoutDashboard },
   { href: "/dashboard/calls", label: "My Leads", icon: PhoneCall },
-]
+];
 
 const ROLE_LABEL: Record<string, string> = {
   OWNER: "Owner",
   ADMIN: "Admin",
   MEMBER: "Workspace Member",
   TELECALLER: "Telecaller",
-}
+};
 
 export function AppSidebar({
   organizationName,
@@ -74,44 +91,51 @@ export function AppSidebar({
   role,
   dueFollowUps = 0,
 }: {
-  organizationName: string
-  companyType: string
-  userName: string
-  userTitle?: string | null
-  role: string
-  dueFollowUps?: number
+  organizationName: string;
+  companyType: string;
+  userName: string;
+  userTitle?: string | null;
+  role: string;
+  dueFollowUps?: number;
 }) {
-  const pathname = usePathname()
-  const isTelecaller = role === "TELECALLER"
-  const isMember = role === "MEMBER"
-  const canManageTelecallers = role === "OWNER" || role === "ADMIN"
-  const NAV_ITEMS = isTelecaller || isMember
-    ? WORKER_NAV_ITEMS
-    : (() => {
-        const staff = STAFF_NAV_ITEMS.filter(
-          (item) =>
-            canManageTelecallers ||
-            (item.href !== "/dashboard/settings/telecallers" &&
-              item.href !== "/dashboard/campaigns" &&
-              item.href !== "/dashboard/pipelines"),
-        )
-        // A Member is also an individual worker (see requireOrg's canOperate
-        // logic) — they get their own assigned-leads queue in addition to
-        // the broader read access other Members-only items already give.
-        return staff
-      })()
+  const pathname = usePathname();
+  const isTelecaller = role === "TELECALLER";
+  const isMember = role === "MEMBER";
+  const canManageTelecallers = role === "OWNER" || role === "ADMIN";
+  const NAV_ITEMS =
+    isTelecaller || isMember
+      ? WORKER_NAV_ITEMS
+      : (() => {
+          const staff = STAFF_NAV_ITEMS.filter(
+            (item) =>
+              canManageTelecallers ||
+              (item.href !== "/dashboard/settings/telecallers" &&
+                item.href !== "/dashboard/campaigns" &&
+                item.href !== "/dashboard/pipelines"),
+          );
+          if (role === "OWNER") {
+            staff.splice(5, 0, OWNER_REPORT_ITEM);
+            staff.push(OWNER_BILLING_ITEM);
+          }
+          // A Member is also an individual worker (see requireOrg's canOperate
+          // logic) — they get their own assigned-leads queue in addition to
+          // the broader read access other Members-only items already give.
+          return staff;
+        })();
 
   return (
     <Sidebar
       collapsible="offcanvas"
-      style={{
-        "--sidebar": "#FFFFFF",
-        "--sidebar-foreground": "#171717",
-        "--sidebar-accent": "#F4F1EA",
-        "--sidebar-accent-foreground": "#171717",
-        "--sidebar-border": "#E2DFD8",
-        "--sidebar-ring": "#A3A3A3",
-      } as React.CSSProperties}
+      style={
+        {
+          "--sidebar": "#FFFFFF",
+          "--sidebar-foreground": "#171717",
+          "--sidebar-accent": "#F4F1EA",
+          "--sidebar-accent-foreground": "#171717",
+          "--sidebar-border": "#E2DFD8",
+          "--sidebar-ring": "#A3A3A3",
+        } as React.CSSProperties
+      }
       className="border-r border-[#E2DFD8] bg-white"
     >
       {/* Workspace Header */}
@@ -144,10 +168,10 @@ export function AppSidebar({
                   "/dashboard",
                   "/dashboard/calls",
                   "/dashboard/settings",
-                ]
+                ];
                 const active = exactMatchHrefs.includes(item.href)
                   ? pathname === item.href
-                  : pathname.startsWith(item.href)
+                  : pathname.startsWith(item.href);
                 return (
                   <SidebarMenuItem key={item.href}>
                     <SidebarMenuButton
@@ -177,7 +201,7 @@ export function AppSidebar({
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
-                )
+                );
               })}
             </SidebarMenu>
           </SidebarGroupContent>
@@ -235,5 +259,5 @@ export function AppSidebar({
         </DropdownMenu>
       </SidebarFooter>
     </Sidebar>
-  )
+  );
 }

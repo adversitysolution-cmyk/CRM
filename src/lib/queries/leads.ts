@@ -2,12 +2,14 @@ import "server-only"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/db"
 import { resolveDateRange } from "@/lib/timezone"
+import { leadHealthWhere, type LeadHealth } from "@/lib/lead-health"
 
 export type LeadFilters = {
   from?: string | null
   to?: string | null
   source?: string | null
   pipeline?: string | null
+  health?: LeadHealth | null
   q?: string | null
 }
 
@@ -25,6 +27,7 @@ function buildWhere(
   }
   if (filters.source) where.sourceId = filters.source
   if (filters.pipeline) where.pipelineId = filters.pipeline
+  if (filters.health) where.AND = [leadHealthWhere(filters.health)]
   if (filters.q) {
     where.OR = [
       { name: { contains: filters.q, mode: "insensitive" } },
@@ -57,7 +60,8 @@ export async function listLeadsPage({
         source: true,
         assignedTo: { select: { id: true, name: true } },
         pipeline: { select: { id: true, name: true } },
-        pipelineStage: { select: { name: true, color: true } },
+        pipelineStage: { select: { name: true, color: true, isWonStage: true, isLostStage: true } },
+        stageChanges: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
       },
       orderBy: [{ receivedAt: "desc" }, { id: "desc" }],
       skip: (page - 1) * pageSize,

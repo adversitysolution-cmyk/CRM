@@ -2,7 +2,9 @@ import Link from "next/link"
 import { ArrowUpRight } from "lucide-react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { PipelineStageBadge } from "@/components/calls/pipeline-stage-badge"
+import { LeadHealthBadge } from "@/components/calls/lead-health-badge"
 import { formatDistanceToNow } from "date-fns"
+import type { LeadHealth } from "@/lib/lead-health"
 
 export type QueueLeadRow = {
   id: string
@@ -15,6 +17,9 @@ export type QueueLeadRow = {
   pipelineStage: { name: string; color: string } | null
   receivedAt: Date
   nextFollowUpAt: Date | null
+  health: LeadHealth
+  healthReason: string
+  score: number
 }
 
 /**
@@ -49,6 +54,8 @@ export function LeadQueueTable({
         <TableHeader>
           <TableRow>
             <TableHead>Name</TableHead>
+            <TableHead>Health</TableHead>
+            <TableHead>Score</TableHead>
             <TableHead>Contact</TableHead>
             <TableHead>Source</TableHead>
             <TableHead>Stage</TableHead>
@@ -70,6 +77,10 @@ export function LeadQueueTable({
                     <ArrowUpRight className="size-3 text-muted-foreground" />
                   </Link>
                 </TableCell>
+                <TableCell>
+                  <LeadHealthBadge health={lead.health} reason={lead.healthReason} />
+                </TableCell>
+                <TableCell className="text-xs font-semibold text-neutral-700">{lead.score}</TableCell>
                 <TableCell className="text-xs text-neutral-600">
                   {lead.phone ?? lead.email ?? "—"}
                 </TableCell>

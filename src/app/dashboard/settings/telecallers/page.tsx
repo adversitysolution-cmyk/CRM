@@ -1,10 +1,12 @@
 import type { Metadata } from "next"
 import { requireOrg, requireNonTelecaller } from "@/lib/auth"
-import { getTeamForOrg } from "@/lib/queries/calls"
+import { getTeamForOrg, getWorkspaceManagersForOrg } from "@/lib/queries/calls"
 import { AddTelecallerDialog } from "@/components/settings/add-telecaller-dialog"
 import { AddTeamDialog } from "@/components/settings/add-team-dialog"
 import { listTeamsForOrg } from "@/lib/queries/pipelines"
 import { TelecallerActiveToggle } from "@/components/settings/telecaller-active-toggle"
+import { AddWorkspaceAdminDialog } from "@/components/settings/add-workspace-admin-dialog"
+import { WorkspaceAdminActiveToggle } from "@/components/settings/workspace-admin-active-toggle"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { format } from "date-fns"
 import { redirect } from "next/navigation"
@@ -23,7 +25,11 @@ export default async function TelecallersSettingsPage({ searchParams }: { search
     redirect("/dashboard")
   }
 
-  const [team, businessTeams] = await Promise.all([getTeamForOrg(organization.id), listTeamsForOrg(organization.id)])
+  const [team, businessTeams, workspaceManagers] = await Promise.all([
+    getTeamForOrg(organization.id),
+    listTeamsForOrg(organization.id),
+    getWorkspaceManagersForOrg(organization.id),
+  ])
   const filters = await searchParams
   const filteredTeam = team.filter((item) =>
     (!filters.role || item.role === filters.role) &&
@@ -40,8 +46,59 @@ export default async function TelecallersSettingsPage({ searchParams }: { search
             Telecallers receive leads manually. Business-team members receive them automatically as leads move through pipeline stages.
           </p>
         </div>
-        <div className="flex gap-2"><AddTeamDialog /><AddTelecallerDialog teams={businessTeams} /></div>
+        <div className="flex flex-wrap gap-2">
+          {membership.role === "OWNER" && <AddWorkspaceAdminDialog />}
+          <AddTeamDialog />
+          <AddTelecallerDialog teams={businessTeams} />
+        </div>
       </div>
+
+      <section className="rounded-2xl border border-[#E2DFD8] bg-white p-5 shadow-2xs">
+        <div className="mb-4">
+          <h2 className="text-sm font-bold text-neutral-900">Workspace management</h2>
+          <p className="mt-1 text-xs text-neutral-500">
+            The owner controls administrator access. Administrators can run daily CRM operations across the workspace.
+          </p>
+        </div>
+        <div className="overflow-hidden rounded-xl border border-[#ECE9E2]">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-[#FAF8F5] hover:bg-[#FAF8F5]">
+                <TableHead className="text-xs font-semibold text-neutral-700">Name</TableHead>
+                <TableHead className="text-xs font-semibold text-neutral-700">Role</TableHead>
+                <TableHead className="text-xs font-semibold text-neutral-700">Title</TableHead>
+                <TableHead className="text-xs font-semibold text-neutral-700">Email</TableHead>
+                <TableHead className="text-xs font-semibold text-neutral-700">Added</TableHead>
+                <TableHead className="text-xs font-semibold text-neutral-700">Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {workspaceManagers.map((manager) => (
+                <TableRow key={manager.id} className="border-b border-[#F0EDE6] hover:bg-[#FAF8F5]">
+                  <TableCell className="text-xs font-semibold text-neutral-900">{manager.user.name}</TableCell>
+                  <TableCell>
+                    <span className="rounded-md border border-[#E2DFD8] bg-[#F4F1EB] px-2 py-0.5 text-[10px] font-semibold text-neutral-700">
+                      {manager.role === "OWNER" ? "Workspace Owner" : "Administrator"}
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-[11px] text-neutral-600">{manager.title ?? "—"}</TableCell>
+                  <TableCell className="text-[11px] font-mono text-neutral-600">{manager.user.email}</TableCell>
+                  <TableCell className="text-[11px] text-neutral-500">{format(manager.createdAt, "MMM d, yyyy")}</TableCell>
+                  <TableCell>
+                    {manager.role === "ADMIN" && membership.role === "OWNER" ? (
+                      <WorkspaceAdminActiveToggle userId={manager.userId} active={manager.user.active} />
+                    ) : (
+                      <span className={`text-[11px] font-semibold ${manager.user.active ? "text-emerald-700" : "text-neutral-400"}`}>
+                        {manager.user.active ? "Active" : "Disabled"}
+                      </span>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      </section>
 
       <form method="get" className="flex flex-wrap items-end gap-3 rounded-2xl border border-[#E2DFD8] bg-white p-4 shadow-2xs">
         <label className="space-y-1 text-xs font-semibold text-neutral-600">Role<select name="role" defaultValue={filters.role ?? ""} className="block h-9 rounded-lg border border-[#D8D5CD] bg-white px-3 font-normal text-neutral-900"><option value="">All roles</option><option value="TELECALLER">Telecaller</option><option value="MEMBER">Member</option></select></label>

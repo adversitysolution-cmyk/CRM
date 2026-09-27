@@ -3,6 +3,9 @@ import { prisma } from "@/lib/db"
 import { sendLeadEmail } from "@/lib/mailer"
 import { sendWhatsAppMessage } from "@/lib/providers/whatsapp"
 import { hmacSha256Hex } from "@/lib/crypto"
+import { notifyOrganizationRoles } from "@/lib/notifications"
+import { buildLeadOnboardingPayload } from "@/lib/lead-payload"
+import { validateWebhookUrl } from "@/lib/webhook-url"
 import type { AutomationActionType } from "@prisma/client"
 
 type EmailConfig = { subject?: string; body?: string }
@@ -76,13 +79,7 @@ export async function dispatchStageEntryAutomations(params: {
         actionType: "WEBHOOK",
         automationRuleId: null,
         webhookId: webhook.id,
-        run: () =>
-          sendWebhook(webhook, {
-            leadId: lead.id,
-            stageId: stage.id,
-            stageName: stage.name,
-            organizationId: params.organizationId,
-          }),
+        run: () => sendStageWebhook(webhook, stage, lead.id, params.organizationId),
       })
     }
   }
@@ -132,24 +129,44 @@ async function runAndLog(input: {
 
   try {
     const result = await input.run()
-    await prisma.automationDispatchLog.update({
-      where: { id: log.id },
+    await saveDispatchResult(log.id, input, result)
+  } catch (err) {
+    await saveDispatchResult(log.id, input, {
+      ok: false,
+      error: err instanceof Error ? err.message : "Unknown error",
+    })
+  }
+}
+
+async function saveDispatchResult(
+  logId: string,
+  input: {
+    organizationId: string
+    leadId: string
+    actionType: AutomationActionType
+  },
+  result: JobResult
+) {
+  const error = result.error ?? "Unknown error"
+  await prisma.$transaction(async (tx) => {
+    await tx.automationDispatchLog.update({
+      where: { id: logId },
       data: {
         status: result.ok ? "SUCCESS" : "FAILED",
         attempts: { increment: 1 },
-        lastError: result.ok ? null : (result.error ?? "Unknown error"),
+        lastError: result.ok ? null : error,
       },
     })
-  } catch (err) {
-    await prisma.automationDispatchLog.update({
-      where: { id: log.id },
-      data: {
-        status: "FAILED",
-        attempts: { increment: 1 },
-        lastError: err instanceof Error ? err.message : "Unknown error",
-      },
-    })
-  }
+    if (!result.ok)
+      await notifyOrganizationRoles(tx, input.organizationId, ["OWNER", "ADMIN"], {
+        type: "AUTOMATION_FAILED",
+        priority: "IMPORTANT",
+        title: "Automation needs attention",
+        body: `${input.actionType.replaceAll("_", " ")} failed for a lead: ${error}`,
+        href: "/dashboard/pipelines",
+        dedupeKey: `automation-failed:${logId}`,
+      })
+  })
 }
 
 async function sendAutomatedEmail(
@@ -206,23 +223,56 @@ async function sendAutomatedWhatsApp(
   return result.ok ? { ok: true } : { ok: false, error: result.message }
 }
 
+/**
+ * Picks the event a stage's webhooks fire on entry: the rich lead.converted
+ * payload for a won stage (the actual product — "here's a fully qualified
+ * customer to onboard"), the generic stage_entered shape otherwise.
+ */
+async function sendStageWebhook(
+  webhook: { url: string; secret: string },
+  stage: { id: string; name: string; isWonStage: boolean },
+  leadId: string,
+  organizationId: string
+): Promise<JobResult> {
+  if (stage.isWonStage) {
+    const data = await buildLeadOnboardingPayload(leadId, organizationId)
+    if (!data) return { ok: false, error: "Lead no longer exists" }
+    return sendWebhook(webhook, "lead.converted", data)
+  }
+  return sendWebhook(webhook, "lead.stage_entered", {
+    leadId,
+    stageId: stage.id,
+    stageName: stage.name,
+    organizationId,
+  })
+}
+
 async function sendWebhook(
   webhook: { url: string; secret: string },
-  payload: { leadId: string; stageId: string; stageName: string; organizationId: string }
+  event: string,
+  data: unknown
 ): Promise<JobResult> {
   const body = JSON.stringify({
-    event: "lead.stage_entered",
-    data: payload,
+    version: 1,
+    event,
+    data,
     timestamp: new Date().toISOString(),
   })
   const signature = hmacSha256Hex(body, webhook.secret)
 
   try {
-    const res = await fetch(webhook.url, {
+    // Re-resolve at delivery time as well as creation time. This closes the
+    // DNS-rebinding window and stops a saved URL being used to reach an
+    // internal service after its DNS record changes.
+    const checkedUrl = await validateWebhookUrl(webhook.url)
+    if (!checkedUrl.ok) return { ok: false, error: checkedUrl.message }
+
+    const res = await fetch(checkedUrl.url, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-LeadHub-Signature": `sha256=${signature}` },
       body,
       signal: AbortSignal.timeout(8000),
+      redirect: "error",
     })
     if (!res.ok) return { ok: false, error: `Webhook responded with status ${res.status}` }
     return { ok: true }
@@ -247,12 +297,12 @@ export async function retryAutomationDispatch(organizationId: string, logId: str
     const webhook = await prisma.webhook.findFirst({ where: { id: log.webhookId, organizationId } })
     if (!webhook) return { ok: false, error: "Webhook was deleted" }
     const stage = await prisma.pipelineStage.findFirst({ where: { id: webhook.pipelineStageId } })
-    result = await sendWebhook(webhook, {
-      leadId: lead.id,
-      stageId: webhook.pipelineStageId,
-      stageName: stage?.name ?? "",
-      organizationId,
-    })
+    result = await sendStageWebhook(
+      webhook,
+      { id: webhook.pipelineStageId, name: stage?.name ?? "", isWonStage: stage?.isWonStage ?? false },
+      lead.id,
+      organizationId
+    )
   } else if (log.automationRuleId) {
     const rule = await prisma.automationRule.findFirst({ where: { id: log.automationRuleId } })
     if (!rule) return { ok: false, error: "Automation rule was deleted" }

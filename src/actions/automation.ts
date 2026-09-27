@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db"
 import { requireOrg } from "@/lib/auth"
 import { retryAutomationDispatch } from "@/lib/automation-dispatch"
 import { randomToken } from "@/lib/crypto"
+import { validateWebhookUrl } from "@/lib/webhook-url"
 import type { ActionResult } from "@/actions/auth"
 
 function requirePipelineManager(role: string) {
@@ -80,12 +81,15 @@ export async function createWebhook(_prev: unknown, formData: FormData): Promise
   })
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Invalid webhook" }
 
+  const checkedUrl = await validateWebhookUrl(parsed.data.url)
+  if (!checkedUrl.ok) return { ok: false, message: checkedUrl.message }
+
   const stage = await prisma.pipelineStage.findFirst({ where: { id: parsed.data.stageId, pipeline: { organizationId: organization.id } } })
   if (!stage) return { ok: false, message: "Stage not found" }
 
   const secret = randomToken(24)
   const webhook = await prisma.webhook.create({
-    data: { organizationId: organization.id, pipelineStageId: stage.id, url: parsed.data.url, secret },
+    data: { organizationId: organization.id, pipelineStageId: stage.id, url: checkedUrl.url, secret },
   })
 
   revalidatePath(`/dashboard/pipelines/${stage.pipelineId}`)

@@ -1,5 +1,6 @@
 import "server-only"
 import nodemailer from "nodemailer"
+import { escapeHtml } from "@/lib/html"
 
 let transporter: ReturnType<typeof nodemailer.createTransport> | null | undefined
 
@@ -109,6 +110,31 @@ export async function sendClientWelcomeEmail(opts: {
   return sendMail({ to: opts.to, subject, html, text })
 }
 
+/** Sends an owner-created workspace administrator their first-login credentials. */
+export async function sendWorkspaceAdminWelcomeEmail(opts: {
+  to: string
+  name: string
+  orgName: string
+  tempPassword: string
+  loginUrl: string
+}): Promise<SendMailResult> {
+  const subject = `You've been added as an administrator on ${opts.orgName}`
+  const text = `Hi ${opts.name},\n\nThe owner of ${opts.orgName} added you as a workspace administrator on LeadHub.\n\nSign in at: ${opts.loginUrl}\nEmail: ${opts.to}\nTemporary password: ${opts.tempPassword}\n\nYou'll be asked to set a new password when you first sign in.`
+  const html = `
+    <div style="font-family: -apple-system, Segoe UI, sans-serif; color: #1a1a1a; max-width: 480px;">
+      <p>Hi ${escapeHtml(opts.name)},</p>
+      <p>The owner of <strong>${escapeHtml(opts.orgName)}</strong> added you as a workspace administrator on LeadHub.</p>
+      <p style="margin: 20px 0; padding: 16px; background: #FAF8F5; border: 1px solid #E2DFD8; border-radius: 12px;">
+        <strong>Log in:</strong> <a href="${escapeHtml(opts.loginUrl)}">${escapeHtml(opts.loginUrl)}</a><br/>
+        <strong>Email:</strong> ${escapeHtml(opts.to)}<br/>
+        <strong>Temporary password:</strong> <code>${escapeHtml(opts.tempPassword)}</code>
+      </p>
+      <p>You'll be asked to set a new password when you first sign in.</p>
+    </div>
+  `
+  return sendMail({ to: opts.to, subject, html, text })
+}
+
 /** Sends a telecaller-authored (optionally AI-drafted) email to a lead. */
 export async function sendLeadEmail(opts: {
   to: string
@@ -128,13 +154,4 @@ export async function sendLeadEmail(opts: {
     html,
     attachments: opts.attachments,
   })
-}
-
-function escapeHtml(input: string): string {
-  return input
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;")
 }

@@ -27,7 +27,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { updateSource, toggleSource, deleteSource, setSourcePipeline } from "@/actions/sources"
+import { updateSource, toggleSource, deleteSource, setSourcePipeline, setSourceDefaultAssignee } from "@/actions/sources"
 import type { ActionResult } from "@/actions/auth"
 
 const initialState: ActionResult = { ok: false }
@@ -38,12 +38,16 @@ export function SourceSettingsTab({
   active,
   pipelines,
   currentPipelineId,
+  members,
+  currentDefaultAssigneeId,
 }: {
   sourceId: string
   name: string
   active: boolean
   pipelines: { id: string; name: string; isDefault: boolean }[]
   currentPipelineId: string | null
+  members: { id: string; name: string }[]
+  currentDefaultAssigneeId: string | null
 }) {
   const router = useRouter()
   const [state, formAction, pending] = useActionState(updateSource, initialState)
@@ -52,6 +56,22 @@ export function SourceSettingsTab({
   const defaultPipelineId = pipelines.find((p) => p.isDefault)?.id ?? pipelines[0]?.id ?? ""
   const [pipelineId, setPipelineId] = React.useState(currentPipelineId ?? defaultPipelineId)
   const [pipelinePending, setPipelinePending] = React.useState(false)
+  const [assigneeId, setAssigneeId] = React.useState(currentDefaultAssigneeId ?? "unassigned")
+  const [assigneePending, setAssigneePending] = React.useState(false)
+
+  async function handleAssigneeChange(value: string) {
+    setAssigneeId(value)
+    setAssigneePending(true)
+    const result = await setSourceDefaultAssignee(sourceId, value === "unassigned" ? null : value)
+    setAssigneePending(false)
+    if (!result.ok) {
+      setAssigneeId(currentDefaultAssigneeId ?? "unassigned")
+      toast.error(result.message ?? "Could not update default assignee")
+    } else {
+      toast.success("Default assignee updated")
+      router.refresh()
+    }
+  }
 
   async function handleToggle(checked: boolean) {
     setIsPaused(!checked)
@@ -119,6 +139,31 @@ export function SourceSettingsTab({
                 <SelectItem key={p.id} value={p.id}>
                   {p.name}
                   {p.isDefault ? " (default)" : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Default assignee</CardTitle>
+          <CardDescription>
+            Every new lead from this source is assigned to this person immediately, instead of landing
+            unassigned. Leads already received are untouched.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Select value={assigneeId} onValueChange={handleAssigneeChange} disabled={assigneePending}>
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Unassigned" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="unassigned">Unassigned</SelectItem>
+              {members.map((m) => (
+                <SelectItem key={m.id} value={m.id}>
+                  {m.name}
                 </SelectItem>
               ))}
             </SelectContent>

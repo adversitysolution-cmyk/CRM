@@ -10,6 +10,12 @@ import { ingestLeads } from "@/lib/ingest"
 import { validateMetaPage, subscribePageToLeadgen } from "@/lib/meta"
 import type { ActionResult } from "@/actions/auth"
 
+function requireSourceManager(role: string) {
+  if (role !== "OWNER" && role !== "ADMIN") {
+    throw new Error("Only workspace owners and admins can manage lead sources")
+  }
+}
+
 const SOURCE_TYPES = [
   "WEBHOOK",
   "GOOGLE_FORMS",
@@ -27,7 +33,8 @@ const createSchema = z.object({
 })
 
 export async function createSource(_prev: unknown, formData: FormData): Promise<ActionResult> {
-  const { organization } = await requireOrg()
+  const { organization, membership } = await requireOrg()
+  requireSourceManager(membership.role)
 
   const parsed = createSchema.safeParse({
     type: formData.get("type"),
@@ -103,7 +110,8 @@ const updateSchema = z.object({
 })
 
 export async function updateSource(_prev: unknown, formData: FormData): Promise<ActionResult> {
-  const { organization } = await requireOrg()
+  const { organization, membership } = await requireOrg()
+  requireSourceManager(membership.role)
   const parsed = updateSchema.safeParse({
     id: formData.get("id"),
     name: formData.get("name"),
@@ -122,7 +130,8 @@ export async function updateSource(_prev: unknown, formData: FormData): Promise<
 
 /** Which pipeline this source's future leads land on — existing leads already ingested are untouched. */
 export async function setSourcePipeline(id: string, pipelineId: string): Promise<ActionResult> {
-  const { organization } = await requireOrg()
+  const { organization, membership } = await requireOrg()
+  requireSourceManager(membership.role)
 
   const pipeline = await prisma.pipeline.findFirst({
     where: { id: pipelineId, organizationId: organization.id },
@@ -140,8 +149,32 @@ export async function setSourcePipeline(id: string, pipelineId: string): Promise
   return { ok: true }
 }
 
+/** Every new lead from this source is assigned to this person at ingest — null clears it (unassigned, as before). */
+export async function setSourceDefaultAssignee(id: string, userId: string | null): Promise<ActionResult> {
+  const { organization, membership } = await requireOrg()
+  requireSourceManager(membership.role)
+
+  if (userId) {
+    const membership = await prisma.membership.findFirst({
+      where: { organizationId: organization.id, userId, role: { in: ["TELECALLER", "MEMBER"] }, user: { active: true } },
+      select: { id: true },
+    })
+    if (!membership) return { ok: false, message: "Choose an active telecaller or member" }
+  }
+
+  const result = await prisma.leadSource.updateMany({
+    where: { id, organizationId: organization.id },
+    data: { defaultAssigneeId: userId },
+  })
+  if (result.count === 0) return { ok: false, message: "Source not found" }
+
+  revalidatePath(`/dashboard/sources/${id}`)
+  return { ok: true }
+}
+
 export async function toggleSource(id: string, active: boolean): Promise<ActionResult> {
-  const { organization } = await requireOrg()
+  const { organization, membership } = await requireOrg()
+  requireSourceManager(membership.role)
   const result = await prisma.leadSource.updateMany({
     where: { id, organizationId: organization.id },
     data: { active },
@@ -153,7 +186,8 @@ export async function toggleSource(id: string, active: boolean): Promise<ActionR
 }
 
 export async function deleteSource(id: string): Promise<ActionResult> {
-  const { organization } = await requireOrg()
+  const { organization, membership } = await requireOrg()
+  requireSourceManager(membership.role)
   const result = await prisma.leadSource.deleteMany({
     where: { id, organizationId: organization.id },
   })
@@ -163,7 +197,8 @@ export async function deleteSource(id: string): Promise<ActionResult> {
 }
 
 export async function sendTestLead(id: string): Promise<ActionResult> {
-  const { organization } = await requireOrg()
+  const { organization, membership } = await requireOrg()
+  requireSourceManager(membership.role)
   const source = await prisma.leadSource.findFirst({
     where: { id, organizationId: organization.id },
   })

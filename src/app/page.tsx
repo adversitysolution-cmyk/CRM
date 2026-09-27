@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { Navbar } from "@/components/landing/navbar"
 import { Hero } from "@/components/landing/hero"
 import { InteractiveWorkflow } from "@/components/landing/interactive-workflow"
+import { SmartPipeline } from "@/components/landing/smart-pipeline"
 import { IntegrationsShowcase } from "@/components/landing/integrations-showcase"
 import { FeaturesBento } from "@/components/landing/features-bento"
 import { ComparisonSection } from "@/components/landing/comparison-section"
@@ -22,6 +23,7 @@ export default function LandingPage() {
       <main className="flex-1">
         <Hero />
         <InteractiveWorkflow />
+        <SmartPipeline />
         <IntegrationsShowcase />
         <FeaturesBento />
         <ComparisonSection />

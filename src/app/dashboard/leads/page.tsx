@@ -13,6 +13,7 @@ import { LeadsTable, type LeadRow } from "@/components/leads/leads-table"
 import { AutoRefresh } from "@/components/leads/auto-refresh"
 import { EmptyState } from "@/components/empty-state"
 import { Button } from "@/components/ui/button"
+import { classifyLeadHealth, type LeadHealth } from "@/lib/lead-health"
 import {
   Pagination,
   PaginationContent,
@@ -39,12 +40,15 @@ export default async function LeadsPage({
   const q = typeof params.q === "string" ? params.q : undefined
   const source = typeof params.source === "string" ? params.source : undefined
   const pipeline = typeof params.pipeline === "string" ? params.pipeline : undefined
+  const health = ["HOT", "WARM", "COLD", "STALE"].includes(String(params.health))
+    ? params.health as LeadHealth
+    : undefined
   const from = typeof params.from === "string" ? params.from : undefined
   const to = typeof params.to === "string" ? params.to : undefined
   const page = Math.max(1, Number(params.page) || 1)
 
-  const filters = { q, source, pipeline, from, to }
-  const hasFilters = !!(q || source || pipeline || from || to)
+  const filters = { q, source, pipeline, health, from, to }
+  const hasFilters = !!(q || source || pipeline || health || from || to)
 
   const [{ leads, total }, sources, pipelines, assignableMembers, campaigns] = await Promise.all([
     listLeadsPage({ organizationId: organization.id, timeZone: organization.timezone, filters, page, pageSize: PAGE_SIZE }),
@@ -54,6 +58,7 @@ export default async function LeadsPage({
     canReassign ? listCampaignsForOrg(organization.id) : Promise.resolve([]),
   ])
 
+  const now = new Date()
   const rows: LeadRow[] = leads.map((lead) => ({
     id: lead.id,
     receivedAtLabel: formatInZone(lead.receivedAt, organization.timezone),
@@ -68,6 +73,16 @@ export default async function LeadsPage({
     pipelineStage: lead.pipelineStage,
     assignedTo: lead.assignedTo,
     campaignId: lead.campaignId,
+    health: (lead.pipelineStage
+      ? lead.pipelineStage.isWonStage || lead.pipelineStage.isLostStage
+      : ["CONVERTED", "NOT_INTERESTED", "LOST"].includes(lead.stage))
+      ? null
+      : classifyLeadHealth({
+          receivedAt: lead.receivedAt,
+          lastContactedAt: lead.lastContactedAt,
+          nextFollowUpAt: lead.nextFollowUpAt,
+          stageEnteredAt: lead.stageChanges[0]?.createdAt ?? lead.receivedAt,
+        }, now).health,
   }))
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
@@ -76,7 +91,7 @@ export default async function LeadsPage({
 
   return (
     <div className="space-y-6">
-      <AutoRefresh />
+      <AutoRefresh intervalMs={10_000} />
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-neutral-900">Leads Pipeline</h1>

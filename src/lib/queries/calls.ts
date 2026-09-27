@@ -2,6 +2,9 @@ import "server-only"
 import type { LeadStage, CallOutcome } from "@prisma/client"
 import { prisma } from "@/lib/db"
 import { CALL_OUTCOMES } from "@/lib/lead-stage"
+import { classifyLeadHealth, HEALTH_PRIORITY } from "@/lib/lead-health"
+import { computeLeadScore } from "@/lib/lead-score"
+import { isLeadQualified } from "@/lib/qualification"
 
 const OPEN_STAGES: LeadStage[] = ["NEW", "ATTEMPTED", "CONTACTED", "FOLLOW_UP"]
 const ALL_STAGES: LeadStage[] = ["NEW", "ATTEMPTED", "CONTACTED", "FOLLOW_UP", "CONVERTED", "NOT_INTERESTED", "LOST"]
@@ -66,6 +69,7 @@ export async function getLeadCallDetail(
       source: true,
       assignedTo: { select: { id: true, name: true, email: true } },
       campaign: { select: { id: true, name: true } },
+      possibleDuplicateOf: { select: { id: true, name: true, receivedAt: true } },
       pipelineStage: {
         select: {
           id: true, name: true, color: true,
@@ -73,7 +77,12 @@ export async function getLeadCallDetail(
         },
       },
       pipeline: {
-        include: { stages: { orderBy: { position: "asc" }, select: { id: true, name: true, color: true } } },
+        include: {
+          stages: {
+            orderBy: { position: "asc" },
+            select: { id: true, name: true, color: true, isWonStage: true, isLostStage: true },
+          },
+        },
       },
       callLogs: {
         orderBy: { createdAt: "desc" },
@@ -146,6 +155,18 @@ export async function getTeamForOrg(organizationId: string) {
       teamMemberships: { include: { team: { select: { id: true, name: true, active: true } } } },
     },
     orderBy: { createdAt: "asc" },
+  })
+}
+
+/** Workspace owner and administrators, kept separate from operational workers. */
+export async function getWorkspaceManagersForOrg(organizationId: string) {
+  return prisma.membership.findMany({
+    relationLoadStrategy: "join",
+    where: { organizationId, role: { in: ["OWNER", "ADMIN"] } },
+    include: {
+      user: { select: { id: true, name: true, email: true, active: true, createdAt: true } },
+    },
+    orderBy: [{ role: "asc" }, { createdAt: "asc" }],
   })
 }
 
@@ -294,11 +315,35 @@ export async function getWorkerStageQueue(
   membershipId: string,
   role: "TELECALLER" | "MEMBER",
 ) {
-  const [leads, stages] = await Promise.all([
+  const [rawLeads, stages] = await Promise.all([
     prisma.lead.findMany({
       relationLoadStrategy: "join",
-      where: { organizationId, assignedToId: userId },
-      include: { source: true, pipeline: { select: { id: true, name: true } }, pipelineStage: true },
+      where: {
+        organizationId,
+        assignedToId: userId,
+        OR: [
+          {
+            pipelineStage: {
+              is: { isWonStage: false, isLostStage: false },
+            },
+          },
+          {
+            stageId: null,
+            stage: { notIn: CLOSED_STAGES },
+          },
+        ],
+      },
+      include: {
+        source: true,
+        pipeline: { select: { id: true, name: true } },
+        pipelineStage: true,
+        stageChanges: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
+      },
+      // Fetched unpaginated (capped at 300, a telecaller's queue is never
+      // anywhere near that) and re-sorted by health in JS below — health
+      // depends on "now" so it can't be a plain DB column/ORDER BY without
+      // a cron keeping it fresh, and this queue is small enough that
+      // computing it on every read is cheap and always accurate.
       orderBy: [
         { nextFollowUpAt: { sort: "asc", nulls: "last" } },
         { receivedAt: "desc" },
@@ -319,6 +364,29 @@ export async function getWorkerStageQueue(
       orderBy: [{ pipeline: { createdAt: "asc" } }, { position: "asc" }],
     }),
   ])
+
+  const now = new Date()
+  const leads = rawLeads
+    .map((lead) => {
+      const { health, reason } = classifyLeadHealth(
+        {
+          receivedAt: lead.receivedAt,
+          lastContactedAt: lead.lastContactedAt,
+          nextFollowUpAt: lead.nextFollowUpAt,
+          stageEnteredAt: lead.stageChanges[0]?.createdAt ?? lead.receivedAt,
+        },
+        now
+      )
+      const score = computeLeadScore({
+        value: lead.value !== null ? Number(lead.value) : null,
+        sourceType: lead.sourceType,
+        isQualified: isLeadQualified(lead),
+        health,
+      })
+      return { ...lead, health, healthReason: reason, score }
+    })
+    .sort((a, b) => HEALTH_PRIORITY[a.health] - HEALTH_PRIORITY[b.health])
+
   return { leads, stages }
 }
 

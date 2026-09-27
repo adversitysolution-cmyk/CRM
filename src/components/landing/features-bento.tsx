@@ -8,6 +8,8 @@ import {
   MessageCircle,
   Megaphone,
   BarChart3,
+  Flame,
+  Trophy,
 } from "lucide-react"
 
 export function FeaturesBento() {
@@ -130,6 +132,40 @@ export function FeaturesBento() {
             </div>
             <p className="mt-2.5 text-xs sm:text-sm text-neutral-600 leading-relaxed">
               Tag leads into dedicated festival offers or product pushes. Monitor called vs. pending counts, conversion percentage, and team leaderboards.
+            </p>
+          </div>
+
+          {/* Card 6b: Health, Score & SLA Watchdog */}
+          <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 sm:p-7 shadow-2xs">
+            <div className="flex items-center gap-3">
+              <div className="flex size-9 items-center justify-center rounded-xl bg-red-600 text-white">
+                <Flame className="size-4.5" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-neutral-900">Health, Score &amp; SLA Watchdog</h3>
+                <span className="text-xs text-neutral-500">The queue prioritizes itself</span>
+              </div>
+            </div>
+            <p className="mt-2.5 text-xs sm:text-sm text-neutral-600 leading-relaxed">
+              Every lead is tagged Hot, Warm, Cold, or Stale and given a 0–100 score. Leave one untouched past its
+              stage&apos;s SLA and the assignee and owner both get notified automatically.
+            </p>
+          </div>
+
+          {/* Card 6c: Won & Lost, Never Silent */}
+          <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 sm:p-7 shadow-2xs">
+            <div className="flex items-center gap-3">
+              <div className="flex size-9 items-center justify-center rounded-xl bg-emerald-600 text-white">
+                <Trophy className="size-4.5" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-neutral-900">Won &amp; Lost, Never Silent</h3>
+                <span className="text-xs text-neutral-500">Handoff, reconnect, recycle</span>
+              </div>
+            </div>
+            <p className="mt-2.5 text-xs sm:text-sm text-neutral-600 leading-relaxed">
+              A win fires a signed webhook to your other systems and auto-reconnects for repeat business later. A
+              loss always records why, then automatically recycles for a second attempt.
             </p>
           </div>
 

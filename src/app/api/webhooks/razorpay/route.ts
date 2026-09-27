@@ -3,6 +3,7 @@ import { Prisma, type SubscriptionStatus } from "@prisma/client"
 import { prisma } from "@/lib/db"
 import { env } from "@/lib/env"
 import { hmacSha256Hex } from "@/lib/crypto"
+import { PayloadTooLargeError, readRequestText } from "@/lib/request-security"
 
 const MAX_BODY_BYTES = 256 * 1024
 
@@ -55,9 +56,14 @@ export async function POST(request: Request) {
     return json({ ok: false, error: "not_configured" }, 503)
   }
 
-  const text = await request.text()
-  if (Buffer.byteLength(text, "utf8") > MAX_BODY_BYTES) {
-    return json({ ok: false, error: "payload_too_large" }, 413)
+  let text: string
+  try {
+    text = await readRequestText(request, MAX_BODY_BYTES)
+  } catch (error) {
+    if (error instanceof PayloadTooLargeError) {
+      return json({ ok: false, error: "payload_too_large" }, 413)
+    }
+    return json({ ok: false, error: "invalid_body" }, 400)
   }
 
   const signature = request.headers.get("x-razorpay-signature") ?? ""

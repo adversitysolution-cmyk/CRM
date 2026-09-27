@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db"
 import { normalizePayload } from "@/lib/normalize"
 import { getDefaultEntryStage, getEntryStageForPipeline } from "@/lib/stage"
 
-export type IngestSource = Pick<LeadSource, "id" | "organizationId" | "type" | "name" | "pipelineId">
+export type IngestSource = Pick<LeadSource, "id" | "organizationId" | "type" | "name" | "pipelineId" | "defaultAssigneeId">
 
 export type IngestResult = {
   created: number
@@ -22,7 +22,7 @@ export async function ingestLeads({
   extraData,
 }: {
   organizationId: string
-  source: IngestSource | { type: SourceType; name: string; id?: null; pipelineId?: null }
+  source: IngestSource | { type: SourceType; name: string; id?: null; pipelineId?: null; defaultAssigneeId?: null }
   payload: unknown
   extraData?: Record<string, string>
 }): Promise<IngestResult> {
@@ -46,6 +46,30 @@ export async function ingestLeads({
 
     const data = { ...lead.data, ...extraData }
 
+    // Soft duplicate check — dedupeKey above only catches the exact same
+    // source+externalId; this catches the same person arriving again
+    // through a different source or without an externalId, without
+    // blocking the insert. Only checked against still-open leads: a
+    // resubmission after the earlier one converted or was lost is a new
+    // opportunity, not a duplicate.
+    const possibleDuplicateOfId =
+      lead.phone || lead.email
+        ? (
+            await prisma.lead.findFirst({
+              where: {
+                organizationId,
+                pipelineStage: { isWonStage: false, isLostStage: false },
+                OR: [
+                  ...(lead.phone ? [{ phone: lead.phone }] : []),
+                  ...(lead.email ? [{ email: lead.email }] : []),
+                ],
+              },
+              orderBy: { receivedAt: "asc" },
+              select: { id: true },
+            })
+          )?.id ?? null
+        : null
+
     // Each insert runs on its own: Postgres aborts a whole transaction after one
     // failed statement, which would break duplicate handling if this were batched.
     try {
@@ -60,8 +84,12 @@ export async function ingestLeads({
           phone: lead.phone,
           data,
           dedupeKey,
+          possibleDuplicateOfId,
           ...(entryStage
             ? { pipelineId: entryStage.pipelineId, stageId: entryStage.id }
+            : {}),
+          ...(source.defaultAssigneeId
+            ? { assignedToId: source.defaultAssigneeId, assignedAt: new Date() }
             : {}),
         },
       })

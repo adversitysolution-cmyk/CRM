@@ -65,6 +65,19 @@ enum SubscriptionStatus {
   SUSPENDED
 }
 
+enum SubscriptionInvoiceStatus {
+  DUE
+  PAYMENT_REPORTED
+  PAID
+  CANCELLED
+}
+
+enum NotificationPriority {
+  NORMAL
+  IMPORTANT
+  CRITICAL
+}
+
 enum AutomationActionType {
   SEND_EMAIL
   SEND_WHATSAPP
@@ -98,6 +111,18 @@ enum CallOutcome {
   NOT_INTERESTED
 }
 
+/// Why a lead was marked lost — required by moveLeadStage whenever a lead
+/// enters a lost stage, so "Lost" always carries a reason instead of just a
+/// silent status change.
+enum LeadLostReason {
+  BUDGET
+  TIMING
+  COMPETITOR
+  UNRESPONSIVE
+  NOT_QUALIFIED
+  OTHER
+}
+
 enum MessageChannel {
   WHATSAPP
   EMAIL
@@ -116,29 +141,33 @@ enum CampaignStatus {
 }
 
 model User {
-  id                     String                  @id @default(cuid())
-  email                  String                  @unique
-  name                   String
-  passwordHash           String
-  isSuperAdmin           Boolean                 @default(false)
-  active                 Boolean                 @default(true)
+  id                           String                  @id @default(cuid())
+  email                        String                  @unique
+  name                         String
+  passwordHash                 String
+  isSuperAdmin                 Boolean                 @default(false)
+  active                       Boolean                 @default(true)
   /// Set true when a platform admin creates this account with a temp
   /// password; forces a password change before the dashboard is reachable.
-  mustChangePassword     Boolean                 @default(false)
-  createdAt              DateTime                @default(now())
-  memberships            Membership[]
-  sessions               Session[]
-  loginEvents            LoginEvent[]
-  adminActions           AdminAuditLog[]         @relation("AdminActions")
-  assignedLeads          Lead[]                  @relation("AssignedLeads")
-  callsLogged            CallLog[]               @relation("CallsLogged")
-  messagesSent           LeadMessage[]           @relation("MessagesSent")
-  leadNotes              LeadNote[]              @relation("LeadNotesAuthored")
-  stageChanges           LeadStageChange[]       @relation("StageChangesLogged")
-  quotationsCreated      Quotation[]
-  quotationStatusChanges QuotationStatusChange[]
-  meetingsCreated        Meeting[]
-  paymentsRecorded       Payment[]
+  mustChangePassword           Boolean                 @default(false)
+  createdAt                    DateTime                @default(now())
+  memberships                  Membership[]
+  sessions                     Session[]
+  loginEvents                  LoginEvent[]
+  adminActions                 AdminAuditLog[]         @relation("AdminActions")
+  assignedLeads                Lead[]                  @relation("AssignedLeads")
+  qualifiedLeads                Lead[]                  @relation("LeadQualifiedBy")
+  defaultAssigneeSources         LeadSource[]            @relation("SourceDefaultAssignee")
+  callsLogged                  CallLog[]               @relation("CallsLogged")
+  messagesSent                 LeadMessage[]           @relation("MessagesSent")
+  leadNotes                    LeadNote[]              @relation("LeadNotesAuthored")
+  stageChanges                 LeadStageChange[]       @relation("StageChangesLogged")
+  quotationsCreated            Quotation[]
+  quotationStatusChanges       QuotationStatusChange[]
+  meetingsCreated              Meeting[]
+  paymentsRecorded             Payment[]
+  notifications                Notification[]
+  subscriptionPaymentsRecorded SubscriptionInvoice[]   @relation("SubscriptionPaymentsRecorded")
 }
 
 model Session {
@@ -159,6 +188,9 @@ model Organization {
   timezone               String                  @default("UTC")
   plan                   Plan                    @default(BASIC)
   subscriptionStatus     SubscriptionStatus      @default(ACTIVE)
+  subscriptionStartedAt  DateTime?
+  subscriptionEndsAt     DateTime?
+  subscriptionAmount     Decimal?                @db.Decimal(12, 2)
   /// Free-text description of what the business sells/does, used as AI context
   /// for call scripts and drafted WhatsApp/email messages. Set from Settings.
   businessDescription    String?
@@ -169,6 +201,12 @@ model Organization {
   /// expiry date ("Valid until …") rather than stored as a fixed date, so
   /// changing this org-wide only affects quotations created after the change.
   quotationValidityDays  Int                     @default(15)
+  /// Days after a lead enters a won stage before it automatically re-enters
+  /// the pipeline for a repeat-business reconnect — see Lead.reconnectAt.
+  reconnectIntervalDays  Int                     @default(90)
+  /// Days after a lead enters a lost stage before it automatically
+  /// re-enters the pipeline for a second attempt — see Lead.recycleAt.
+  recycleIntervalDays    Int                     @default(30)
   createdAt              DateTime                @default(now())
   memberships            Membership[]
   sources                LeadSource[]
@@ -189,6 +227,50 @@ model Organization {
   billingWebhookEvents   BillingWebhookEvent[]
   callbackRequests       CallbackRequest[]
   teams                  Team[]
+  notifications          Notification[]
+  subscriptionInvoices   SubscriptionInvoice[]
+}
+
+model Notification {
+  id             String               @id @default(cuid())
+  recipientId    String
+  recipient      User                 @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  organizationId String?
+  organization   Organization?        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  type           String
+  priority       NotificationPriority @default(NORMAL)
+  title          String
+  body           String
+  href           String?
+  dedupeKey      String?              @unique
+  readAt         DateTime?
+  createdAt      DateTime             @default(now())
+
+  @@index([recipientId, readAt, createdAt(sort: Desc)])
+  @@index([organizationId, createdAt(sort: Desc)])
+}
+
+model SubscriptionInvoice {
+  id                String                    @id @default(cuid())
+  organizationId    String
+  organization      Organization              @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  number            String                    @unique
+  plan              Plan
+  amount            Decimal                   @db.Decimal(12, 2)
+  currency          String                    @default("INR")
+  status            SubscriptionInvoiceStatus @default(DUE)
+  dueAt             DateTime
+  periodStart       DateTime
+  periodEnd         DateTime
+  paymentReference  String?
+  paymentReportedAt DateTime?
+  paidAt            DateTime?
+  recordedById      String?
+  recordedBy        User?                     @relation("SubscriptionPaymentsRecorded", fields: [recordedById], references: [id], onDelete: SetNull)
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt
+
+  @@index([organizationId, status, dueAt])
 }
 
 model Membership {
@@ -255,6 +337,12 @@ model LeadSource {
   /// edits it and picks a specific pipeline.
   pipelineId     String?
   pipeline       Pipeline?    @relation(fields: [pipelineId], references: [id], onDelete: SetNull)
+  /// Every new lead from this source is assigned to this person at ingest
+  /// time (ingestLeads), instead of landing unassigned — the routing rule
+  /// this feature actually needed, kept as one field rather than a
+  /// separate rules engine model. Null means unassigned, same as before.
+  defaultAssigneeId String?
+  defaultAssignee   User?        @relation("SourceDefaultAssignee", fields: [defaultAssigneeId], references: [id], onDelete: SetNull)
 
   @@unique([type, externalRef])
   @@index([organizationId])
@@ -282,6 +370,43 @@ model Lead {
   lastContactedAt        DateTime?
   nextFollowUpAt         DateTime?
   convertedAt            DateTime?
+  /// Set by moveLeadStage when the lead enters a won stage (now + org's
+  /// reconnectIntervalDays), cleared on any other move. The reconnect-leads
+  /// cron re-enters the lead into its pipeline's entry stage once this is
+  /// due, for a repeat-business follow-up rather than a cold restart.
+  reconnectAt            DateTime?
+  /// Required by moveLeadStage whenever the lead enters a lost stage —
+  /// never silently null for a lost lead. Cleared on any other move.
+  lostReason             LeadLostReason?
+  lostReasonNote         String?
+  /// Mirrors reconnectAt for the lost side: set to now + org's
+  /// recycleIntervalDays on entering a lost stage, cleared on any other
+  /// move. The recycle-leads cron re-enters the lead for a second attempt.
+  recycleAt              DateTime?
+  /// Qualification gate fields — filled by the telecaller via the call
+  /// detail page, checked by moveLeadStage whenever the destination stage
+  /// has requiresQualification set. serviceInterest/budgetRange/timeline
+  /// are free text (not enums) since they're org- and currency-dependent;
+  /// the "complete" check (src/lib/qualification.ts) is all four present,
+  /// decisionMaker included since false is a valid, meaningful answer.
+  serviceInterest        String?
+  budgetRange            String?
+  timeline               String?
+  decisionMaker          Boolean?
+  qualificationNote      String?
+  qualifiedAt            DateTime?
+  qualifiedById          String?
+  qualifiedBy            User?                   @relation("LeadQualifiedBy", fields: [qualifiedById], references: [id], onDelete: SetNull)
+  /// Set by the sla-escalation cron the first time this stage entry breaches
+  /// its stage's slaHours without contact — cleared by moveLeadStage on
+  /// every move so a fresh stage entry gets a fresh SLA clock.
+  slaBreachedAt          DateTime?
+  /// Flagged (not blocked) by ingestLeads when a new lead's phone or email
+  /// matches an existing, still-open lead in the same org. Points at the
+  /// earlier lead; never auto-merged, just surfaced for a human to check.
+  possibleDuplicateOfId  String?
+  possibleDuplicateOf    Lead?                   @relation("LeadDuplicateOf", fields: [possibleDuplicateOfId], references: [id], onDelete: SetNull)
+  duplicateFlags         Lead[]                  @relation("LeadDuplicateOf")
   aiScript               String?
   aiScriptAt             DateTime?
   campaignId             String?
@@ -312,6 +437,10 @@ model Lead {
   @@index([organizationId, email])
   @@index([organizationId, assignedToId, stage])
   @@index([organizationId, nextFollowUpAt])
+  @@index([organizationId, reconnectAt])
+  @@index([organizationId, recycleAt])
+  @@index([organizationId, slaBreachedAt])
+  @@index([organizationId, phone])
   @@index([organizationId, campaignId])
   @@index([organizationId, pipelineId, stageId])
 }
@@ -352,6 +481,13 @@ model PipelineStage {
   isEntryStage     Boolean             @default(false)
   isWonStage       Boolean             @default(false)
   isLostStage      Boolean             @default(false)
+  /// Blocks moveLeadStage from moving a lead into this stage until its
+  /// qualification fields (service interest, budget, timeline,
+  /// decision-maker) are all filled — see src/lib/qualification.ts.
+  requiresQualification Boolean        @default(false)
+  /// Hours a lead may sit in this stage without contact before the
+  /// sla-escalation cron flags it. Null means no SLA for this stage.
+  slaHours         Int?
   /// Set only at seed time for the 7 default-pipeline stages (see
   /// ensureDefaultPipeline) and never touched by rename/reorder — this is
   /// what lets the legacy LeadStage dropdown on the call-log form keep
@@ -459,6 +595,11 @@ model CallLog {
   notes          String?
   stageAfter     LeadStage
   nextFollowUpAt DateTime?
+  /// Set when the telecaller explicitly marks "no follow-up needed" instead
+  /// of picking a date — logCall requires one or the other (unless the
+  /// resulting stage is a won/lost terminal stage), so a call log can never
+  /// silently leave a lead with no next step.
+  noFollowUpReason String?
   durationSec    Int?
   createdAt      DateTime     @default(now())
 

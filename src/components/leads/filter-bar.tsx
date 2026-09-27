@@ -101,6 +101,22 @@ export function LeadsFilterBar({
         </SelectContent>
       </Select>
 
+      <Select
+        value={searchParams.get("health") ?? "all"}
+        onValueChange={(value) => updateParams({ health: value === "all" ? undefined : value })}
+      >
+        <SelectTrigger className="h-10 w-full sm:w-40 rounded-xl border-[#D8D5CD] bg-white text-xs text-neutral-800 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900">
+          <SelectValue placeholder="All health" />
+        </SelectTrigger>
+        <SelectContent className="rounded-xl border-[#E2DFD8] bg-white shadow-md">
+          <SelectItem value="all" className="text-xs">All health</SelectItem>
+          <SelectItem value="HOT" className="text-xs">Hot</SelectItem>
+          <SelectItem value="WARM" className="text-xs">Warm</SelectItem>
+          <SelectItem value="COLD" className="text-xs">Cold</SelectItem>
+          <SelectItem value="STALE" className="text-xs">Stale</SelectItem>
+        </SelectContent>
+      </Select>
+
       <DateRangePicker
         from={searchParams.get("from") ?? undefined}
         to={searchParams.get("to") ?? undefined}

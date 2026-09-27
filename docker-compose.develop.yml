@@ -1,31 +1,13 @@
-# Standalone HTTP deployment: use instead of docker-compose.yml.
-name: leadhub
+# Standalone HTTP deployment using the existing leadhub-db container.
+name: leadhub-develop
 services:
-  db:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: leadhub
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env to the existing database password}
-      POSTGRES_DB: leadhub
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    networks: [internal]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U leadhub -d leadhub"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
   migrate:
     build:
       context: .
       target: migrator
     environment:
-      DATABASE_URL: postgresql://leadhub:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/leadhub
-    depends_on:
-      db:
-        condition: service_healthy
-    networks: [internal]
+      DATABASE_URL: postgresql://leadhub:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@leadhub-db:5432/leadhub_test
+    networks: [database]
     restart: "no"
   app:
     build:
@@ -34,20 +16,16 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      DATABASE_URL: postgresql://leadhub:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/leadhub
-      APP_URL: ${APP_URL:?Set APP_URL to http://YOUR_VPS_IP:3000}
+      DATABASE_URL: postgresql://leadhub:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@leadhub-db:5432/leadhub_test
+      APP_URL: ${APP_URL:?Set APP_URL to http://YOUR_VPS_IP:3002}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set ENCRYPTION_KEY in .env}
     ports:
-      - "3000:3000"
+      - "3002:3000"
     depends_on:
-      db:
-        condition: service_healthy
       migrate:
         condition: service_completed_successfully
-    networks: [internal, web]
-volumes:
-  pgdata:
+    networks: [database]
 networks:
-  internal:
-    internal: true
-  web:
+  database:
+    external: true
+    name: leadhub-dev-net

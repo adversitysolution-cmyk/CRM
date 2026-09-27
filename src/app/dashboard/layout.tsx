@@ -1,27 +1,29 @@
-import { requireOrg } from "@/lib/auth"
-import { getDueFollowUpCount } from "@/lib/queries/calls"
-import { AppSidebar } from "@/components/app-sidebar"
+import { requireOrg } from "@/lib/auth";
+import { getDueFollowUpCount } from "@/lib/queries/calls";
+import { AppSidebar } from "@/components/app-sidebar";
 import {
   SidebarInset,
   SidebarProvider,
   SidebarTrigger,
-} from "@/components/ui/sidebar"
-import { Separator } from "@/components/ui/separator"
-import { DashboardBreadcrumb } from "@/components/dashboard-breadcrumb"
-import Link from "next/link"
-import { Plus } from "lucide-react"
+} from "@/components/ui/sidebar";
+import { Separator } from "@/components/ui/separator";
+import { DashboardBreadcrumb } from "@/components/dashboard-breadcrumb";
+import Link from "next/link";
+import { Plus } from "lucide-react";
+import { NotificationCenter } from "@/components/notification-center";
 
 export default async function DashboardLayout({
   children,
 }: {
-  children: React.ReactNode
+  children: React.ReactNode;
 }) {
-  const { organization, user, membership } = await requireOrg()
-  const isTelecaller = membership.role === "TELECALLER" || membership.role === "MEMBER"
-  const isWorker = isTelecaller || membership.role === "MEMBER"
+  const { organization, user, membership } = await requireOrg();
+  const isTelecaller =
+    membership.role === "TELECALLER" || membership.role === "MEMBER";
+  const isWorker = isTelecaller || membership.role === "MEMBER";
   const dueFollowUps = isWorker
     ? await getDueFollowUpCount(organization.id, user.id)
-    : 0
+    : 0;
 
   return (
     <SidebarProvider>
@@ -46,6 +48,7 @@ export default async function DashboardLayout({
 
           {!isTelecaller && (
             <div className="flex items-center gap-2">
+              <NotificationCenter userId={user.id} />
               <Link
                 href="/dashboard/sources/new"
                 className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#D8D5CD] bg-white px-3 py-1 text-xs font-semibold text-neutral-800 shadow-2xs hover:bg-[#F2EFE9] transition-colors"
@@ -55,11 +58,12 @@ export default async function DashboardLayout({
               </Link>
             </div>
           )}
+          {isTelecaller && <NotificationCenter userId={user.id} />}
         </header>
         <div className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           {children}
         </div>
       </SidebarInset>
     </SidebarProvider>
-  )
+  );
 }

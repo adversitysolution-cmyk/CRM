@@ -6,6 +6,8 @@ import { requireOrg } from "@/lib/auth"
 import { getWorkerStageQueue } from "@/lib/queries/calls"
 import { LeadQueueTable, type QueueLeadRow } from "@/components/calls/lead-queue-table"
 import { EmptyState } from "@/components/empty-state"
+import type { LeadHealth } from "@/lib/lead-health"
+import { AutoRefresh } from "@/components/leads/auto-refresh"
 
 export const metadata: Metadata = { title: "My Leads" }
 
@@ -20,6 +22,9 @@ function toRow(lead: {
     nextFollowUpAt: Date | null
     pipeline: { name: string } | null
     pipelineStage: { name: string; color: string } | null
+    health: LeadHealth
+    healthReason: string
+    score: number
 }): QueueLeadRow {
     return {
         id: lead.id,
@@ -32,6 +37,9 @@ function toRow(lead: {
         pipelineStage: lead.pipelineStage,
         receivedAt: lead.receivedAt,
         nextFollowUpAt: lead.nextFollowUpAt,
+        health: lead.health,
+        healthReason: lead.healthReason,
+        score: lead.score,
     }
 }
 
@@ -72,6 +80,7 @@ export default async function CallsQueuePage({
 
     return (
         <div className="space-y-6">
+            <AutoRefresh intervalMs={10_000} />
             <div>
                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-900">
                     {isTelecaller ? "My Call Queue" : "My Leads"}

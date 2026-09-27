@@ -31,6 +31,7 @@ export function AutomationSettings({
   allowEmail,
   allowWhatsApp,
   allowWebhook,
+  isWonStage,
   automationRules,
   webhooks,
 }: {
@@ -38,6 +39,7 @@ export function AutomationSettings({
   allowEmail: boolean
   allowWhatsApp: boolean
   allowWebhook: boolean
+  isWonStage: boolean
   automationRules: AutomationRuleRow[]
   webhooks: WebhookRow[]
 }) {
@@ -51,7 +53,7 @@ export function AutomationSettings({
       <p className="text-xs font-semibold text-neutral-700">Automation on stage entry</p>
       {allowEmail && <RuleRow stageId={stageId} actionType="SEND_EMAIL" rule={emailRule} />}
       {allowWhatsApp && <RuleRow stageId={stageId} actionType="SEND_WHATSAPP" rule={whatsappRule} />}
-      {allowWebhook && <WebhookSection stageId={stageId} webhooks={webhooks} />}
+      {allowWebhook && <WebhookSection stageId={stageId} webhooks={webhooks} isWonStage={isWonStage} />}
     </div>
   )
 }
@@ -125,7 +127,15 @@ function RuleRow({
   )
 }
 
-function WebhookSection({ stageId, webhooks }: { stageId: string; webhooks: WebhookRow[] }) {
+function WebhookSection({
+  stageId,
+  webhooks,
+  isWonStage,
+}: {
+  stageId: string
+  webhooks: WebhookRow[]
+  isWonStage: boolean
+}) {
   const [addOpen, setAddOpen] = React.useState(false)
   const [url, setUrl] = React.useState("")
   const [pending, startTransition] = React.useTransition()
@@ -185,6 +195,14 @@ function WebhookSection({ stageId, webhooks }: { stageId: string; webhooks: Webh
           Add
         </Button>
       </div>
+
+      {isWonStage && (
+        <p className="text-[10px] leading-snug text-neutral-500">
+          This is your won stage — webhooks here receive the full{" "}
+          <span className="font-mono">lead.converted</span> payload (contact, value, latest quotation, assigned
+          telecaller) instead of the generic stage-entry event.
+        </p>
+      )}
 
       {webhooks.length > 0 && (
         <div className="space-y-1.5 pt-1">

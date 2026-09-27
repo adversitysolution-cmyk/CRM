@@ -7,12 +7,21 @@ export function AutoRefresh({ intervalMs = 30_000 }: { intervalMs?: number }) {
   const router = useRouter()
 
   useEffect(() => {
-    const id = setInterval(() => {
+    const refreshIfVisible = () => {
       if (document.visibilityState === "visible") {
         router.refresh()
       }
-    }, intervalMs)
-    return () => clearInterval(id)
+    }
+
+    const id = window.setInterval(refreshIfVisible, intervalMs)
+    window.addEventListener("focus", refreshIfVisible)
+    document.addEventListener("visibilitychange", refreshIfVisible)
+
+    return () => {
+      window.clearInterval(id)
+      window.removeEventListener("focus", refreshIfVisible)
+      document.removeEventListener("visibilitychange", refreshIfVisible)
+    }
   }, [router, intervalMs])
 
   return null

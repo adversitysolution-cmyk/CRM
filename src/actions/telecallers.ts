@@ -7,6 +7,7 @@ import { requireOrg } from "@/lib/auth"
 import { hashPassword } from "@/lib/password"
 import { randomBytes } from "node:crypto"
 import { sendMail } from "@/lib/mailer"
+import { escapeHtml } from "@/lib/html"
 import type { ActionResult } from "@/actions/auth"
 
 function requireStaffManager(role: string) {
@@ -77,11 +78,12 @@ export async function createTelecaller(
   const roleLabel = role === "TELECALLER" ? "a telecaller" : title ? `a team member (${title})` : "a team member"
   const smtpConfigured = Boolean(process.env.SMTP_HOST)
   if (smtpConfigured) {
+    const loginUrl = `${process.env.APP_URL}/login`
     await sendMail({
       to: email,
       subject: `You've been added as ${roleLabel} on ${organization.name}`,
       text: `Hi ${name},\n\nYou've been added as ${roleLabel} for ${organization.name} on LeadHub.\n\nSign in at ${process.env.APP_URL}/login\nEmail: ${email}\nPassword: ${password}\n\nPlease change your password after signing in.`,
-      html: `<p>Hi ${name},</p><p>You've been added as ${roleLabel} for <strong>${organization.name}</strong> on LeadHub.</p><p>Sign in at <a href="${process.env.APP_URL}/login">${process.env.APP_URL}/login</a></p><p>Email: ${email}<br/>Password: <code>${password}</code></p><p>Please change your password after signing in.</p>`,
+      html: `<p>Hi ${escapeHtml(name)},</p><p>You've been added as ${escapeHtml(roleLabel)} for <strong>${escapeHtml(organization.name)}</strong> on LeadHub.</p><p>Sign in at <a href="${escapeHtml(loginUrl)}">${escapeHtml(loginUrl)}</a></p><p>Email: ${escapeHtml(email)}<br/>Password: <code>${escapeHtml(password)}</code></p><p>Please change your password after signing in.</p>`,
     })
   }
 

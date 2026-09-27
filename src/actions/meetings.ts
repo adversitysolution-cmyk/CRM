@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db"
 import { requireOrg } from "@/lib/auth"
 import { stageAllows } from "@/lib/stage"
 import type { ActionResult } from "@/actions/auth"
+import { isSafeExternalHttpUrl } from "@/lib/request-security"
 
 /** Same "who may work this lead" rule as logCall/sendEmailToLead. */
 async function getOwnedLead(organizationId: string, leadId: string, userId: string, role: string) {
@@ -22,7 +23,10 @@ async function getOwnedLead(organizationId: string, leadId: string, userId: stri
 const createMeetingSchema = z.object({
   leadId: z.string().min(1),
   scheduledAt: z.string().min(1, "Choose a date and time"),
-  link: z.string().trim().max(500).optional(),
+  link: z.string().trim().max(500).refine(
+    (value) => !value || isSafeExternalHttpUrl(value),
+    "Meeting link must be an http or https URL",
+  ).optional(),
   notes: z.string().trim().max(2000).optional(),
 })
 

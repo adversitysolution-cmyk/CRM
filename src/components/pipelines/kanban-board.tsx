@@ -14,8 +14,28 @@ import {
   Users,
 } from "lucide-react"
 import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { Button } from "@/components/ui/button"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog"
 import { moveLeadCard, setLeadValue } from "@/actions/pipelines"
 import { formatINR } from "@/lib/currency"
+
+const LOST_REASONS = [
+  { value: "BUDGET", label: "Budget" },
+  { value: "TIMING", label: "Bad timing" },
+  { value: "COMPETITOR", label: "Went with a competitor" },
+  { value: "UNRESPONSIVE", label: "Unresponsive" },
+  { value: "NOT_QUALIFIED", label: "Not qualified" },
+  { value: "OTHER", label: "Other" },
+] as const
 
 export type KanbanLead = {
   id: string
@@ -56,6 +76,10 @@ export function KanbanBoard({
   const [outcome, setOutcome] = React.useState<"all" | "open" | "won" | "lost">("all")
   const [period, setPeriod] = React.useState<"all" | "7" | "30" | "90">("all")
   const [estimate, setEstimate] = React.useState<"all" | "estimated" | "unestimated">("all")
+  const [pendingLostDrop, setPendingLostDrop] = React.useState<{ leadId: string; toColumnId: string; columnId: string } | null>(null)
+  const [lostReason, setLostReason] = React.useState<string>("")
+  const [lostReasonNote, setLostReasonNote] = React.useState("")
+  const [confirmingLostDrop, setConfirmingLostDrop] = React.useState(false)
   const router = useRouter()
 
   React.useEffect(() => setColumns(initialColumns), [initialColumns])
@@ -142,17 +166,8 @@ export function KanbanBoard({
     return null
   }
 
-  async function handleDrop(toColumnId: string) {
-    setDragOverColumnId(null)
-    const leadId = draggingLeadId
-    setDraggingLeadId(null)
-    if (!leadId) return
-
-    const found = findLead(leadId)
-    if (!found || found.columnId === toColumnId) return
-
+  function applyOptimisticMove(leadId: string, found: { lead: KanbanLead; columnId: string }, toColumnId: string) {
     const previous = columns
-    // Optimistic move.
     setColumns((cols) =>
       cols.map((col) => {
         if (col.id === found.columnId) {
@@ -166,7 +181,26 @@ export function KanbanBoard({
         return col
       })
     )
+    return previous
+  }
 
+  async function handleDrop(toColumnId: string, toColumnIsLostStage: boolean) {
+    setDragOverColumnId(null)
+    const leadId = draggingLeadId
+    setDraggingLeadId(null)
+    if (!leadId) return
+
+    const found = findLead(leadId)
+    if (!found || found.columnId === toColumnId) return
+
+    // A lost stage needs a reason before the move happens — prompt instead
+    // of moving optimistically and finding out from the server's rejection.
+    if (toColumnIsLostStage) {
+      setPendingLostDrop({ leadId, toColumnId, columnId: found.columnId })
+      return
+    }
+
+    const previous = applyOptimisticMove(leadId, found, toColumnId)
     const result = await moveLeadCard(leadId, toColumnId)
     if (!result.ok) {
       toast.error(result.message ?? "Couldn't move lead — reverting")
@@ -174,6 +208,35 @@ export function KanbanBoard({
     } else {
       router.refresh()
     }
+  }
+
+  function closeLostDropDialog() {
+    setPendingLostDrop(null)
+    setLostReason("")
+    setLostReasonNote("")
+  }
+
+  async function confirmLostDrop() {
+    if (!pendingLostDrop || !lostReason) return
+    const { leadId, toColumnId, columnId } = pendingLostDrop
+    const found = { lead: columns.find((c) => c.id === columnId)!.leads.find((l) => l.id === leadId)!, columnId }
+
+    setConfirmingLostDrop(true)
+    const previous = applyOptimisticMove(leadId, found, toColumnId)
+    const result = await moveLeadCard(
+      leadId,
+      toColumnId,
+      lostReason as "BUDGET" | "TIMING" | "COMPETITOR" | "UNRESPONSIVE" | "NOT_QUALIFIED" | "OTHER",
+      lostReasonNote.trim() || undefined
+    )
+    setConfirmingLostDrop(false)
+    if (!result.ok) {
+      toast.error(result.message ?? "Couldn't move lead — reverting")
+      setColumns(previous)
+    } else {
+      router.refresh()
+    }
+    closeLostDropDialog()
   }
 
   return (
@@ -239,7 +302,7 @@ export function KanbanBoard({
           onDragLeave={() => setDragOverColumnId((id) => (id === col.id ? null : id))}
           onDrop={(e) => {
             e.preventDefault()
-            handleDrop(col.id)
+            handleDrop(col.id, col.isLostStage)
           }}
           className={`flex w-72 shrink-0 flex-col rounded-2xl border bg-[#FAF8F5] transition-colors ${
             dragOverColumnId === col.id ? "border-neutral-400 bg-[#F2EFE9]" : "border-[#E2DFD8]"
@@ -287,6 +350,49 @@ export function KanbanBoard({
         </div>
       ))}
       </div>
+
+      <Dialog open={pendingLostDrop !== null} onOpenChange={(open) => !open && closeLostDropDialog()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Why was this lead lost?</DialogTitle>
+            <DialogDescription>
+              This lead automatically re-enters the pipeline for a second attempt after the org&apos;s recycle period.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <Select value={lostReason} onValueChange={setLostReason}>
+              <SelectTrigger className="h-10 rounded-xl border-[#D8D5CD] bg-white text-xs w-full">
+                <SelectValue placeholder="Choose a reason" />
+              </SelectTrigger>
+              <SelectContent>
+                {LOST_REASONS.map((r) => (
+                  <SelectItem key={r.value} value={r.value}>
+                    {r.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Textarea
+              value={lostReasonNote}
+              onChange={(e) => setLostReasonNote(e.target.value)}
+              placeholder="Anything else worth noting? (optional)"
+              className="min-h-16 rounded-xl border-[#D8D5CD] bg-white text-xs text-neutral-900"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={closeLostDropDialog} className="rounded-xl">
+              Cancel
+            </Button>
+            <Button
+              onClick={confirmLostDrop}
+              disabled={!lostReason || confirmingLostDrop}
+              className="rounded-xl bg-neutral-900 text-white hover:bg-neutral-800"
+            >
+              Move to lost
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

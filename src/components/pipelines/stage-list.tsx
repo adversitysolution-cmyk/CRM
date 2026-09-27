@@ -14,6 +14,8 @@ import {
   DoorOpen,
   Trophy,
   XCircle,
+  ClipboardCheck,
+  Timer,
   MessageCircle,
   Mail,
   Video,
@@ -46,6 +48,7 @@ import {
   setStageFlags,
   setStageFeatureFlags,
   setStageHandler,
+  setStageSla,
   deleteStage,
 } from "@/actions/pipelines"
 import { UserCircle2 } from "lucide-react"
@@ -61,6 +64,8 @@ export type StageRow = {
   isEntryStage: boolean
   isWonStage: boolean
   isLostStage: boolean
+  requiresQualification: boolean
+  slaHours: number | null
   allowWhatsApp: boolean
   allowEmail: boolean
   allowMeeting: boolean
@@ -168,6 +173,7 @@ function StageRowItem({
   const [nameValue, setNameValue] = React.useState(stage.name)
   const [deleteOpen, setDeleteOpen] = React.useState(false)
   const [reassignTo, setReassignTo] = React.useState("")
+  const [slaInput, setSlaInput] = React.useState(stage.slaHours === null ? "" : String(stage.slaHours))
   const [pending, startTransition] = React.useTransition()
   const [deletePending, startDeleteTransition] = React.useTransition()
 
@@ -194,13 +200,32 @@ function StageRowItem({
     })
   }
 
-  function toggleFlag(flag: "isEntryStage" | "isWonStage" | "isLostStage", value: boolean) {
+  function toggleFlag(flag: "isEntryStage" | "isWonStage" | "isLostStage" | "requiresQualification", value: boolean) {
     startTransition(async () => {
       const result = await setStageFlags(stage.id, { [flag]: value })
       if (result.ok) {
         router.refresh()
       } else {
         toast.error(result.message ?? "Couldn't update stage")
+      }
+    })
+  }
+
+  function saveSla() {
+    const trimmed = slaInput.trim()
+    const hours = trimmed === "" ? null : Number(trimmed)
+    if (hours === stage.slaHours) return
+    if (hours !== null && (!Number.isInteger(hours) || hours < 1)) {
+      toast.error("SLA must be a whole number of hours, or blank to clear it")
+      setSlaInput(stage.slaHours === null ? "" : String(stage.slaHours))
+      return
+    }
+    startTransition(async () => {
+      const result = await setStageSla(stage.id, hours)
+      if (result.ok) router.refresh()
+      else {
+        toast.error(result.message ?? "Couldn't update SLA")
+        setSlaInput(stage.slaHours === null ? "" : String(stage.slaHours))
       }
     })
   }
@@ -346,6 +371,36 @@ function StageRowItem({
               <XCircle className="size-3 text-red-500" />
               Lost
             </label>
+            <label
+              className="flex items-center gap-1.5 text-[11px] font-medium text-neutral-700"
+              title="A lead can't move into this stage until service interest, budget, timeline, and decision-maker are all filled in"
+            >
+              <Switch
+                size="sm"
+                checked={stage.requiresQualification}
+                disabled={pending}
+                onCheckedChange={(v) => toggleFlag("requiresQualification", v)}
+              />
+              <ClipboardCheck className="size-3 text-violet-500" />
+              Requires qualification
+            </label>
+            <label
+              className="flex items-center gap-1.5 text-[11px] font-medium text-neutral-700"
+              title="Flags this lead and notifies the assigned worker + owners/admins if it sits here past this many hours without contact"
+            >
+              <Timer className="size-3 text-amber-500" />
+              SLA (hours)
+              <Input
+                type="number"
+                min={1}
+                value={slaInput}
+                onChange={(e) => setSlaInput(e.target.value)}
+                onBlur={saveSla}
+                disabled={pending}
+                placeholder="None"
+                className="h-7 w-16 rounded-md border-[#D8D5CD] bg-white px-2 text-[11px]"
+              />
+            </label>
           </div>
 
           <div className="space-y-1.5">
@@ -443,6 +498,7 @@ function StageRowItem({
         allowEmail={stage.allowEmail}
         allowWhatsApp={stage.allowWhatsApp}
         allowWebhook={stage.allowWebhook}
+        isWonStage={stage.isWonStage}
         automationRules={stage.automationRules}
         webhooks={stage.webhooks}
       />

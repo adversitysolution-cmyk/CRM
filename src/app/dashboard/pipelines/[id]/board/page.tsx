@@ -5,6 +5,7 @@ import { ChevronLeft, Settings } from "lucide-react"
 import { requireOrg, requireNonTelecaller } from "@/lib/auth"
 import { getKanbanBoard } from "@/lib/queries/pipelines"
 import { KanbanBoard } from "@/components/pipelines/kanban-board"
+import { AutoRefresh } from "@/components/leads/auto-refresh"
 
 export const metadata: Metadata = { title: "Board" }
 
@@ -25,6 +26,7 @@ export default async function PipelineBoardPage({
 
   return (
     <div className="space-y-6">
+      <AutoRefresh intervalMs={10_000} />
       <div className="flex items-center justify-between gap-4">
         <Link
           href={`/dashboard/pipelines/${id}`}

@@ -127,4 +127,38 @@
   html {
     @apply font-sans;
   }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href],
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  button:disabled,
+  [role="button"][aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
+@keyframes navigation-progress {
+  0% {
+    transform: scaleX(0.05);
+  }
+  45% {
+    transform: scaleX(0.55);
+  }
+  100% {
+    transform: scaleX(0.86);
+  }
+}
+
+.navigation-progress-bar {
+  animation: navigation-progress 1.6s cubic-bezier(0.23, 1, 0.32, 1)
+    forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navigation-progress-bar {
+    animation-duration: 1ms;
+  }
 }

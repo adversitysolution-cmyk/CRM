@@ -5,6 +5,7 @@ export default defineConfig({
   test: {
     environment: "node",
     fileParallelism: false,
+    exclude: ["e2e/**", "node_modules/**", ".next/**"],
     setupFiles: ["./tests/unit-setup.ts"],
     globalSetup: process.env.VITEST_INTEGRATION
       ? ["./tests/global-setup.ts"]

@@ -3,6 +3,7 @@ import type { Metadata } from "next"
 import { requireOrg, requireNonTelecaller } from "@/lib/auth"
 import { getSourceForOrg, getRecentLeadsForSource } from "@/lib/queries/sources"
 import { listPipelinesForOrg } from "@/lib/queries/pipelines"
+import { getAssignableMembersForOrg } from "@/lib/queries/calls"
 import { env } from "@/lib/env"
 import { decrypt } from "@/lib/crypto"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -26,9 +27,10 @@ export default async function SourceDetailPage({
   const source = await getSourceForOrg(organization.id, id)
   if (!source) notFound()
 
-  const [recentLeads, pipelines] = await Promise.all([
+  const [recentLeads, pipelines, assignableMembers] = await Promise.all([
     getRecentLeadsForSource(organization.id, id),
     listPipelinesForOrg(organization.id),
+    getAssignableMembersForOrg(organization.id),
   ])
 
   const meta = SOURCE_TYPE_META[source.type]
@@ -88,6 +90,8 @@ export default async function SourceDetailPage({
             active={source.active}
             pipelines={pipelines.map((p) => ({ id: p.id, name: p.name, isDefault: p.isDefault }))}
             currentPipelineId={source.pipelineId}
+            members={assignableMembers.map((m) => ({ id: m.user.id, name: m.user.name }))}
+            currentDefaultAssigneeId={source.defaultAssigneeId}
           />
         </TabsContent>
       </Tabs>

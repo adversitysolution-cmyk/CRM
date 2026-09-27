@@ -159,7 +159,7 @@ export async function renameStage(_prev: unknown, formData: FormData): Promise<A
  */
 export async function setStageFlags(
   stageId: string,
-  flags: { isEntryStage?: boolean; isWonStage?: boolean; isLostStage?: boolean }
+  flags: { isEntryStage?: boolean; isWonStage?: boolean; isLostStage?: boolean; requiresQualification?: boolean }
 ): Promise<ActionResult> {
   const { organization, membership } = await requireOrg()
   requirePipelineManager(membership.role)
@@ -186,9 +186,31 @@ export async function setStageFlags(
         ...(flags.isEntryStage !== undefined ? { isEntryStage: flags.isEntryStage } : {}),
         ...(flags.isWonStage !== undefined ? { isWonStage: flags.isWonStage } : {}),
         ...(flags.isLostStage !== undefined ? { isLostStage: flags.isLostStage } : {}),
+        ...(flags.requiresQualification !== undefined ? { requiresQualification: flags.requiresQualification } : {}),
       },
     })
   })
+
+  revalidatePath(`/dashboard/pipelines/${stage.pipelineId}`)
+  return { ok: true }
+}
+
+/** Null clears the SLA (no escalation for this stage). */
+export async function setStageSla(stageId: string, hours: number | null): Promise<ActionResult> {
+  const { organization, membership } = await requireOrg()
+  requirePipelineManager(membership.role)
+
+  if (hours !== null && (!Number.isInteger(hours) || hours < 1 || hours > 8760)) {
+    return { ok: false, message: "SLA must be a whole number of hours between 1 and 8760" }
+  }
+
+  const stage = await prisma.pipelineStage.findFirst({
+    where: { id: stageId, pipeline: { organizationId: organization.id } },
+    select: { id: true, pipelineId: true },
+  })
+  if (!stage) return { ok: false, message: "Stage not found" }
+
+  await prisma.pipelineStage.update({ where: { id: stage.id }, data: { slaHours: hours } })
 
   revalidatePath(`/dashboard/pipelines/${stage.pipelineId}`)
   return { ok: true }
@@ -366,6 +388,11 @@ export async function deleteStage(_prev: unknown, formData: FormData): Promise<A
       for (const lead of leads) await moveLeadStage(tx, {
         organizationId: organization.id, actorId: user.id, actorRole: membership.role,
         leadId: lead.id, toStageId: reassignTo!,
+        // Bulk admin reassignment when a stage is deleted, not a telecaller
+        // losing a lead on a call — there's no per-lead reason UI here, so
+        // if the destination happens to be a lost stage, record why plainly
+        // rather than blocking pipeline reconfiguration.
+        lostReason: "OTHER", lostReasonNote: "Bulk reassigned when its previous stage was deleted",
       })
       if (nextEntryStageId) await tx.pipelineStage.update({ where: { id: nextEntryStageId }, data: { isEntryStage: true } })
       await tx.pipelineStage.delete({ where: { id: stage.id } })
@@ -386,13 +413,18 @@ export async function deleteStage(_prev: unknown, formData: FormData): Promise<A
  * enforces org scoping and transfers ownership for the destination stage
  * inside one transaction.
  */
-export async function moveLeadCard(leadId: string, toStageId: string): Promise<ActionResult> {
+export async function moveLeadCard(
+  leadId: string,
+  toStageId: string,
+  lostReason?: "BUDGET" | "TIMING" | "COMPETITOR" | "UNRESPONSIVE" | "NOT_QUALIFIED" | "OTHER",
+  lostReasonNote?: string
+): Promise<ActionResult> {
   const { organization, user, membership } = await requireOrg()
 
   try {
     const { lead, stageChangeId } = await prisma.$transaction(tx => moveLeadStage(tx, {
       organizationId: organization.id, actorId: user.id, actorRole: membership.role,
-      leadId, toStageId,
+      leadId, toStageId, lostReason, lostReasonNote,
     }), { timeout: 30000 })
     revalidatePath(`/dashboard/pipelines/${lead.pipelineId}/board`)
     revalidatePath(`/dashboard/calls/${lead.id}`)

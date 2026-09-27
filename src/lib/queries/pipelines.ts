@@ -51,6 +51,8 @@ export async function getPipelineDetail(organizationId: string, pipelineId: stri
       isEntryStage: s.isEntryStage,
       isWonStage: s.isWonStage,
       isLostStage: s.isLostStage,
+      requiresQualification: s.requiresQualification,
+      slaHours: s.slaHours,
       allowWhatsApp: s.allowWhatsApp,
       allowEmail: s.allowEmail,
       allowMeeting: s.allowMeeting,

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 import { getSession } from "@/lib/session"
 import { prisma } from "@/lib/db"
 import { sha256Hex } from "@/lib/crypto"
+import { cache } from "react"
 
 export async function requireUser() {
   const session = await getSession()
@@ -19,7 +20,7 @@ export async function requireUser() {
  * changed first, and a suspended (unpaid) org's dashboard is replaced with a
  * paused notice for every member, immediately.
  */
-export async function requireOrg() {
+const getRequiredOrg = cache(async () => {
   const session = await getSession()
   if (!session) redirect("/login")
   if (session.user.mustChangePassword) redirect("/set-password")
@@ -38,6 +39,12 @@ export async function requireOrg() {
     organization: membership.organization,
     membership,
   }
+})
+
+/** Cached per server render so a dashboard layout and its page share one
+ * membership lookup instead of paying for the same remote DB round-trip twice. */
+export async function requireOrg() {
+  return getRequiredOrg()
 }
 
 /**

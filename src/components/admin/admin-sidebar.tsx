@@ -1,9 +1,15 @@
-"use client"
+"use client";
 
-import * as React from "react"
-import Link from "next/link"
-import { usePathname } from "next/navigation"
-import { LayoutDashboard, Building2, PhoneIncoming, ShieldCheck } from "lucide-react"
+import * as React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  LayoutDashboard,
+  Building2,
+  PhoneIncoming,
+  ShieldCheck,
+  CreditCard,
+} from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -15,22 +21,26 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-} from "@/components/ui/sidebar"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { SignOutButton } from "@/components/sign-out-button"
-import { adminLogOut } from "@/actions/admin"
+} from "@/components/ui/sidebar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { SignOutButton } from "@/components/sign-out-button";
+import { adminLogOut } from "@/actions/admin";
 
 const NAV_ITEMS = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
   { href: "/admin/requests", label: "Requests", icon: PhoneIncoming },
   { href: "/admin/clients", label: "Clients", icon: Building2 },
-]
+  { href: "/admin/payments", label: "Payments", icon: CreditCard },
+];
 
 export function AdminSidebar({ adminName }: { adminName: string }) {
-  const pathname = usePathname()
+  const pathname = usePathname();
 
   return (
-    <Sidebar collapsible="offcanvas" className="border-r border-[#E2DFD8] bg-white">
+    <Sidebar
+      collapsible="offcanvas"
+      className="border-r border-[#E2DFD8] bg-white"
+    >
       {/* Brand Header */}
       <SidebarHeader className="border-b border-[#ECE9E2] p-4">
         <div className="flex items-center gap-3">
@@ -38,8 +48,12 @@ export function AdminSidebar({ adminName }: { adminName: string }) {
             <ShieldCheck className="size-4.5 text-white" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-bold text-neutral-900 leading-tight">LeadHub</p>
-            <p className="truncate text-[11px] font-medium text-neutral-500 mt-0.5">Admin Console</p>
+            <p className="truncate text-sm font-bold text-neutral-900 leading-tight">
+              LeadHub
+            </p>
+            <p className="truncate text-[11px] font-medium text-neutral-500 mt-0.5">
+              Admin Console
+            </p>
           </div>
         </div>
       </SidebarHeader>
@@ -54,7 +68,9 @@ export function AdminSidebar({ adminName }: { adminName: string }) {
             <SidebarMenu className="space-y-1">
               {NAV_ITEMS.map((item) => {
                 const active =
-                  item.href === "/admin" ? pathname === "/admin" : pathname.startsWith(item.href)
+                  item.href === "/admin"
+                    ? pathname === "/admin"
+                    : pathname.startsWith(item.href);
                 return (
                   <SidebarMenuItem key={item.href}>
                     <SidebarMenuButton
@@ -72,7 +88,7 @@ export function AdminSidebar({ adminName }: { adminName: string }) {
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
-                )
+                );
               })}
             </SidebarMenu>
           </SidebarGroupContent>
@@ -88,7 +104,9 @@ export function AdminSidebar({ adminName }: { adminName: string }) {
             </AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-bold text-neutral-900">{adminName}</p>
+            <p className="truncate text-xs font-bold text-neutral-900">
+              {adminName}
+            </p>
             <p className="truncate text-[10px] text-neutral-500">Super Admin</p>
           </div>
         </div>
@@ -99,5 +117,5 @@ export function AdminSidebar({ adminName }: { adminName: string }) {
         </form>
       </SidebarFooter>
     </Sidebar>
-  )
+  );
 }

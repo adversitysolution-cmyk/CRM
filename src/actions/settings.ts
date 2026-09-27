@@ -135,3 +135,36 @@ export async function updateQuotationSettings(
   revalidatePath("/dashboard/settings")
   return { ok: true }
 }
+
+const reconnectSettingsSchema = z.object({
+  reconnectIntervalDays: z.coerce.number().int().min(1).max(730),
+  recycleIntervalDays: z.coerce.number().int().min(1).max(730),
+})
+
+/** How long a won/lost lead sits before the reconnect/recycle-leads crons re-enter it into the pipeline — see src/lib/move-lead-stage.ts. */
+export async function updateReconnectSettings(
+  _prev: unknown,
+  formData: FormData
+): Promise<ActionResult> {
+  const { organization, membership } = await requireOrg()
+  if (membership.role !== "OWNER" && membership.role !== "ADMIN") {
+    return { ok: false, message: "Only owners and admins can edit retention settings" }
+  }
+
+  const parsed = reconnectSettingsSchema.safeParse({
+    reconnectIntervalDays: formData.get("reconnectIntervalDays") || 90,
+    recycleIntervalDays: formData.get("recycleIntervalDays") || 30,
+  })
+  if (!parsed.success) return { ok: false, fieldErrors: parsed.error.flatten().fieldErrors }
+
+  await prisma.organization.update({
+    where: { id: organization.id },
+    data: {
+      reconnectIntervalDays: parsed.data.reconnectIntervalDays,
+      recycleIntervalDays: parsed.data.recycleIntervalDays,
+    },
+  })
+
+  revalidatePath("/dashboard/settings")
+  return { ok: true }
+}

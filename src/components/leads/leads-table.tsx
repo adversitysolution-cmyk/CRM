@@ -37,6 +37,8 @@ import { bulkAssignLeads } from "@/actions/calls"
 import { PipelineStageBadge } from "@/components/calls/pipeline-stage-badge"
 import { ReassignLeadForm } from "@/components/calls/reassign-lead-form"
 import { LeadCampaignPicker } from "@/components/campaigns/lead-campaign-picker"
+import { LeadHealthBadge } from "@/components/calls/lead-health-badge"
+import type { LeadHealth } from "@/lib/lead-health"
 
 export type LeadRow = {
   id: string
@@ -49,9 +51,10 @@ export type LeadRow = {
   data: Record<string, unknown>
   stage: string
   pipelineName: string | null
-  pipelineStage: { name: string; color: string } | null
+  pipelineStage: { name: string; color: string; isWonStage?: boolean; isLostStage?: boolean } | null
   assignedTo: { id: string; name: string } | null
   campaignId: string | null
+  health: LeadHealth | null
 }
 
 export function LeadsTable({
@@ -183,6 +186,7 @@ export function LeadsTable({
             <TableHead>Source</TableHead>
             <TableHead>Pipeline</TableHead>
             <TableHead>Stage</TableHead>
+            <TableHead>Health</TableHead>
             <TableHead>Assigned to</TableHead>
             <TableHead>Campaign</TableHead>
             <TableHead className="w-10" />
@@ -220,6 +224,15 @@ export function LeadsTable({
               <TableCell className="text-xs text-neutral-600">{lead.pipelineName ?? "—"}</TableCell>
               <TableCell>
                 <PipelineStageBadge stage={lead.pipelineStage} legacyStage={lead.stage} />
+              </TableCell>
+              <TableCell>
+                {lead.health ? (
+                  <LeadHealthBadge health={lead.health} />
+                ) : (
+                  <span className="inline-flex rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 text-[10px] font-semibold text-neutral-500">
+                    Closed
+                  </span>
+                )}
               </TableCell>
               <TableCell>
                 {canReassign && assignees.length > 0 ? (

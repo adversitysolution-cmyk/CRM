@@ -24,6 +24,11 @@ import { ActivityTimeline } from "@/components/calls/activity-timeline"
 import { EditLeadDialog } from "@/components/calls/edit-lead-dialog"
 import { QuickNoteForm } from "@/components/calls/quick-note-form"
 import { LeadValueEstimateForm } from "@/components/calls/lead-value-estimate-form"
+import { LeadHealthBadge } from "@/components/calls/lead-health-badge"
+import { QualificationForm } from "@/components/calls/qualification-form"
+import { classifyLeadHealth } from "@/lib/lead-health"
+import { computeLeadScore } from "@/lib/lead-score"
+import { isLeadQualified } from "@/lib/qualification"
 import { maskPhone } from "@/lib/mask"
 import { formatDistanceToNow } from "date-fns"
 
@@ -57,6 +62,18 @@ export default async function CallLeadPage({
   const canOperate = isWorker && isOwnLead
   const canEdit = canOperate || canManageAll
   const canSeeRawPhone = canManageAll
+  const { health, reason: healthReason } = classifyLeadHealth({
+    receivedAt: lead.receivedAt,
+    lastContactedAt: lead.lastContactedAt,
+    nextFollowUpAt: lead.nextFollowUpAt,
+    stageEnteredAt: lead.stageChanges[0]?.createdAt ?? lead.receivedAt,
+  })
+  const score = computeLeadScore({
+    value: lead.value !== null ? Number(lead.value) : null,
+    sourceType: lead.sourceType,
+    isQualified: isLeadQualified(lead),
+    health,
+  })
   const assignableMembers = canManageAll
     ? await getAssignableMembersForOrg(organization.id)
     : []
@@ -113,6 +130,22 @@ export default async function CallLeadPage({
               {lead.name ?? "Unnamed lead"}
             </h1>
             <PipelineStageBadge stage={lead.pipelineStage} legacyStage={lead.stage} />
+            <LeadHealthBadge health={health} reason={healthReason} />
+            <span
+              title="Score: 0–100, from source quality, value, qualification, and health — see src/lib/lead-score.ts"
+              className="inline-flex items-center rounded-md border border-[#E2DFD8] bg-[#F4F1EB] px-2 py-0.5 text-[10px] font-semibold text-neutral-700"
+            >
+              Score {score}
+            </span>
+            {lead.possibleDuplicateOf && (
+              <Link
+                href={`/dashboard/calls/${lead.possibleDuplicateOf.id}`}
+                title={`Same phone/email as a lead received ${formatDistanceToNow(lead.possibleDuplicateOf.receivedAt, { addSuffix: true })} — flagged, not merged.`}
+                className="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 hover:bg-amber-100"
+              >
+                Possible duplicate of {lead.possibleDuplicateOf.name ?? "another lead"}
+              </Link>
+            )}
             {canEdit && (
               <EditLeadDialog
                 leadId={lead.id}
@@ -194,6 +227,17 @@ export default async function CallLeadPage({
           <div className="lg:col-span-2 space-y-6">
             <LeadValueEstimateForm leadId={lead.id} />
 
+            <QualificationForm
+              leadId={lead.id}
+              initial={{
+                serviceInterest: lead.serviceInterest,
+                budgetRange: lead.budgetRange,
+                timeline: lead.timeline,
+                decisionMaker: lead.decisionMaker,
+                qualificationNote: lead.qualificationNote,
+              }}
+            />
+
             <AiScriptPanel leadId={lead.id} initialScript={lead.aiScript} />
 
             <MessageLeadPanel
@@ -251,9 +295,18 @@ function LeadDetailsCard({
   lead,
   dataFields,
 }: {
-  lead: { sourceName: string; assignedTo: { name: string } | null; campaign: { name: string } | null }
+  lead: {
+    sourceName: string
+    assignedTo: { name: string } | null
+    campaign: { name: string } | null
+    serviceInterest: string | null
+    budgetRange: string | null
+    timeline: string | null
+    decisionMaker: boolean | null
+  }
   dataFields: [string, unknown][]
 }) {
+  const isQualified = Boolean(lead.serviceInterest && lead.budgetRange && lead.timeline && lead.decisionMaker !== null)
   return (
     <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
       <h3 className="text-base font-bold text-neutral-900 mb-3">
@@ -276,6 +329,26 @@ function LeadDetailsCard({
             <dt className="text-neutral-500">Campaign</dt>
             <dd className="font-semibold text-neutral-900">{lead.campaign.name}</dd>
           </div>
+        )}
+        {isQualified && (
+          <>
+            <div className="flex justify-between">
+              <dt className="text-neutral-500">Interest</dt>
+              <dd className="font-semibold text-neutral-900">{lead.serviceInterest}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-neutral-500">Budget</dt>
+              <dd className="font-semibold text-neutral-900">{lead.budgetRange}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-neutral-500">Timeline</dt>
+              <dd className="font-semibold text-neutral-900">{lead.timeline}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-neutral-500">Decision maker</dt>
+              <dd className="font-semibold text-neutral-900">{lead.decisionMaker ? "Yes" : "No"}</dd>
+            </div>
+          </>
         )}
         {dataFields.map(([key, value]) => (
           <div key={key} className="flex justify-between gap-3">
