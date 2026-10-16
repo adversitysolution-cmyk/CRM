@@ -14,7 +14,7 @@ const initialState: CreateTeamResult = { ok: false }
 export function AddTeamDialog() {
   const [open, setOpen] = React.useState(false)
   return <>
-    <Button variant="outline" onClick={() => setOpen(true)} className="h-10 rounded-xl border-[#D8D5CD] text-xs font-semibold">
+    <Button variant="outline" onClick={() => setOpen(true)} className="h-10 rounded-xl border-[#C7D1EE] text-xs font-semibold">
       <Plus className="mr-1.5 size-3.5" /> Create business team
     </Button>
     <Dialog open={open} onOpenChange={setOpen}>
@@ -28,7 +28,7 @@ function AddTeamDialogContent({ onClose }: { onClose: () => void }) {
   React.useEffect(() => { if (state.ok) onClose() }, [state.ok, onClose])
 
   return (
-    <DialogContent className="rounded-2xl border-[#E2DFD8] bg-white sm:max-w-sm">
+    <DialogContent className="rounded-2xl border-[#DCE3F5] bg-white sm:max-w-sm">
         <DialogHeader><DialogTitle>Create business team</DialogTitle><DialogDescription>Members in this team can receive leads from stages assigned to it.</DialogDescription></DialogHeader>
         <form action={action} className="space-y-4">
           <div className="space-y-1.5"><Label htmlFor="team-name">Team name</Label><Input id="team-name" name="name" required placeholder="e.g. IT Business Development" />

@@ -23,9 +23,9 @@ export function AiScriptPanel({ leadId, initialScript }: { leadId: string; initi
     }
 
     return (
-        <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
+        <div className="rounded-2xl border border-[#DCE3F5] bg-white p-6 shadow-2xs">
             <div className="flex items-center justify-between mb-3">
-                <h3 className="text-base font-bold text-neutral-900 flex items-center gap-1.5">
+                <h3 className="text-base font-bold text-foreground flex items-center gap-1.5">
                     <Sparkles className="size-4 text-violet-600" /> AI call script
                 </h3>
                 <Button
@@ -34,7 +34,7 @@ export function AiScriptPanel({ leadId, initialScript }: { leadId: string; initi
                     variant="outline"
                     onClick={generate}
                     disabled={pending}
-                    className="h-8 rounded-lg border-[#D8D5CD] bg-white text-[11px] font-semibold hover:bg-[#F4F1EB]"
+                    className="h-8 rounded-lg border-[#C7D1EE] bg-white text-[11px] font-semibold hover:bg-[#ECF1FF]"
                 >
                     {pending ? (
                         <Loader2 className="size-3.5 animate-spin" />
@@ -48,7 +48,7 @@ export function AiScriptPanel({ leadId, initialScript }: { leadId: string; initi
             {error && <p className="text-xs text-red-600 mb-2">{error}</p>}
 
             {script ? (
-                <div className="prose-sm max-w-none text-xs leading-relaxed text-neutral-800 whitespace-pre-wrap rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-4">
+                <div className="prose-sm max-w-none text-xs leading-relaxed text-neutral-800 whitespace-pre-wrap rounded-xl border border-[#E5EBFA] bg-[#F5F8FF] p-4">
                     {script}
                 </div>
             ) : (

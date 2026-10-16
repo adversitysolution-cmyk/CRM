@@ -23,6 +23,8 @@ export async function requireUser() {
 const getRequiredOrg = cache(async () => {
   const session = await getSession()
   if (!session) redirect("/login")
+  // The platform team works in the admin console, never inside a client workspace.
+  if (session.user.isSuperAdmin) redirect("/admin")
   if (session.user.mustChangePassword) redirect("/set-password")
 
   const membership = await prisma.membership.findFirst({

@@ -9,12 +9,14 @@ export async function getOverviewStats(organizationId: string, timeZone: string)
   const sevenDaysStart = zonedDayStartUtc(addDays(todayStr, -6), timeZone)
   const thirtyDaysStart = zonedDayStartUtc(addDays(todayStr, -29), timeZone)
 
-  const [total, today, last7, last30] = await Promise.all([
-    prisma.lead.count({ where: { organizationId } }),
-    prisma.lead.count({ where: { organizationId, receivedAt: { gte: todayStart } } }),
-    prisma.lead.count({ where: { organizationId, receivedAt: { gte: sevenDaysStart } } }),
-    prisma.lead.count({ where: { organizationId, receivedAt: { gte: thirtyDaysStart } } }),
-  ])
+  // One round trip instead of four: the database is often reached over a slow link.
+  const [row] = await prisma.$queryRaw<{ total: bigint; today: bigint; last7: bigint; last30: bigint }[]>`
+    SELECT COUNT(*) AS total,
+           COUNT(*) FILTER (WHERE "receivedAt" >= ${todayStart}) AS today,
+           COUNT(*) FILTER (WHERE "receivedAt" >= ${sevenDaysStart}) AS last7,
+           COUNT(*) FILTER (WHERE "receivedAt" >= ${thirtyDaysStart}) AS last30
+    FROM "Lead" WHERE "organizationId" = ${organizationId}`
+  const total = Number(row.total), today = Number(row.today), last7 = Number(row.last7), last30 = Number(row.last30)
 
   return { total, today, last7, last30 }
 }

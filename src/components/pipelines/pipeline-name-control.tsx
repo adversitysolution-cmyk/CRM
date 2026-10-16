@@ -39,7 +39,7 @@ export function PipelineNameControl({ pipelineId, name }: { pipelineId: string; 
     return (
       <button
         onClick={() => setEditing(true)}
-        className="group flex items-center gap-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-900"
+        className="group flex items-center gap-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground"
       >
         {name}
         <Pencil className="size-4 text-neutral-300 opacity-0 transition-opacity group-hover:opacity-100" />
@@ -61,9 +61,9 @@ export function PipelineNameControl({ pipelineId, name }: { pipelineId: string; 
           }
         }}
         disabled={pending}
-        className="h-10 max-w-xs rounded-xl border-[#D8D5CD] bg-white text-lg font-bold text-neutral-900"
+        className="h-10 max-w-xs rounded-xl border-[#C7D1EE] bg-white text-lg font-bold text-foreground"
       />
-      <Button size="icon" onClick={save} disabled={pending} className="size-9 rounded-lg bg-neutral-900 hover:bg-neutral-800">
+      <Button size="icon" onClick={save} disabled={pending} className="size-9 rounded-lg bg-brand hover:bg-brand-700">
         {pending ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
       </Button>
       <Button
@@ -74,7 +74,7 @@ export function PipelineNameControl({ pipelineId, name }: { pipelineId: string; 
           setValue(name)
         }}
         disabled={pending}
-        className="size-9 rounded-lg border-[#D8D5CD]"
+        className="size-9 rounded-lg border-[#C7D1EE]"
       >
         <X className="size-4" />
       </Button>

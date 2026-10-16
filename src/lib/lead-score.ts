@@ -12,7 +12,11 @@ const SOURCE_WEIGHT: Record<SourceType, number> = {
   GOOGLE_FORMS: 5,
   MICROSOFT_FORMS: 5,
   WEBHOOK: 3,
+  FORM: 5,
+  MEETING: 8,
   API: 0,
+  MANUAL: 3,
+  IMPORT: 1,
 }
 
 const HEALTH_ADJUSTMENT: Record<LeadHealth, number> = {

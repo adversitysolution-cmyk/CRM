@@ -27,17 +27,30 @@ function getTransporter() {
   return transporter
 }
 
-export type SendMailResult = { ok: true } | { ok: false; reason: "not_configured" | "send_failed"; message: string }
+export type SendMailResult =
+  | { ok: true; messageId?: string }
+  // permanent: the recipient's server rejected the address for good (e.g. 550 user unknown), so retrying is pointless.
+  | { ok: false; reason: "not_configured" | "send_failed"; message: string; permanent?: boolean }
+
+/** True for a hard "this recipient will never work" answer at the RCPT TO step (not a full mailbox or a temporary error). */
+export function isPermanentRecipientFailure(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false
+  const { command, responseCode } = error as { command?: unknown; responseCode?: unknown }
+  return command === "RCPT TO" && typeof responseCode === "number" && responseCode >= 500 && responseCode < 600 && responseCode !== 552
+}
 
 export async function sendMail(opts: {
-  to: string
+  to: string | { name: string; address: string }
   subject: string
   html: string
   text: string
+  from?: string | { name: string; address: string }
+  replyTo?: string
+  headers?: Record<string, string>
   attachments?: { filename: string; content: Buffer; contentType: string }[]
 }): Promise<SendMailResult> {
   const client = getTransporter()
-  const from = process.env.SMTP_FROM || "LeadHub <no-reply@leadhub.local>"
+  const from = opts.from || process.env.SMTP_FROM || "LeadHub <no-reply@leadhub.local>"
 
   if (!client) {
     console.log(
@@ -51,19 +64,21 @@ export async function sendMail(opts: {
   }
 
   try {
-    await client.sendMail({
+    const info = await client.sendMail({
       from,
+      replyTo: opts.replyTo,
+      headers: opts.headers,
       to: opts.to,
       subject: opts.subject,
       html: opts.html,
       text: opts.text,
       attachments: opts.attachments,
     })
-    return { ok: true }
+    return { ok: true, messageId: info.messageId }
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown SMTP error"
     console.error(JSON.stringify({ event: "email_send_failed", to: opts.to, error: message }))
-    return { ok: false, reason: "send_failed", message }
+    return { ok: false, reason: "send_failed", message, permanent: isPermanentRecipientFailure(err) }
   }
 }
 

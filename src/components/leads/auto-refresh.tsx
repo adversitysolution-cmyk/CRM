@@ -7,10 +7,12 @@ export function AutoRefresh({ intervalMs = 30_000 }: { intervalMs?: number }) {
   const router = useRouter()
 
   useEffect(() => {
+    // Focus, visibility and the timer can all fire together; refresh at most every 5s.
+    let last = Date.now()
     const refreshIfVisible = () => {
-      if (document.visibilityState === "visible") {
-        router.refresh()
-      }
+      if (document.visibilityState !== "visible" || Date.now() - last < 5_000) return
+      last = Date.now()
+      router.refresh()
     }
 
     const id = window.setInterval(refreshIfVisible, intervalMs)

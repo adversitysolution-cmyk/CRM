@@ -37,14 +37,14 @@ export default async function PipelineBoardPage({
         </Link>
         <Link
           href={`/dashboard/pipelines/${id}`}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#D8D5CD] bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 shadow-2xs hover:bg-[#F2EFE9] transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#C7D1EE] bg-white px-3 py-1.5 text-xs font-semibold text-neutral-800 shadow-2xs hover:bg-[#E9EFFF] transition-colors"
         >
           <Settings className="size-3.5" />
           Configure stages
         </Link>
       </div>
 
-      <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-900">{board.name}</h1>
+      <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">{board.name}</h1>
 
       <KanbanBoard columns={board.columns} currentRole={membership.role} />
     </div>

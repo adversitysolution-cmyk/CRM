@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
@@ -270,7 +271,7 @@ function StageRowItem({
   }
 
   return (
-    <div className="rounded-2xl border border-[#E2DFD8] bg-white p-4 shadow-2xs">
+    <div className="rounded-2xl border border-[#DCE3F5] bg-white p-4 shadow-2xs">
       <div className="flex items-start gap-3">
         <div className="flex flex-col gap-0.5 pt-0.5">
           <Button
@@ -278,7 +279,7 @@ function StageRowItem({
             variant="ghost"
             disabled={isFirst || disabled}
             onClick={onMoveUp}
-            className="size-6 rounded-md text-neutral-400 hover:text-neutral-900 disabled:opacity-30"
+            className="size-6 rounded-md text-neutral-400 hover:text-foreground disabled:opacity-30"
           >
             <ArrowUp className="size-3.5" />
           </Button>
@@ -287,7 +288,7 @@ function StageRowItem({
             variant="ghost"
             disabled={isLast || disabled}
             onClick={onMoveDown}
-            className="size-6 rounded-md text-neutral-400 hover:text-neutral-900 disabled:opacity-30"
+            className="size-6 rounded-md text-neutral-400 hover:text-foreground disabled:opacity-30"
           >
             <ArrowDown className="size-3.5" />
           </Button>
@@ -311,9 +312,9 @@ function StageRowItem({
                     }
                   }}
                   disabled={pending}
-                  className="h-8 w-40 rounded-lg border-[#D8D5CD] bg-white text-sm text-neutral-900"
+                  className="h-8 w-40 rounded-lg border-[#C7D1EE] bg-white text-sm text-foreground"
                 />
-                <Button size="icon" onClick={saveName} disabled={pending} className="size-7 rounded-md bg-neutral-900 hover:bg-neutral-800">
+                <Button size="icon" onClick={saveName} disabled={pending} className="size-7 rounded-md bg-brand hover:bg-brand-700">
                   {pending ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
                 </Button>
                 <Button
@@ -324,18 +325,18 @@ function StageRowItem({
                     setNameValue(stage.name)
                   }}
                   disabled={pending}
-                  className="size-7 rounded-md border-[#D8D5CD]"
+                  className="size-7 rounded-md border-[#C7D1EE]"
                 >
                   <X className="size-3.5" />
                 </Button>
               </div>
             ) : (
               <button onClick={() => setEditingName(true)} className="group flex items-center gap-1.5">
-                <span className="text-sm font-bold text-neutral-900">{stage.name}</span>
+                <span className="text-sm font-bold text-foreground">{stage.name}</span>
                 <Pencil className="size-3 text-neutral-300 opacity-0 transition-opacity group-hover:opacity-100" />
               </button>
             )}
-            <span className="rounded-md border border-[#E2DFD8] bg-[#F4F1EB] px-1.5 py-0.5 text-[10px] font-semibold text-neutral-600">
+            <span className="rounded-md border border-[#DCE3F5] bg-[#ECF1FF] px-1.5 py-0.5 text-[10px] font-semibold text-neutral-600">
               {stage.leadCount} lead{stage.leadCount === 1 ? "" : "s"}
             </span>
           </div>
@@ -398,7 +399,7 @@ function StageRowItem({
                 onBlur={saveSla}
                 disabled={pending}
                 placeholder="None"
-                className="h-7 w-16 rounded-md border-[#D8D5CD] bg-white px-2 text-[11px]"
+                className="h-7 w-16 rounded-md border-[#C7D1EE] bg-white px-2 text-[11px]"
               />
             </label>
           </div>
@@ -438,7 +439,7 @@ function StageRowItem({
                         className={`rounded border px-1 text-[9px] font-semibold ${
                           onButUnusable
                             ? "border-amber-200 bg-amber-50 text-amber-700"
-                            : "border-[#E2DFD8] bg-[#F4F1EB] text-neutral-500"
+                            : "border-[#DCE3F5] bg-[#ECF1FF] text-neutral-500"
                         }`}
                       >
                         {onButUnusable ? "inactive" : `${PLAN_LABEL[minimumPlanFor(opt.feature)]}+`}
@@ -460,7 +461,7 @@ function StageRowItem({
               onValueChange={updateHandler}
               disabled={pending}
             >
-              <SelectTrigger className="h-9 w-full max-w-72 rounded-lg border-[#D8D5CD] bg-white text-xs">
+              <SelectTrigger className="h-9 w-full max-w-72 rounded-lg border-[#C7D1EE] bg-white text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -475,10 +476,23 @@ function StageRowItem({
                     {team.name} · {team._count.memberships} member{team._count.memberships === 1 ? "" : "s"}
                   </SelectItem>
                 ))}
+                {teams.length === 0 && (
+                  <SelectItem value="no-team" disabled className="text-xs text-neutral-400">
+                    Business team (none created yet)
+                  </SelectItem>
+                )}
               </SelectContent>
             </Select>
             <p className="text-[10px] text-neutral-500">
-              Team stages automatically hand the lead to the active member with the lightest open workload.
+              {teams.length === 0 ? (
+                <>
+                  To hand leads to business developers, first{" "}
+                  <Link href="/dashboard/settings/telecallers" className="font-semibold text-brand underline underline-offset-2">create a business team and add them in My team</Link>
+                  . The team then appears in this list.
+                </>
+              ) : (
+                "Team stages automatically hand the lead to the active member with the lightest open workload."
+              )}
             </p>
           </div>
         </div>
@@ -504,9 +518,9 @@ function StageRowItem({
       />
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent className="rounded-2xl border-[#E2DFD8] bg-white sm:max-w-md">
+        <DialogContent className="rounded-2xl border-[#DCE3F5] bg-white sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-neutral-900">Delete &quot;{stage.name}&quot;?</DialogTitle>
+            <DialogTitle className="text-foreground">Delete &quot;{stage.name}&quot;?</DialogTitle>
             <DialogDescription className="text-neutral-600">
               {stage.leadCount > 0
                 ? `${stage.leadCount} lead(s) are in this stage. Pick where they move before deleting.`
@@ -518,10 +532,10 @@ function StageRowItem({
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold text-neutral-700">Move leads to</Label>
               <Select value={reassignTo} onValueChange={setReassignTo}>
-                <SelectTrigger className="h-10 w-full rounded-xl border-[#D8D5CD] bg-white text-sm text-neutral-900">
+                <SelectTrigger className="h-10 w-full rounded-xl border-[#C7D1EE] bg-white text-sm text-foreground">
                   <SelectValue placeholder="Choose a destination stage" />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl border-[#E2DFD8] bg-white shadow-md">
+                <SelectContent className="rounded-xl border-[#DCE3F5] bg-white shadow-md">
                   {otherStages.map((s) => (
                     <SelectItem key={s.id} value={s.id} className="text-xs text-neutral-800 focus:bg-neutral-100">
                       {s.name}
@@ -537,7 +551,7 @@ function StageRowItem({
               type="button"
               variant="outline"
               onClick={() => setDeleteOpen(false)}
-              className="rounded-xl border-[#D8D5CD] bg-white text-neutral-700 hover:bg-[#F4F1EA] text-xs font-semibold"
+              className="rounded-xl border-[#C7D1EE] bg-white text-neutral-700 hover:bg-[#ECF1FF] text-xs font-semibold"
             >
               Cancel
             </Button>

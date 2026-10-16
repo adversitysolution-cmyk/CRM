@@ -39,7 +39,7 @@ export function CompanySettingsForm({
   }, [state])
 
   return (
-    <form action={formAction} className="overflow-hidden rounded-2xl border border-[#E2DFD8] bg-white shadow-2xs">
+    <form action={formAction} className="overflow-hidden rounded-2xl border border-[#DCE3F5] bg-white shadow-2xs">
       <div className="p-6 sm:p-7 space-y-5">
         {!state.ok && state.message && (
           <div className="rounded-xl border border-red-200 bg-red-50/70 p-3.5 text-xs text-red-700">
@@ -56,7 +56,7 @@ export function CompanySettingsForm({
               defaultValue={name}
               disabled={disabled}
               required
-              className="h-10 rounded-xl border-[#D8D5CD] bg-white text-sm text-neutral-900 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+              className="h-10 rounded-xl border-[#C7D1EE] bg-white text-sm text-foreground focus:border-brand focus:ring-1 focus:ring-brand"
             />
             {!state.ok && state.fieldErrors?.name && (
               <p className="text-xs text-red-600">{state.fieldErrors.name[0]}</p>
@@ -66,10 +66,10 @@ export function CompanySettingsForm({
           <div className="space-y-1.5">
             <Label htmlFor="companyType" className="text-xs font-semibold text-neutral-700">Company type / Sector</Label>
             <Select name="companyType" defaultValue={companyType} disabled={disabled}>
-              <SelectTrigger id="companyType" className="h-10 w-full rounded-xl border-[#D8D5CD] bg-white text-sm text-neutral-900 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900">
+              <SelectTrigger id="companyType" className="h-10 w-full rounded-xl border-[#C7D1EE] bg-white text-sm text-foreground focus:border-brand focus:ring-1 focus:ring-brand">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="rounded-xl border-[#E2DFD8] bg-white shadow-lg">
+              <SelectContent className="rounded-xl border-[#DCE3F5] bg-white shadow-lg">
                 {COMPANY_TYPES.map((type) => (
                   <SelectItem key={type} value={type} className="text-sm">
                     {type}
@@ -92,7 +92,7 @@ export function CompanySettingsForm({
             disabled={disabled}
             required
             placeholder="e.g. Asia/Kolkata, America/New_York, UTC"
-            className="h-10 rounded-xl border-[#D8D5CD] bg-white text-sm text-neutral-900 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+            className="h-10 rounded-xl border-[#C7D1EE] bg-white text-sm text-foreground focus:border-brand focus:ring-1 focus:ring-brand"
           />
           <p className="text-[11px] text-neutral-500">
             Standard IANA timezone identifier for lead timestamps and reports.
@@ -112,7 +112,7 @@ export function CompanySettingsForm({
             defaultValue={businessDescription ?? ""}
             disabled={disabled}
             placeholder="e.g. We sell 2-3 BHK apartments in Bangalore, price range 80L-1.5Cr, targeting first-time home buyers."
-            className="min-h-24 rounded-xl border-[#D8D5CD] bg-white text-sm text-neutral-900 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+            className="min-h-24 rounded-xl border-[#C7D1EE] bg-white text-sm text-foreground focus:border-brand focus:ring-1 focus:ring-brand"
           />
           <p className="text-[11px] text-neutral-500">
             Used to ground every AI-generated call script, WhatsApp message and email in what you actually sell —
@@ -121,7 +121,7 @@ export function CompanySettingsForm({
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-[#F0EDE6] bg-[#FCFBF9] px-6 py-3.5">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-[#E9EEFC] bg-[#F8FAFF] px-6 py-3.5">
         <p className="text-xs text-neutral-500">
           {disabled
             ? "Only workspace owners and admins can update company details."
@@ -131,7 +131,7 @@ export function CompanySettingsForm({
           <Button
             type="submit"
             disabled={pending}
-            className="w-full sm:w-auto h-9 px-4 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-medium text-xs shadow-2xs transition-colors"
+            className="w-full sm:w-auto h-9 px-4 rounded-xl bg-brand hover:bg-brand-700 text-white font-medium text-xs shadow-2xs transition-colors"
           >
             {pending ? "Saving…" : "Save changes"}
           </Button>

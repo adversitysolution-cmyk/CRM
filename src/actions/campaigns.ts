@@ -4,121 +4,140 @@ import { z } from "zod"
 import { revalidatePath } from "next/cache"
 import { prisma } from "@/lib/db"
 import { requireOrg } from "@/lib/auth"
-import { assignLeadsToCampaign } from "@/lib/queries/campaigns"
 import type { ActionResult } from "@/actions/auth"
 
-function requireStaffManager(role: string) {
-  if (role !== "OWNER" && role !== "ADMIN") {
-    throw new Error("Only workspace owners and admins can manage campaigns")
-  }
+function requireCampaignManager(role: string) {
+  if (role !== "OWNER" && role !== "ADMIN") throw new Error("Only workspace owners and admins can manage campaigns")
 }
 
-const createSchema = z.object({
-  name: z.string().trim().min(1, "Name is required").max(120),
-  description: z.string().trim().max(2000).optional(),
-  startDate: z.string().optional(),
-  endDate: z.string().optional(),
+const nameSchema = z.string().trim().min(1, "Enter a name").max(120, "Use 120 characters or fewer")
+const idSchema = z.string().min(1)
+const draftSchema = z.object({
+  name: nameSchema,
+  folderId: z.string().optional(),
+  tagIds: z.array(idSchema).max(20),
 })
 
 export type CreateCampaignResult = ActionResult<{ id: string }>
 
 export async function createCampaign(_prev: unknown, formData: FormData): Promise<CreateCampaignResult> {
   const { organization, membership } = await requireOrg()
-  requireStaffManager(membership.role)
-
-  const parsed = createSchema.safeParse({
+  requireCampaignManager(membership.role)
+  const parsed = draftSchema.safeParse({
     name: formData.get("name"),
-    description: formData.get("description") || undefined,
-    startDate: formData.get("startDate") || undefined,
-    endDate: formData.get("endDate") || undefined,
+    folderId: formData.get("folderId") || undefined,
+    tagIds: formData.getAll("tagIds"),
   })
   if (!parsed.success) return { ok: false, fieldErrors: parsed.error.flatten().fieldErrors }
+
+  const { name, folderId } = parsed.data
+  const tagIds = [...new Set(parsed.data.tagIds)]
+  if (folderId && !(await prisma.campaignFolder.findFirst({ where: { id: folderId, organizationId: organization.id } }))) {
+    return { ok: false, message: "Folder not found" }
+  }
+  if (tagIds.length) {
+    const count = await prisma.campaignTag.count({ where: { organizationId: organization.id, id: { in: tagIds } } })
+    if (count !== tagIds.length) return { ok: false, message: "One or more tags were not found" }
+  }
 
   const campaign = await prisma.campaign.create({
     data: {
       organizationId: organization.id,
-      name: parsed.data.name,
-      description: parsed.data.description ?? null,
-      startDate: parsed.data.startDate ? new Date(parsed.data.startDate) : null,
-      endDate: parsed.data.endDate ? new Date(parsed.data.endDate) : null,
+      channel: "EMAIL",
+      name,
+      folderId: folderId ?? null,
+      email: { create: {} },
+      tags: { create: tagIds.map((tagId) => ({ tagId })) },
     },
+    select: { id: true },
   })
-
   revalidatePath("/dashboard/campaigns")
   return { ok: true, data: { id: campaign.id } }
 }
 
-export async function setCampaignStatus(campaignId: string, status: "DRAFT" | "ACTIVE" | "COMPLETED"): Promise<ActionResult> {
+export async function createCampaignFolder(_prev: unknown, formData: FormData): Promise<ActionResult<{ id: string }>> {
   const { organization, membership } = await requireOrg()
-  requireStaffManager(membership.role)
+  requireCampaignManager(membership.role)
+  const parsed = nameSchema.safeParse(formData.get("name"))
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message }
+  const exists = await prisma.campaignFolder.findFirst({ where: { organizationId: organization.id, name: { equals: parsed.data, mode: "insensitive" } } })
+  if (exists) return { ok: false, message: "A folder with this name already exists" }
+  const folder = await prisma.campaignFolder.create({ data: { organizationId: organization.id, name: parsed.data }, select: { id: true } })
+  revalidatePath("/dashboard/campaigns")
+  return { ok: true, data: { id: folder.id } }
+}
 
-  const campaign = await prisma.campaign.findFirst({ where: { id: campaignId, organizationId: organization.id } })
+export async function createCampaignTag(_prev: unknown, formData: FormData): Promise<ActionResult<{ id: string }>> {
+  const { organization, membership } = await requireOrg()
+  requireCampaignManager(membership.role)
+  const parsed = nameSchema.safeParse(formData.get("name"))
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message }
+  const exists = await prisma.campaignTag.findFirst({ where: { organizationId: organization.id, name: { equals: parsed.data, mode: "insensitive" } } })
+  if (exists) return { ok: false, message: "A tag with this name already exists" }
+  const tag = await prisma.campaignTag.create({ data: { organizationId: organization.id, name: parsed.data }, select: { id: true } })
+  revalidatePath("/dashboard/campaigns")
+  return { ok: true, data: { id: tag.id } }
+}
+
+export async function updateCampaignOrganization(campaignId: string, data: { name: string; folderId: string | null; tagIds: string[] }): Promise<ActionResult> {
+  const { organization, membership } = await requireOrg()
+  requireCampaignManager(membership.role)
+  const parsed = draftSchema.safeParse({ name: data.name, folderId: data.folderId || undefined, tagIds: data.tagIds })
+  if (!parsed.success) return { ok: false, message: "Check the campaign details" }
+  const campaign = await prisma.campaign.findFirst({ where: { id: campaignId, organizationId: organization.id, channel: "EMAIL" }, select: { id: true } })
   if (!campaign) return { ok: false, message: "Campaign not found" }
-
-  await prisma.campaign.update({ where: { id: campaignId }, data: { status } })
-
+  if (parsed.data.folderId && !(await prisma.campaignFolder.findFirst({ where: { id: parsed.data.folderId, organizationId: organization.id } }))) {
+    return { ok: false, message: "Folder not found" }
+  }
+  const tagIds = [...new Set(parsed.data.tagIds)]
+  if (tagIds.length && await prisma.campaignTag.count({ where: { id: { in: tagIds }, organizationId: organization.id } }) !== tagIds.length) {
+    return { ok: false, message: "One or more tags were not found" }
+  }
+  await prisma.campaign.update({
+    where: { id: campaign.id },
+    data: {
+      name: parsed.data.name,
+      folderId: parsed.data.folderId ?? null,
+      tags: { deleteMany: {}, create: tagIds.map((tagId) => ({ tagId })) },
+    },
+  })
   revalidatePath("/dashboard/campaigns")
   revalidatePath(`/dashboard/campaigns/${campaignId}`)
   return { ok: true }
 }
 
-const bulkAddSchema = z.object({
-  campaignId: z.string().min(1),
-  stage: z.string().optional(),
-  sourceId: z.string().optional(),
-  from: z.string().optional(),
-  to: z.string().optional(),
-})
-
-export type BulkAddResult = ActionResult<{ count: number }>
-
-/** Manually tags every lead matching the given filters into this campaign. */
-export async function bulkAddLeadsToCampaign(_prev: unknown, formData: FormData): Promise<BulkAddResult> {
+export async function duplicateCampaign(campaignId: string): Promise<ActionResult<{ id: string }>> {
   const { organization, membership } = await requireOrg()
-  requireStaffManager(membership.role)
-
-  const parsed = bulkAddSchema.safeParse({
-    campaignId: formData.get("campaignId"),
-    stage: formData.get("stage") || undefined,
-    sourceId: formData.get("sourceId") || undefined,
-    from: formData.get("from") || undefined,
-    to: formData.get("to") || undefined,
+  requireCampaignManager(membership.role)
+  const original = await prisma.campaign.findFirst({
+    where: { id: campaignId, organizationId: organization.id, channel: "EMAIL" },
+    include: { tags: true, email: true },
   })
-  if (!parsed.success) return { ok: false, message: "Invalid filters" }
-
-  const campaign = await prisma.campaign.findFirst({
-    where: { id: parsed.data.campaignId, organizationId: organization.id },
+  if (!original) return { ok: false, message: "Campaign not found" }
+  const copy = await prisma.campaign.create({
+    data: {
+      organizationId: organization.id,
+      channel: "EMAIL",
+      name: `${original.name} (copy)`.slice(0, 120),
+      folderId: original.folderId,
+      tags: { create: original.tags.map((link) => ({ tagId: link.tagId })) },
+      email: { create: original.email ? {
+        senderId: original.email.senderId,
+        senderName: original.email.senderName,
+        senderEmail: original.email.senderEmail,
+        replyToEmail: original.email.replyToEmail,
+        subject: original.email.subject,
+        previewText: original.email.previewText,
+        editorType: original.email.editorType,
+        audience: original.email.audience ?? {},
+        design: original.email.design ?? undefined,
+        html: original.email.html,
+        text: original.email.text,
+        settings: original.email.settings ?? {},
+      } : {} },
+    },
+    select: { id: true },
   })
-  if (!campaign) return { ok: false, message: "Campaign not found" }
-
-  const count = await assignLeadsToCampaign(organization.id, parsed.data.campaignId, {
-    stage: parsed.data.stage,
-    sourceId: parsed.data.sourceId,
-    from: parsed.data.from,
-    to: parsed.data.to,
-  })
-
-  revalidatePath(`/dashboard/campaigns/${parsed.data.campaignId}`)
-  revalidatePath("/dashboard/leads")
-  return { ok: true, data: { count } }
-}
-
-/** Assigns (or clears, if campaignId is null) a single lead's campaign — used by the inline picker on the Leads page. */
-export async function setLeadCampaign(leadId: string, campaignId: string | null): Promise<ActionResult> {
-  const { organization, membership } = await requireOrg()
-  requireStaffManager(membership.role)
-
-  const lead = await prisma.lead.findFirst({ where: { id: leadId, organizationId: organization.id } })
-  if (!lead) return { ok: false, message: "Lead not found" }
-
-  if (campaignId) {
-    const campaign = await prisma.campaign.findFirst({ where: { id: campaignId, organizationId: organization.id } })
-    if (!campaign) return { ok: false, message: "Campaign not found" }
-  }
-
-  await prisma.lead.update({ where: { id: leadId }, data: { campaignId } })
-
-  revalidatePath("/dashboard/leads")
-  if (campaignId) revalidatePath(`/dashboard/campaigns/${campaignId}`)
-  return { ok: true }
+  revalidatePath("/dashboard/campaigns")
+  return { ok: true, data: { id: copy.id } }
 }

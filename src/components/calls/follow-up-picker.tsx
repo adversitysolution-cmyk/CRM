@@ -22,9 +22,9 @@ function combine(date: Date, time: string): Date {
 }
 
 /** Calendar + time-slot picker for scheduling a follow-up. Renders a hidden ISO input under `name` for form submission. */
-export function FollowUpPicker({ name, required }: { name: string; required?: boolean }) {
+export function FollowUpPicker({ name, required, defaultDays }: { name: string; required?: boolean; /** Pre-select this many days from today. */ defaultDays?: number | null }) {
   const [open, setOpen] = React.useState(false)
-  const [date, setDate] = React.useState<Date | undefined>(undefined)
+  const [date, setDate] = React.useState<Date | undefined>(() => (defaultDays ? new Date(Date.now() + defaultDays * 86_400_000) : undefined))
   const [time, setTime] = React.useState("10:00")
 
   const value = date ? combine(date, time) : null
@@ -38,7 +38,7 @@ export function FollowUpPicker({ name, required }: { name: string; required?: bo
             <Button
               type="button"
               variant="outline"
-              className="h-10 flex-1 justify-start gap-2 rounded-xl border-[#D8D5CD] bg-white text-xs font-normal text-neutral-900"
+              className="h-10 flex-1 justify-start gap-2 rounded-xl border-[#C7D1EE] bg-white text-xs font-normal text-foreground"
             >
               <CalendarClock className="size-3.5 text-neutral-500" />
               {date ? format(date, "MMM d, yyyy") : "Pick a date"}
@@ -59,7 +59,7 @@ export function FollowUpPicker({ name, required }: { name: string; required?: bo
         </Popover>
 
         <Select value={time} onValueChange={setTime}>
-          <SelectTrigger className="h-10 w-28 rounded-xl border-[#D8D5CD] bg-white text-xs">
+          <SelectTrigger className="h-10 w-28 rounded-xl border-[#C7D1EE] bg-white text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent className="max-h-64">

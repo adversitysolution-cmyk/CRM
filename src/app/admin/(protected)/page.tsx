@@ -23,7 +23,7 @@ import { AdminApiCallsChart } from "@/components/admin/admin-api-calls-chart";
 import { Button } from "@/components/ui/button";
 import { formatDistanceToNow } from "date-fns";
 
-export const metadata: Metadata = { title: "Admin Overview — LeadHub" };
+export const metadata: Metadata = { title: "Admin Overview" };
 
 export default async function AdminOverviewPage() {
   const [stats, chartData] = await Promise.all([
@@ -35,7 +35,7 @@ export default async function AdminOverviewPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-900">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
             Platform Overview
           </h1>
           <p className="text-xs sm:text-sm text-neutral-600 mt-1">
@@ -44,7 +44,7 @@ export default async function AdminOverviewPage() {
         </div>
         <Button
           asChild
-          className="rounded-xl bg-neutral-900 text-white hover:bg-neutral-800 shadow-2xs text-xs font-semibold h-10 px-4"
+          className="rounded-xl bg-brand text-white hover:bg-brand-700 shadow-2xs text-xs font-semibold h-10 px-4"
         >
           <Link href="/admin/clients">
             <Building2 className="size-3.5 mr-1.5" />
@@ -139,14 +139,14 @@ export default async function AdminOverviewPage() {
 
       <Link
         href="/admin/requests"
-        className="block rounded-2xl border border-[#E2DFD8] bg-white p-4 shadow-2xs transition-colors hover:bg-[#FAF8F5]"
+        className="block rounded-2xl border border-[#DCE3F5] bg-white p-4 shadow-2xs transition-colors hover:bg-[#F5F8FF]"
       >
         <div className="flex items-center gap-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#F4F1EB] text-neutral-700">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#ECF1FF] text-neutral-700">
             <PhoneIncoming className="size-4" />
           </div>
           <div className="flex-1">
-            <p className="text-sm font-bold text-neutral-900">
+            <p className="text-sm font-bold text-foreground">
               {stats.pendingRequests} pending callback request
               {stats.pendingRequests === 1 ? "" : "s"}
             </p>
@@ -159,9 +159,9 @@ export default async function AdminOverviewPage() {
         </div>
       </Link>
 
-      <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
+      <div className="rounded-2xl border border-[#DCE3F5] bg-white p-6 shadow-2xs">
         <div className="mb-4">
-          <h3 className="text-base font-bold text-neutral-900">
+          <h3 className="text-base font-bold text-foreground">
             API Calls Per Day
           </h3>
           <p className="text-xs text-neutral-500">
@@ -172,10 +172,10 @@ export default async function AdminOverviewPage() {
       </div>
 
       {stats.recentDeletions.length > 0 && (
-        <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
+        <div className="rounded-2xl border border-[#DCE3F5] bg-white p-6 shadow-2xs">
           <div className="mb-4 flex items-center gap-2">
             <Trash2 className="size-4 text-red-600" />
-            <h3 className="text-base font-bold text-neutral-900">
+            <h3 className="text-base font-bold text-foreground">
               Recent Client Deletions
             </h3>
           </div>
@@ -183,10 +183,10 @@ export default async function AdminOverviewPage() {
             {stats.recentDeletions.map((entry) => (
               <div
                 key={entry.id}
-                className="flex items-center justify-between rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] px-4 py-3"
+                className="flex items-center justify-between rounded-xl border border-[#E5EBFA] bg-[#F5F8FF] px-4 py-3"
               >
                 <div>
-                  <p className="text-xs font-semibold text-neutral-900">
+                  <p className="text-xs font-semibold text-foreground">
                     {entry.targetOrgName}
                   </p>
                   {entry.targetOrgEmail && (
@@ -209,7 +209,7 @@ export default async function AdminOverviewPage() {
           asChild
           variant="outline"
           size="sm"
-          className="rounded-xl border-[#D8D5CD] bg-white text-neutral-800 text-xs font-semibold hover:bg-[#F4F1EA] shadow-2xs"
+          className="rounded-xl border-[#C7D1EE] bg-white text-neutral-800 text-xs font-semibold hover:bg-[#ECF1FF] shadow-2xs"
         >
           <Link href="/admin/clients">
             <span>Manage clients</span>

@@ -22,13 +22,13 @@ export function LeadValueEstimateForm({ leadId }: { leadId: string }) {
   }, [state])
 
   return (
-    <div className="rounded-2xl border border-[#E2DFD8] bg-white p-5 shadow-2xs">
+    <div className="rounded-2xl border border-[#DCE3F5] bg-white p-5 shadow-2xs">
       <div className="mb-3 flex items-start gap-2.5">
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#F4F1EA] text-neutral-700">
+        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#ECF1FF] text-neutral-700">
           <IndianRupee className="size-4" />
         </div>
         <div>
-          <h3 className="text-sm font-bold text-neutral-900">Submit lead estimate</h3>
+          <h3 className="text-sm font-bold text-foreground">Submit lead estimate</h3>
           <p className="mt-0.5 text-[11px] leading-relaxed text-neutral-500">
             Enter your latest estimate. The saved amount is visible only to the workspace Owner and Admin on the pipeline board.
           </p>
@@ -55,7 +55,7 @@ export function LeadValueEstimateForm({ leadId }: { leadId: string }) {
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
               placeholder="Enter estimated amount"
-              className="h-10 rounded-xl border-[#D8D5CD] bg-white pl-7 text-sm text-neutral-900"
+              className="h-10 rounded-xl border-[#C7D1EE] bg-white pl-7 text-sm text-foreground"
             />
           </div>
           {!state.ok && state.fieldErrors?.estimatedValue && (
@@ -75,7 +75,7 @@ export function LeadValueEstimateForm({ leadId }: { leadId: string }) {
         <Button
           type="submit"
           disabled={pending || amount.trim() === ""}
-          className="h-9 w-full rounded-xl bg-neutral-900 text-xs font-semibold text-white hover:bg-neutral-800"
+          className="h-9 w-full rounded-xl bg-brand text-xs font-semibold text-white hover:bg-brand-700"
         >
           {pending ? <Loader2 className="size-4 animate-spin" /> : "Submit estimate"}
         </Button>

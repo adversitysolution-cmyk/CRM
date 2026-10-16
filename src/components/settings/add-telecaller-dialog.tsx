@@ -34,7 +34,7 @@ export function AddTelecallerDialog({ teams }: { teams: { id: string; name: stri
     <>
       <Button
         onClick={() => setOpen(true)}
-        className="rounded-xl bg-neutral-900 text-white hover:bg-neutral-800 shadow-sm text-xs font-semibold h-10 px-4"
+        className="rounded-xl bg-brand text-white hover:bg-brand-700 shadow-sm text-xs font-semibold h-10 px-4"
       >
         <Plus className="size-3.5 mr-1.5" />
         Add team member
@@ -58,14 +58,14 @@ function AddTeamMemberDialogContent({
   const [state, formAction, pending] = useActionState(createTelecaller, initialState)
 
   return (
-    <DialogContent className="rounded-2xl border-[#E2DFD8] bg-white sm:max-w-md">
+    <DialogContent className="rounded-2xl border-[#DCE3F5] bg-white sm:max-w-md">
           {state.ok && state.data ? (
             <>
               <DialogHeader>
                 <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 mb-2 border border-emerald-100">
                   <CheckCircle2 className="size-5" />
                 </div>
-                <DialogTitle className="text-neutral-900">Team member added</DialogTitle>
+                <DialogTitle className="text-foreground">Team member added</DialogTitle>
                 <DialogDescription className="text-neutral-600">
                   {state.data.emailed
                     ? "Login details were emailed to them."
@@ -73,14 +73,14 @@ function AddTeamMemberDialogContent({
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-2 text-xs">
-                <div className="flex items-center justify-between rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] px-3 py-2.5">
+                <div className="flex items-center justify-between rounded-xl border border-[#E5EBFA] bg-[#F5F8FF] px-3 py-2.5">
                   <span className="text-neutral-500">Email</span>
-                  <span className="font-mono font-semibold text-neutral-900">{state.data.email}</span>
+                  <span className="font-mono font-semibold text-foreground">{state.data.email}</span>
                 </div>
                 {!state.data.emailed && (
-                  <div className="flex items-center justify-between rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] px-3 py-2.5">
+                  <div className="flex items-center justify-between rounded-xl border border-[#E5EBFA] bg-[#F5F8FF] px-3 py-2.5">
                     <span className="text-neutral-500">Password</span>
-                    <span className="flex items-center gap-2 font-mono font-semibold text-neutral-900">
+                    <span className="flex items-center gap-2 font-mono font-semibold text-foreground">
                       {state.data.password}
                       <CopyButton value={state.data.password} />
                     </span>
@@ -88,7 +88,7 @@ function AddTeamMemberDialogContent({
                 )}
               </div>
               <DialogFooter>
-                <Button onClick={onClose} className="rounded-xl bg-neutral-900 text-white hover:bg-neutral-800 text-xs font-semibold">
+                <Button onClick={onClose} className="rounded-xl bg-brand text-white hover:bg-brand-700 text-xs font-semibold">
                   Done
                 </Button>
               </DialogFooter>
@@ -96,7 +96,7 @@ function AddTeamMemberDialogContent({
           ) : (
             <>
               <DialogHeader>
-                <DialogTitle className="text-neutral-900">Add a team member</DialogTitle>
+                <DialogTitle className="text-foreground">Add a team member</DialogTitle>
                 <DialogDescription className="text-neutral-600">
                   They&apos;ll get their own login, scoped to a queue of leads assigned to them only.
                 </DialogDescription>
@@ -111,7 +111,7 @@ function AddTeamMemberDialogContent({
                   <Label htmlFor="tc-name" className="text-xs font-semibold text-neutral-700">
                     Full name
                   </Label>
-                  <Input id="tc-name" name="name" required className="h-10 rounded-xl border-[#D8D5CD] bg-white text-sm text-neutral-900" />
+                  <Input id="tc-name" name="name" required className="h-10 rounded-xl border-[#C7D1EE] bg-white text-sm text-foreground" />
                   {!state.ok && state.fieldErrors?.name && (
                     <p className="text-[11px] text-red-600">{state.fieldErrors.name[0]}</p>
                   )}
@@ -125,7 +125,7 @@ function AddTeamMemberDialogContent({
                     name="email"
                     type="email"
                     required
-                    className="h-10 rounded-xl border-[#D8D5CD] bg-white text-sm text-neutral-900"
+                    className="h-10 rounded-xl border-[#C7D1EE] bg-white text-sm text-foreground"
                   />
                   {!state.ok && state.fieldErrors?.email && (
                     <p className="text-[11px] text-red-600">{state.fieldErrors.email[0]}</p>
@@ -137,7 +137,7 @@ function AddTeamMemberDialogContent({
                       Role
                     </Label>
                     <Select value={role} onValueChange={(v) => setRole(v as typeof role)}>
-                      <SelectTrigger id="tc-role" className="h-10 w-full rounded-xl border-[#D8D5CD] bg-white text-sm text-neutral-900">
+                      <SelectTrigger id="tc-role" className="h-10 w-full rounded-xl border-[#C7D1EE] bg-white text-sm text-foreground">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -156,7 +156,7 @@ function AddTeamMemberDialogContent({
                       name="title"
                       required={role === "MEMBER"}
                       placeholder="e.g. Business Developer"
-                      className="h-10 rounded-xl border-[#D8D5CD] bg-white text-sm text-neutral-900"
+                      className="h-10 rounded-xl border-[#C7D1EE] bg-white text-sm text-foreground"
                     />
                   </div>
                 </div>
@@ -183,14 +183,14 @@ function AddTeamMemberDialogContent({
                     type="button"
                     variant="outline"
                     onClick={onClose}
-                    className="rounded-xl border-[#D8D5CD] bg-white text-neutral-700 hover:bg-[#F4F1EA] text-xs font-semibold"
+                    className="rounded-xl border-[#C7D1EE] bg-white text-neutral-700 hover:bg-[#ECF1FF] text-xs font-semibold"
                   >
                     Cancel
                   </Button>
                   <Button
                     type="submit"
                     disabled={pending}
-                    className="rounded-xl bg-neutral-900 text-white hover:bg-neutral-800 text-xs font-semibold"
+                    className="rounded-xl bg-brand text-white hover:bg-brand-700 text-xs font-semibold"
                   >
                     {pending ? <Loader2 className="size-4 animate-spin" /> : "Add team member"}
                   </Button>

@@ -1,4 +1,5 @@
-import { notFound } from "next/navigation"
+import { notFound, redirect } from "next/navigation"
+import { prisma } from "@/lib/db"
 import type { Metadata } from "next"
 import { requireOrg, requireNonTelecaller } from "@/lib/auth"
 import { getSourceForOrg, getRecentLeadsForSource } from "@/lib/queries/sources"
@@ -26,6 +27,11 @@ export default async function SourceDetailPage({
   const { id } = await params
   const source = await getSourceForOrg(organization.id, id)
   if (!source) notFound()
+  if (source.type === "FORM") {
+    const form = await prisma.leadForm.findFirst({ where: { sourceId: source.id, deletedAt: null }, select: { id: true } })
+    if (form) redirect(`/dashboard/forms/${form.id}`)
+    notFound()
+  }
 
   const [recentLeads, pipelines, assignableMembers] = await Promise.all([
     getRecentLeadsForSource(organization.id, id),

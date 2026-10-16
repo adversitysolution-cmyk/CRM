@@ -10,3 +10,7 @@ coverage
 playwright-report
 test-results
 *.tsbuildinfo
+
+# Private keys must never be committed
+*.pem
+.data/

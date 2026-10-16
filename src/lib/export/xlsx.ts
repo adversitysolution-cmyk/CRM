@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs"
 import { buildExportColumns, leadRowValues, type LeadForExport } from "@/lib/export/columns"
+import type { CustomFieldDef } from "@/lib/custom-fields"
 import { formatDateInZone } from "@/lib/timezone"
 
 export type XlsxFilters = {
@@ -13,17 +14,19 @@ export async function buildLeadsWorkbook({
   organization,
   leads,
   filters,
+  fields = [],
 }: {
   organization: { name: string; timezone: string }
   leads: LeadForExport[]
   filters: XlsxFilters
+  fields?: CustomFieldDef[]
 }): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook()
   workbook.creator = "LeadHub"
   workbook.created = new Date()
 
   // --- Sheet 1: Leads ---
-  const columns = buildExportColumns(leads)
+  const columns = buildExportColumns(leads, fields)
   const leadsSheet = workbook.addWorksheet("Leads", {
     views: [{ state: "frozen", ySplit: 1 }],
   })
@@ -46,14 +49,14 @@ export async function buildLeadsWorkbook({
   }
 
   for (const lead of leads) {
-    const values = leadRowValues(lead, columns, organization.timezone)
+    const values = leadRowValues(lead, columns, organization.timezone, fields)
     leadsSheet.addRow(values)
   }
 
   for (let i = 1; i <= columns.length; i++) {
     let max = columns[i - 1].header.length
     for (const lead of leads) {
-      const v = leadRowValues(lead, columns, organization.timezone)[i - 1]
+      const v = leadRowValues(lead, columns, organization.timezone, fields)[i - 1]
       max = Math.max(max, v.length)
     }
     leadsSheet.getColumn(i).width = Math.min(50, Math.max(12, max + 2))

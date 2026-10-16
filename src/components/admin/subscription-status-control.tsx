@@ -71,9 +71,9 @@ export function SubscriptionStatusControl({
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="rounded-2xl border border-[#E2DFD8] bg-white text-neutral-900 sm:max-w-md shadow-xl">
+        <DialogContent className="rounded-2xl border border-[#DCE3F5] bg-white text-foreground sm:max-w-md shadow-xl">
           <DialogHeader>
-            <DialogTitle className="text-neutral-900 text-lg font-bold">
+            <DialogTitle className="text-foreground text-lg font-bold">
               {isSuspended ? `Restore access for ${organizationName}?` : `Suspend ${organizationName}?`}
             </DialogTitle>
             <DialogDescription className="text-neutral-600 text-xs sm:text-sm">
@@ -98,7 +98,7 @@ export function SubscriptionStatusControl({
                 type="button"
                 variant="outline"
                 onClick={() => setOpen(false)}
-                className="rounded-xl border-[#D8D5CD] bg-white text-neutral-700 hover:bg-[#F4F1EA] shadow-2xs text-xs font-semibold"
+                className="rounded-xl border-[#C7D1EE] bg-white text-neutral-700 hover:bg-[#ECF1FF] shadow-2xs text-xs font-semibold"
               >
                 Cancel
               </Button>
@@ -107,7 +107,7 @@ export function SubscriptionStatusControl({
                 disabled={pending}
                 className={
                   isSuspended
-                    ? "rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 shadow-2xs text-xs font-semibold cursor-pointer"
+                    ? "rounded-xl bg-emerald-600 text-white hover:bg-brand shadow-2xs text-xs font-semibold cursor-pointer"
                     : "rounded-xl bg-amber-600 text-white hover:bg-amber-700 shadow-2xs text-xs font-semibold cursor-pointer"
                 }
               >

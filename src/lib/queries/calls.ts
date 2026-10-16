@@ -68,7 +68,6 @@ export async function getLeadCallDetail(
     include: {
       source: true,
       assignedTo: { select: { id: true, name: true, email: true } },
-      campaign: { select: { id: true, name: true } },
       possibleDuplicateOf: { select: { id: true, name: true, receivedAt: true } },
       pipelineStage: {
         select: {
@@ -80,7 +79,7 @@ export async function getLeadCallDetail(
         include: {
           stages: {
             orderBy: { position: "asc" },
-            select: { id: true, name: true, color: true, isWonStage: true, isLostStage: true },
+            select: { id: true, name: true, color: true, position: true, handlerType: true, handlerTeamId: true, isWonStage: true, isLostStage: true },
           },
         },
       },
@@ -109,7 +108,12 @@ export async function getLeadCallDetail(
       },
       meetings: {
         orderBy: { scheduledAt: "desc" },
-        include: { createdBy: { select: { id: true, name: true } } },
+        include: {
+          createdBy: { select: { id: true, name: true } },
+          booking: {
+            select: { id: true, hostId: true, status: true, locationType: true },
+          },
+        },
       },
       payments: {
         orderBy: { receivedAt: "desc" },
@@ -134,10 +138,10 @@ export async function getTelecallerById(organizationId: string, telecallerId: st
  * label, e.g. "Business Developer") so those pickers can show it. Active
  * members only — a deactivated person shouldn't be pickable for new work.
  */
-export async function getAssignableMembersForOrg(organizationId: string) {
+export async function getAssignableMembersForOrg(organizationId: string, roles: ("TELECALLER" | "MEMBER")[] = ["TELECALLER"]) {
   return prisma.membership.findMany({
     relationLoadStrategy: "join",
-    where: { organizationId, role: "TELECALLER", user: { active: true } },
+    where: { organizationId, role: { in: roles }, user: { active: true } },
     include: {
       user: { select: { id: true, name: true, email: true, active: true } },
     },

@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/chart";
 
 const chartConfig = {
-  leads: { label: "Received", color: "#171717" },
+  leads: { label: "Received", color: "#1212C8" },
   won: { label: "Won", color: "#059669" },
   lost: { label: "Lost", color: "#e11d48" },
 } satisfies ChartConfig;
@@ -36,7 +36,7 @@ export function OwnerReportTrend({
   return (
     <ChartContainer config={chartConfig} className="h-[260px] w-full">
       <LineChart data={data} margin={{ left: -18, right: 8, top: 8 }}>
-        <CartesianGrid vertical={false} stroke="#ECE9E2" />
+        <CartesianGrid vertical={false} stroke="#E5EBFA" />
         <XAxis
           dataKey="date"
           tickLine={false}

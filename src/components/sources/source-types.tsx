@@ -5,10 +5,30 @@ export const SOURCE_TYPE_META: Record<
   SourceType,
   { label: string; description: string; icon: typeof Globe }
 > = {
+  MANUAL: {
+    label: "Added manually",
+    description: "A customer added by hand from the Leads page.",
+    icon: ClipboardList,
+  },
+  IMPORT: {
+    label: "Imported from a file",
+    description: "Customers brought in from an Excel or CSV file.",
+    icon: FileSpreadsheet,
+  },
   WEBHOOK: {
     label: "Website or any app",
     description: "Point any HTTP POST — a website form, a custom app — at your webhook URL.",
     icon: Globe,
+  },
+  FORM: {
+    label: "LeadHub form",
+    description: "A form created in Reach sends submissions directly to LeadHub.",
+    icon: ClipboardList,
+  },
+  MEETING: {
+    label: "Meeting booking",
+    description: "A visitor booked a meeting through a LeadHub booking page.",
+    icon: ClipboardList,
   },
   GOOGLE_FORMS: {
     label: "Google Forms",

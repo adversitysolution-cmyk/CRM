@@ -22,7 +22,6 @@ export function buildOwnerReportCsv(report: OwnerReport) {
     "Email",
     "Phone",
     "Source",
-    "Campaign",
     "Pipeline",
     "Stage",
     "Outcome",
@@ -36,7 +35,6 @@ export function buildOwnerReportCsv(report: OwnerReport) {
     lead.email,
     lead.phone,
     lead.sourceName,
-    lead.campaignName,
     lead.pipelineName,
     lead.stageName,
     lead.outcome,
@@ -176,31 +174,6 @@ export async function buildOwnerReportWorkbook({
   );
   addSheet(
     workbook,
-    "Campaigns",
-    [
-      "Campaign",
-      "Leads",
-      "Open",
-      "Won",
-      "Lost",
-      "Win rate %",
-      "Open value",
-      "Won value",
-    ],
-    report.campaignPerformance.map((row) => [
-      row.name,
-      row.leads,
-      row.open,
-      row.won,
-      row.lost,
-      row.winRate,
-      row.openValue,
-      row.wonValue,
-    ]),
-    [7, 8],
-  );
-  addSheet(
-    workbook,
     "Teams",
     [
       "Team",
@@ -279,8 +252,7 @@ export async function buildOwnerReportWorkbook({
       "Email",
       "Phone",
       "Source",
-      "Campaign",
-      "Pipeline",
+        "Pipeline",
       "Stage",
       "Outcome",
       "Owner",
@@ -293,7 +265,6 @@ export async function buildOwnerReportWorkbook({
       row.email,
       row.phone,
       row.sourceName,
-      row.campaignName,
       row.pipelineName,
       row.stageName,
       row.outcome,
@@ -301,7 +272,7 @@ export async function buildOwnerReportWorkbook({
       row.value,
       row.payments,
     ]),
-    [11, 12],
+    [10, 11],
   );
   addSheet(
     workbook,
@@ -314,7 +285,6 @@ export async function buildOwnerReportWorkbook({
       ["To", filters.to ?? "All"],
       ["Pipeline", filters.pipeline ?? "All"],
       ["Source", filters.source ?? "All"],
-      ["Campaign", filters.campaign ?? "All"],
       ["Team", filters.team ?? "All"],
       ["Member", filters.member ?? "All"],
       ["Outcome", filters.outcome ?? "All"],

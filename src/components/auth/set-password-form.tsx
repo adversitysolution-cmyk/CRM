@@ -33,7 +33,7 @@ export function SetPasswordForm() {
           minLength={10}
           required
           placeholder="Min 10 characters"
-          className="h-10 rounded-xl border-[#D8D5CD] bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+          className="h-10 rounded-xl border-[#C7D1EE] bg-white px-3 text-sm text-foreground placeholder:text-neutral-400 focus:border-brand focus:ring-1 focus:ring-brand"
         />
         {!state.ok && state.fieldErrors?.newPassword && (
           <p className="text-xs text-rose-600 font-medium">{state.fieldErrors.newPassword[0]}</p>
@@ -50,7 +50,7 @@ export function SetPasswordForm() {
           type="password"
           required
           placeholder="Re-enter new password"
-          className="h-10 rounded-xl border-[#D8D5CD] bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+          className="h-10 rounded-xl border-[#C7D1EE] bg-white px-3 text-sm text-foreground placeholder:text-neutral-400 focus:border-brand focus:ring-1 focus:ring-brand"
         />
         {!state.ok && state.fieldErrors?.confirmPassword && (
           <p className="text-xs text-rose-600 font-medium">{state.fieldErrors.confirmPassword[0]}</p>
@@ -60,7 +60,7 @@ export function SetPasswordForm() {
       <Button
         type="submit"
         disabled={pending}
-        className="w-full h-10 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-medium text-sm shadow-2xs transition-colors"
+        className="w-full h-10 rounded-xl bg-brand hover:bg-brand-700 text-white font-medium text-sm shadow-2xs transition-colors"
       >
         {pending ? (
           <span className="flex items-center gap-2">

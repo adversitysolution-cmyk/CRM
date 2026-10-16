@@ -26,14 +26,14 @@ export function PipelineFlowDiagram({ stages }: { stages: StageRow[] }) {
     <div className="flex items-stretch gap-2 overflow-x-auto pb-3">
       {stages.map((stage, i) => (
         <div key={stage.id} className="flex items-stretch gap-2 shrink-0">
-          <div className="flex w-56 shrink-0 flex-col rounded-2xl border border-[#E2DFD8] bg-white p-4 shadow-2xs">
+          <div className="flex w-56 shrink-0 flex-col rounded-2xl border border-[#DCE3F5] bg-white p-4 shadow-2xs">
             <div className="flex items-center gap-2">
               <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: stage.color }} />
-              <p className="truncate text-sm font-bold text-neutral-900">{stage.name}</p>
+              <p className="truncate text-sm font-bold text-foreground">{stage.name}</p>
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-1">
               {stage.isEntryStage && (
-                <span className="rounded-md border border-[#E2DFD8] bg-[#F4F1EB] px-1.5 py-0.5 text-[9px] font-semibold text-neutral-600">
+                <span className="rounded-md border border-[#DCE3F5] bg-[#ECF1FF] px-1.5 py-0.5 text-[9px] font-semibold text-neutral-600">
                   Entry
                 </span>
               )}
@@ -55,7 +55,7 @@ export function PipelineFlowDiagram({ stages }: { stages: StageRow[] }) {
                 <span
                   key={f.key}
                   title={f.label}
-                  className="flex size-6 items-center justify-center rounded-md border border-[#ECE9E2] bg-[#FAF8F5] text-neutral-500"
+                  className="flex size-6 items-center justify-center rounded-md border border-[#E5EBFA] bg-[#F5F8FF] text-neutral-500"
                 >
                   <f.icon className="size-3" />
                 </span>
@@ -65,7 +65,7 @@ export function PipelineFlowDiagram({ stages }: { stages: StageRow[] }) {
               )}
             </div>
 
-            <div className="mt-3 border-t border-[#ECE9E2] pt-2">
+            <div className="mt-3 border-t border-[#E5EBFA] pt-2">
               <p className="text-[9px] font-semibold uppercase tracking-wide text-neutral-400">Handled by</p>
               <p className="text-[11px] font-medium text-neutral-700">
                 {stage.handlerType === "TEAM"

@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/db"
 import { resolveDateRange } from "@/lib/timezone"
 import { leadHealthWhere, type LeadHealth } from "@/lib/lead-health"
+import type { CustomFieldTypeName } from "@/lib/custom-fields"
 
 export type LeadFilters = {
   from?: string | null
@@ -10,10 +11,33 @@ export type LeadFilters = {
   source?: string | null
   pipeline?: string | null
   health?: LeadHealth | null
+  /** Only leads a journey flagged as needing a person's follow-up. */
+  followUp?: boolean
   q?: string | null
+  /** Only customers who asked about this product. */
+  product?: string | null
+  /** One extra detail to match, e.g. Budget = "Under 50k". */
+  custom?: { key: string; type: CustomFieldTypeName; value: string } | null
 }
 
-function buildWhere(
+function customFilterWhere(filter: NonNullable<LeadFilters["custom"]>): Prisma.LeadWhereInput | null {
+  const path = [filter.key]
+  switch (filter.type) {
+    case "SELECT":
+    case "DATE":
+      return { customValues: { path, equals: filter.value } }
+    case "MULTI_SELECT":
+      return { customValues: { path, array_contains: [filter.value] } }
+    case "NUMBER": {
+      const number = Number(filter.value.replace(/,/g, ""))
+      return Number.isFinite(number) ? { customValues: { path, equals: number } } : null
+    }
+    case "TEXT":
+      return { customValues: { path, string_contains: filter.value } }
+  }
+}
+
+export function buildLeadWhere(
   organizationId: string,
   filters: LeadFilters,
   timeZone: string
@@ -25,9 +49,23 @@ function buildWhere(
     if (range.gte) where.receivedAt.gte = range.gte
     if (range.lt) where.receivedAt.lt = range.lt
   }
-  if (filters.source) where.sourceId = filters.source
-  if (filters.pipeline) where.pipelineId = filters.pipeline
-  if (filters.health) where.AND = [leadHealthWhere(filters.health)]
+  // "manual" is customers added by hand; they have no connected source, only a source type.
+  if (filters.source === "manual") where.sourceType = "MANUAL"
+  else if (filters.source === "imported") where.sourceType = "IMPORT"
+  else if (filters.source) where.sourceId = filters.source
+  // "none" is the Waiting view: leads that have not been added to any pipeline yet.
+  if (filters.pipeline === "none") where.pipelineId = null
+  else if (filters.pipeline) where.pipelineId = filters.pipeline
+  const and: Prisma.LeadWhereInput[] = []
+  if (filters.health) and.push(leadHealthWhere(filters.health))
+  if (filters.product) and.push({ interests: { some: { productId: filters.product } } })
+  if (filters.custom) {
+    const custom = customFilterWhere(filters.custom)
+    // A value that can't match anything (e.g. letters for a number) shows no leads rather than all of them.
+    and.push(custom ?? { id: "" })
+  }
+  if (and.length) where.AND = and
+  if (filters.followUp) where.needsFollowUpAt = { not: null }
   if (filters.q) {
     where.OR = [
       { name: { contains: filters.q, mode: "insensitive" } },
@@ -51,7 +89,7 @@ export async function listLeadsPage({
   page: number
   pageSize?: number
 }) {
-  const where = buildWhere(organizationId, filters, timeZone)
+  const where = buildLeadWhere(organizationId, filters, timeZone)
   const [leads, total] = await Promise.all([
     prisma.lead.findMany({
       relationLoadStrategy: "join",
@@ -83,7 +121,7 @@ export async function listLeadsForExport({
   filters: LeadFilters
   limit?: number
 }) {
-  const where = buildWhere(organizationId, filters, timeZone)
+  const where = buildLeadWhere(organizationId, filters, timeZone)
   const total = await prisma.lead.count({ where })
   if (total > limit) {
     return { tooMany: true as const, total }
@@ -108,10 +146,10 @@ export async function listLeadsCursor({
   cursor: { receivedAt: Date; id: string } | null
   limit: number
 }) {
-  const where = buildWhere(organizationId, filters, timeZone)
+  const where = buildLeadWhere(organizationId, filters, timeZone)
   if (cursor) {
     where.OR = undefined
-    const baseWhere = buildWhere(organizationId, filters, timeZone)
+    const baseWhere = buildLeadWhere(organizationId, filters, timeZone)
     return prisma.lead.findMany({
       where: {
         AND: [

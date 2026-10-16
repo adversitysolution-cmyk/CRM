@@ -228,6 +228,8 @@ const logCallSchema = z.object({
     .optional(),
   lostReasonNote: z.string().trim().max(500).optional(),
   durationSec: z.coerce.number().int().min(0).max(36000).optional(),
+  correctPhone: z.string().trim().max(25).optional(),
+  noCorrectNumber: z.string().optional(),
 });
 
 export type LogCallResult = ActionResult<{
@@ -253,6 +255,8 @@ export async function logCall(
     lostReason: formData.get("lostReason") || undefined,
     lostReasonNote: formData.get("lostReasonNote") || undefined,
     durationSec: formData.get("durationSec") || undefined,
+    correctPhone: formData.get("correctPhone") || undefined,
+    noCorrectNumber: formData.get("noCorrectNumber") || undefined,
   });
   if (!parsed.success) {
     return {
@@ -274,6 +278,26 @@ export async function logCall(
     where: { id: parsed.data.stageId, pipeline: { organizationId: organization.id } },
     select: { isWonStage: true, isLostStage: true },
   });
+  // Outcome rules, so the log always tells a true story.
+  if (["NOT_ANSWERED", "BUSY", "SWITCHED_OFF", "WRONG_NUMBER"].includes(parsed.data.outcome) && destinationStage?.isWonStage)
+    return { ok: false, message: "Nobody was spoken to on this call, so the lead cannot move to a won stage." };
+  if (parsed.data.outcome === "CONVERTED" && !destinationStage?.isWonStage)
+    return { ok: false, message: "A converted call must move the lead to a won stage. If none is listed for you, ask an admin to give telecallers a won stage in this pipeline." };
+  let correctedPhone: string | null = null;
+  if (parsed.data.outcome === "WRONG_NUMBER") {
+    if (parsed.data.noCorrectNumber) {
+      if ((parsed.data.notes ?? "").trim().length < 5)
+        return { ok: false, message: "Write in the notes why there is no other number for this lead." };
+    } else {
+      const candidate = parsed.data.correctPhone ?? "";
+      const digits = candidate.replace(/\D/g, "");
+      if (!/^\+?[0-9\s().-]{7,25}$/.test(candidate) || digits.length < 7)
+        return { ok: false, message: "Enter the correct phone number, or tick that you have no other number." };
+      if (digits === (lead.phone ?? "").replace(/\D/g, ""))
+        return { ok: false, message: "That is the same number that was wrong. Enter a different one." };
+      correctedPhone = candidate.trim();
+    }
+  }
   // A won/lost stage has its own next step (reconnect/recycle) — only an
   // open stage requires the telecaller to set one explicitly, so a call log
   // can never silently leave a lead with no next action.
@@ -329,7 +353,7 @@ export async function logCall(
         });
         await tx.lead.update({
           where: { id: lead.id },
-          data: { lastContactedAt: now, nextFollowUpAt },
+          data: { lastContactedAt: now, nextFollowUpAt, ...(correctedPhone ? { phone: correctedPhone } : {}) },
         });
         return moved;
       },
@@ -435,7 +459,7 @@ export async function reassignLead(
 
   await prisma.lead.update({
     where: { id: lead.id },
-    data: { assignedToId: telecaller.userId, assignedAt: new Date() },
+    data: { assignedToId: telecaller.userId, assignedAt: new Date(), needsFollowUpAt: null },
   });
   await prisma.notification.create({
     data: {
@@ -452,6 +476,10 @@ export async function reassignLead(
 
   revalidatePath(`/dashboard/calls/${lead.id}`);
   revalidatePath("/dashboard/calls");
+  // The Leads list and the boards show who a lead is assigned to, so they must refresh too.
+  revalidatePath("/dashboard/leads");
+  revalidatePath("/dashboard");
+  if (lead.pipelineId) revalidatePath(`/dashboard/pipelines/${lead.pipelineId}/board`);
   return { ok: true };
 }
 
@@ -486,14 +514,15 @@ export async function bulkAssignLeads(
     where: {
       userId: parsed.data.assignedToId,
       organizationId: organization.id,
-      role: "TELECALLER",
+      role: { in: ["TELECALLER", "MEMBER"] },
+      user: { active: true },
     },
   });
   if (!telecaller) return { ok: false, message: "Team member not found" };
 
   const result = await prisma.lead.updateMany({
     where: { id: { in: parsed.data.leadIds }, organizationId: organization.id },
-    data: { assignedToId: telecaller.userId, assignedAt: new Date() },
+    data: { assignedToId: telecaller.userId, assignedAt: new Date(), needsFollowUpAt: null },
   });
   const assignedLeads = await prisma.lead.findMany({
     where: { id: { in: parsed.data.leadIds }, organizationId: organization.id },
@@ -514,6 +543,8 @@ export async function bulkAssignLeads(
 
   revalidatePath("/dashboard/leads");
   revalidatePath("/dashboard/calls");
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/pipelines", "layout");
   return { ok: true, data: { assigned: result.count } };
 }
 
@@ -758,13 +789,25 @@ export async function updateLeadContact(
   if (!lead)
     return { ok: false, message: "Lead not found or not assigned to you" };
 
+  const manager = membership.role === "OWNER" || membership.role === "ADMIN";
+  const newPhone = parsed.data.phone?.trim() || null;
+  if (!manager && newPhone && !/^\+?[0-9\s().-]{7,25}$/.test(newPhone))
+    return { ok: false, message: "Enter a valid phone number" };
   await prisma.lead.update({
     where: { id: lead.id },
-    data: {
-      name: parsed.data.name?.trim() || null,
-      email: parsed.data.email?.trim() || null,
-      phone: parsed.data.phone?.trim() || null,
-    },
+    // Owners and admins can set or clear any field. Telecallers and members never see the stored email and
+    // phone, so a blank box means "leave it as it is", never "erase it".
+    data: manager
+      ? {
+          name: parsed.data.name?.trim() || null,
+          email: parsed.data.email?.trim() || null,
+          phone: newPhone,
+        }
+      : {
+          ...(parsed.data.name?.trim() ? { name: parsed.data.name.trim() } : {}),
+          ...(parsed.data.email?.trim() ? { email: parsed.data.email.trim() } : {}),
+          ...(newPhone ? { phone: newPhone } : {}),
+        },
   });
 
   revalidatePath(`/dashboard/calls/${lead.id}`);

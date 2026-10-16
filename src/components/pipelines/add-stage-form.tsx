@@ -29,12 +29,12 @@ export function AddStageForm({ pipelineId }: { pipelineId: string }) {
         name="name"
         required
         placeholder="New stage name"
-        className="h-10 max-w-xs rounded-xl border-[#D8D5CD] bg-white text-sm text-neutral-900"
+        className="h-10 max-w-xs rounded-xl border-[#C7D1EE] bg-white text-sm text-foreground"
       />
       <Button
         type="submit"
         disabled={pending}
-        className="h-10 rounded-xl bg-neutral-900 text-white hover:bg-neutral-800 text-xs font-semibold px-4"
+        className="h-10 rounded-xl bg-brand text-white hover:bg-brand-700 text-xs font-semibold px-4"
       >
         {pending ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-3.5 mr-1" />}
         Add stage

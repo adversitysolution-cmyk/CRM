@@ -19,6 +19,7 @@ export async function createOrganization(
   formData: FormData
 ): Promise<ActionResult> {
   const user = await requireUser()
+  if (user.isSuperAdmin) return { ok: false, message: "Platform administrators cannot create a client workspace" }
 
   const parsed = schema.safeParse({
     name: formData.get("name"),

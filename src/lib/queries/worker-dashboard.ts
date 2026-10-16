@@ -10,6 +10,8 @@ export async function getWorkerDashboard(
   userId: string,
   timeZone: string,
   period: WorkerDashboardPeriod = "month",
+  /** Which stages count as "mine": telecallers own the stages given to telecallers, members the stages of their teams. */
+  worker?: { role: "TELECALLER" | "MEMBER"; membershipId: string },
 ) {
   const today = formatDateInZone(new Date(), timeZone);
   const tomorrow = zonedDayStartUtc(addDays(today, 1), timeZone);
@@ -20,7 +22,8 @@ export async function getWorkerDashboard(
       : `${today.slice(0, 8)}01`;
   const periodStart = zonedDayStartUtc(periodStartDate, timeZone);
   const now = new Date();
-  const [leads, callsInPeriod, movesInPeriod, recentMoves, pipelines] = await Promise.all([
+  const trendStart = zonedDayStartUtc(addDays(today, -13), timeZone);
+  const [leads, callsInPeriod, movesInPeriod, recentMoves, pipelines, ownedStages, trendCalls] = await Promise.all([
     prisma.lead.findMany({
       relationLoadStrategy: "join",
       where: { organizationId, assignedToId: userId },
@@ -94,6 +97,21 @@ export async function getWorkerDashboard(
         stages: { where: { isWonStage: true }, select: { name: true } },
       },
     }),
+    // Reports only cover the stages this person works. What belongs to someone else stays out of sight.
+    prisma.pipelineStage.findMany({
+      where: {
+        pipeline: { organizationId },
+        ...(worker?.role === "MEMBER"
+          ? { handlerType: "TEAM" as const, handlerTeam: { memberships: { some: { membershipId: worker.membershipId } } } }
+          : { handlerType: "TELECALLER" as const }),
+      },
+      select: { id: true, name: true, isWonStage: true },
+    }),
+    prisma.callLog.findMany({
+      where: { organizationId, calledById: userId, createdAt: { gte: trendStart, lt: tomorrow } },
+      select: { outcome: true, createdAt: true },
+      take: 5000,
+    }),
   ]);
 
   const open = leads.filter((lead) =>
@@ -124,6 +142,8 @@ export async function getWorkerDashboard(
     healthCounts[health] += 1;
   }
 
+  const ownedStageIds = new Set(ownedStages.map((stage) => stage.id));
+  const showConverted = ownedStages.some((stage) => stage.isWonStage);
   const wonStageNames = new Set(
     pipelines.flatMap((pipeline) =>
       pipeline.stages.map((stage) => `${pipeline.id}:${stage.name}`),
@@ -176,6 +196,8 @@ export async function getWorkerDashboard(
     { name: string; color: string; count: number }
   >();
   for (const lead of open) {
+    // A lead sitting in a stage this person does not work is not part of their stage report.
+    if (lead.pipelineStage && !ownedStageIds.has(lead.pipelineStage.id)) continue;
     const name = lead.pipelineStage?.name ?? lead.stage;
     const row = stageMap.get(name) ?? {
       name,
@@ -186,7 +208,35 @@ export async function getWorkerDashboard(
     stageMap.set(name, row);
   }
 
+  const byDay = new Map<string, { calls: number; connected: number }>();
+  for (const call of trendCalls) {
+    const day = formatDateInZone(call.createdAt, timeZone);
+    const row = byDay.get(day) ?? { calls: 0, connected: 0 };
+    row.calls += 1;
+    if (call.outcome === "CONNECTED") row.connected += 1;
+    byDay.set(day, row);
+  }
+  const trend = Array.from({ length: 14 }, (_, index) => {
+    const day = addDays(today, index - 13);
+    const row = byDay.get(day);
+    return { day, calls: row?.calls ?? 0, connected: row?.connected ?? 0 };
+  });
+  const weekCalls = trend.slice(7).reduce((sum, row) => sum + row.calls, 0);
+  const previousWeekCalls = trend.slice(0, 7).reduce((sum, row) => sum + row.calls, 0);
+  // Consecutive days with at least one call, counting back from today (or from yesterday if today has none yet).
+  let streak = 0;
+  for (let index = 13; index >= 0; index -= 1) {
+    if (trend[index].calls > 0) streak += 1;
+    else if (index === 13) continue;
+    else break;
+  }
+
   return {
+    showConverted,
+    trend,
+    week: { calls: weekCalls, previousCalls: previousWeekCalls },
+    streak,
+    callsToday: trend[13].calls,
     summary: {
       open: open.length,
       overdue: overdue.length,
@@ -196,7 +246,7 @@ export async function getWorkerDashboard(
       connectedInPeriod: callsInPeriod.filter((call) => call.outcome === "CONNECTED")
         .length,
       movesInPeriod: movesInPeriod.length,
-      wonInPeriod: wonLeadIds.size,
+      wonInPeriod: showConverted ? wonLeadIds.size : 0,
     },
     period: {
       value: period,

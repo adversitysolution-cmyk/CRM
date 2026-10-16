@@ -35,7 +35,7 @@ export function LoginForm() {
           placeholder="name@company.com"
           autoComplete="email"
           required
-          className="h-10 rounded-xl border-[#D8D5CD] bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+          className="h-10 rounded-xl border-[#C7D1EE] bg-white px-3 text-sm text-foreground placeholder:text-neutral-400 focus:border-brand focus:ring-1 focus:ring-brand"
         />
       </div>
 
@@ -54,7 +54,7 @@ export function LoginForm() {
             placeholder="Enter your password"
             autoComplete="current-password"
             required
-            className="h-10 rounded-xl border-[#D8D5CD] bg-white pr-10 pl-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+            className="h-10 rounded-xl border-[#C7D1EE] bg-white pr-10 pl-3 text-sm text-foreground placeholder:text-neutral-400 focus:border-brand focus:ring-1 focus:ring-brand"
           />
           <button
             type="button"
@@ -72,7 +72,7 @@ export function LoginForm() {
       <Button
         type="submit"
         disabled={pending}
-        className="w-full h-11 rounded-xl bg-neutral-900 text-sm font-semibold text-white shadow-sm transition-all hover:bg-neutral-800 hover:shadow-md cursor-pointer mt-2"
+        className="w-full h-11 rounded-xl bg-brand text-sm font-semibold text-white shadow-sm transition-all hover:bg-brand-700 hover:shadow-md cursor-pointer mt-2"
       >
         {pending ? (
           <span className="flex items-center gap-2">

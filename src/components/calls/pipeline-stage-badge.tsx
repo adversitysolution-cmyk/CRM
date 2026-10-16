@@ -17,7 +17,7 @@ export function PipelineStageBadge({
 }) {
   if (!stage) return <StageBadge stage={legacyStage} />
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-md border border-[#E2DFD8] bg-[#F4F1EB] px-2 py-0.5 text-[10px] font-semibold text-neutral-700">
+    <span className="inline-flex items-center gap-1.5 rounded-md border border-[#DCE3F5] bg-[#ECF1FF] px-2 py-0.5 text-[10px] font-semibold text-neutral-700">
       <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: stage.color }} />
       {stage.name}
     </span>

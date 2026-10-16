@@ -29,7 +29,7 @@ export function CallLeadButton({ leadId, hasPhone }: { leadId: string; hasPhone:
           }
         })
       }}
-      className="h-10 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-semibold w-full"
+      className="h-10 rounded-xl bg-emerald-600 text-white hover:bg-brand text-xs font-semibold w-full"
     >
       {pending ? <Loader2 className="size-4 animate-spin" /> : <Phone className="size-3.5" />}
       {hasPhone ? "Call lead" : "No phone on file"}

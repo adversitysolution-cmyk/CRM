@@ -33,6 +33,7 @@ export async function GET(
   const { token } = await params
   const source = await prisma.leadSource.findUnique({ where: { token } })
   if (!source) return json({ ok: false, error: "not_found" }, 404)
+  if (source.type === "FORM") return json({ ok: false, error: "not_found" }, 404)
   return json({ status: "ready" }, 200)
 }
 
@@ -83,6 +84,7 @@ export async function POST(
 
   const source = await prisma.leadSource.findUnique({ where: { token } })
   if (!source) return json({ ok: false, error: "not_found" }, 404)
+  if (source.type === "FORM") return json({ ok: false, error: "not_found" }, 404)
   if (!source.active) return json({ ok: false, error: "source_paused" }, 403)
 
   const limited = rateLimit(`webhook:${token}`, RATE_LIMITS.webhook.limit, RATE_LIMITS.webhook.windowMs)

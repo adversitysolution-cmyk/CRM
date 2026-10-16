@@ -52,7 +52,7 @@ export function OnboardingForm() {
           minLength={2}
           maxLength={80}
           required
-          className="h-10 rounded-xl border-[#D8D5CD] bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+          className="h-10 rounded-xl border-[#C7D1EE] bg-white px-3 text-sm text-foreground placeholder:text-neutral-400 focus:border-brand focus:ring-1 focus:ring-brand"
         />
         {!state.ok && state.fieldErrors?.name && (
           <p className="text-xs text-rose-600 font-medium">{state.fieldErrors.name[0]}</p>
@@ -67,11 +67,11 @@ export function OnboardingForm() {
         <Select name="companyType" defaultValue={COMPANY_TYPES[0]}>
           <SelectTrigger
             id="companyType"
-            className="h-10 w-full rounded-xl border-[#D8D5CD] bg-white px-3 text-sm text-neutral-900 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+            className="h-10 w-full rounded-xl border-[#C7D1EE] bg-white px-3 text-sm text-foreground focus:border-brand focus:ring-1 focus:ring-brand"
           >
             <SelectValue placeholder="Select industry" />
           </SelectTrigger>
-          <SelectContent className="rounded-xl border-[#E2DFD8] bg-white shadow-md">
+          <SelectContent className="rounded-xl border-[#DCE3F5] bg-white shadow-md">
             {COMPANY_TYPES.map((type) => (
               <SelectItem key={type} value={type} className="text-xs text-neutral-800 focus:bg-neutral-100">
                 {type}
@@ -97,7 +97,7 @@ export function OnboardingForm() {
           value={timezone}
           onChange={(e) => setTimezone(e.target.value)}
           required
-          className="h-10 rounded-xl border-[#D8D5CD] bg-white px-3 text-sm font-mono text-neutral-900 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+          className="h-10 rounded-xl border-[#C7D1EE] bg-white px-3 text-sm font-mono text-foreground focus:border-brand focus:ring-1 focus:ring-brand"
         />
         <p className="text-[11px] text-neutral-500 leading-normal">
           Used to calculate daily summary sheets and cutoff times for Excel exports.
@@ -108,7 +108,7 @@ export function OnboardingForm() {
       <Button
         type="submit"
         disabled={pending}
-        className="w-full h-11 rounded-xl bg-neutral-900 text-sm font-semibold text-white shadow-sm transition-all hover:bg-neutral-800 hover:shadow-md cursor-pointer mt-2"
+        className="w-full h-11 rounded-xl bg-brand text-sm font-semibold text-white shadow-sm transition-all hover:bg-brand-700 hover:shadow-md cursor-pointer mt-2"
       >
         {pending ? (
           <span className="flex items-center gap-2">

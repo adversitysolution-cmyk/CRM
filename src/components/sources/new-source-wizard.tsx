@@ -21,6 +21,8 @@ import { SELECTABLE_SOURCE_TYPES, SOURCE_TYPE_META } from "@/components/sources/
 
 const initialState: ActionResult = { ok: false }
 
+const HOLD = "hold"
+
 export function NewSourceWizard({
   pipelines,
 }: {
@@ -28,8 +30,8 @@ export function NewSourceWizard({
 }) {
   const [type, setType] = React.useState<(typeof SELECTABLE_SOURCE_TYPES)[number] | null>(null)
   const [state, formAction, pending] = useActionState(createSource, initialState)
-  const defaultPipelineId = pipelines.find((p) => p.isDefault)?.id ?? pipelines[0]?.id ?? ""
-  const [pipelineId, setPipelineId] = React.useState(defaultPipelineId)
+  // New leads wait in the Leads list until someone adds them to a pipeline, unless a pipeline is chosen here.
+  const [pipelineId, setPipelineId] = React.useState(HOLD)
 
   if (!type) {
     return (
@@ -89,17 +91,19 @@ export function NewSourceWizard({
                 <SelectValue placeholder="Choose a pipeline" />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value={HOLD}>Don&apos;t add to a pipeline yet (recommended)</SelectItem>
                 {pipelines.map((p) => (
                   <SelectItem key={p.id} value={p.id}>
-                    {p.name}
-                    {p.isDefault ? " (default)" : ""}
+                    Add to {p.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <input type="hidden" name="pipelineId" value={pipelineId} />
+            <input type="hidden" name="pipelineId" value={pipelineId === HOLD ? "" : pipelineId} />
             <p className="text-muted-foreground text-xs">
-              Every lead this source brings in lands here, in this pipeline&apos;s entry stage.
+              {pipelineId === HOLD
+                ? "New leads wait in your Leads list. You choose when to add them to a pipeline."
+                : "Every lead this source brings in is added straight to this pipeline's first stage."}
             </p>
           </div>
           {type === "META_LEAD_ADS" && (

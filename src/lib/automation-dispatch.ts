@@ -6,6 +6,7 @@ import { hmacSha256Hex } from "@/lib/crypto"
 import { notifyOrganizationRoles } from "@/lib/notifications"
 import { buildLeadOnboardingPayload } from "@/lib/lead-payload"
 import { validateWebhookUrl } from "@/lib/webhook-url"
+import { fireJourneyTriggers } from "@/lib/journeys/triggers"
 import type { AutomationActionType } from "@prisma/client"
 
 type EmailConfig = { subject?: string; body?: string }
@@ -32,6 +33,8 @@ export async function dispatchStageEntryAutomations(params: {
   leadStageChangeId: string
   actorId: string
 }): Promise<void> {
+  // A lead entering a stage can also start a journey that listens for it.
+  await fireJourneyTriggers([{ type: "stage", organizationId: params.organizationId, leadId: params.leadId, stageId: params.stageId }])
   const stage = await prisma.pipelineStage.findUnique({
     where: { id: params.stageId },
     include: {

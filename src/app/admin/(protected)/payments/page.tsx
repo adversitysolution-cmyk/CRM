@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { CreditCard, IndianRupee, ReceiptText } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { prisma } from "@/lib/db";
@@ -7,6 +8,8 @@ import {
   markSubscriptionInvoicePaid,
 } from "@/actions/billing";
 import { Button } from "@/components/ui/button";
+
+export const metadata: Metadata = { title: "Payments" };
 export default async function PaymentsPage() {
   const [orgs, invoices] = await Promise.all([
     prisma.organization.findMany({ orderBy: { name: "asc" } }),
@@ -49,12 +52,12 @@ export default async function PaymentsPage() {
       </div>
       <form
         action={createSubscriptionInvoice}
-        className="grid gap-3 rounded-2xl border border-[#E2DFD8] bg-white p-5 sm:grid-cols-4"
+        className="grid gap-3 rounded-2xl border border-[#DCE3F5] bg-white p-5 sm:grid-cols-4"
       >
         <select
           name="organizationId"
           required
-          className="h-10 rounded-lg border bg-white px-3 text-xs text-neutral-900"
+          className="h-10 rounded-lg border bg-white px-3 text-xs text-foreground"
         >
           <option value="">Select client</option>
           {orgs.map((o) => (
@@ -70,7 +73,7 @@ export default async function PaymentsPage() {
           step="0.01"
           required
           placeholder="Renewal amount"
-          className="h-10 rounded-lg border px-3 text-xs text-neutral-900"
+          className="h-10 rounded-lg border px-3 text-xs text-foreground"
         />
         <input
           name="days"
@@ -79,17 +82,17 @@ export default async function PaymentsPage() {
           max="730"
           defaultValue="365"
           required
-          className="h-10 rounded-lg border px-3 text-xs text-neutral-900"
+          className="h-10 rounded-lg border px-3 text-xs text-foreground"
         />
         <Button
           type="submit"
           pendingText="Issuing…"
-          className="h-10 rounded-lg bg-neutral-900 px-4 text-xs font-semibold text-white hover:bg-neutral-800"
+          className="h-10 rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-700"
         >
           Issue renewal invoice
         </Button>
       </form>
-      <div className="overflow-hidden rounded-2xl border border-[#E2DFD8] bg-white">
+      <div className="overflow-hidden rounded-2xl border border-[#DCE3F5] bg-white">
         <div className="p-5">
           <h2 className="text-sm font-bold">Client subscriptions</h2>
           <p className="mt-1 text-[10px] text-neutral-500">
@@ -105,10 +108,10 @@ export default async function PaymentsPage() {
           return (
             <div
               key={org.id}
-              className="grid gap-3 border-t border-[#ECE9E2] p-4 sm:grid-cols-5 sm:items-center"
+              className="grid gap-3 border-t border-[#E5EBFA] p-4 sm:grid-cols-5 sm:items-center"
             >
               <div>
-                <p className="text-xs font-bold text-neutral-900">{org.name}</p>
+                <p className="text-xs font-bold text-foreground">{org.name}</p>
                 <p className="text-[10px] text-neutral-500">{org.companyType}</p>
               </div>
               <p className="text-xs font-bold">{org.plan}</p>
@@ -147,14 +150,14 @@ export default async function PaymentsPage() {
           </p>
         )}
       </div>
-      <div className="overflow-hidden rounded-2xl border border-[#E2DFD8] bg-white">
+      <div className="overflow-hidden rounded-2xl border border-[#DCE3F5] bg-white">
         <div className="p-5">
           <h2 className="text-sm font-bold">Invoice ledger</h2>
         </div>
         {invoices.map((i) => (
           <div
             key={i.id}
-            className="grid gap-3 border-t border-[#ECE9E2] p-4 sm:grid-cols-5 sm:items-center"
+            className="grid gap-3 border-t border-[#E5EBFA] p-4 sm:grid-cols-5 sm:items-center"
           >
             <div>
               <p className="text-xs font-bold">{i.organization.name}</p>
@@ -178,7 +181,7 @@ export default async function PaymentsPage() {
                 <Button
                   type="submit"
                   pendingText="Verifying…"
-                  className="h-8 rounded-lg bg-emerald-700 px-3 py-2 text-[10px] font-bold text-white hover:bg-emerald-800"
+                  className="h-8 rounded-lg bg-brand px-3 py-2 text-[10px] font-bold text-white hover:bg-brand-700"
                 >
                   Verify &amp; activate
                 </Button>
@@ -213,7 +216,7 @@ function Stat({
   value: string | number;
 }) {
   return (
-    <div className="rounded-2xl border border-[#E2DFD8] bg-white p-5">
+    <div className="rounded-2xl border border-[#DCE3F5] bg-white p-5">
       <Icon className="size-4 text-neutral-500" />
       <p className="mt-3 text-xs text-neutral-500">{label}</p>
       <p className="mt-1 text-2xl font-extrabold">{value}</p>

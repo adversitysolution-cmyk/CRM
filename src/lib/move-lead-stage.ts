@@ -3,6 +3,7 @@ import { addDays } from "date-fns";
 import type { LeadLostReason, MemberRole, Prisma } from "@prisma/client";
 import { deriveLegacyStage } from "@/lib/stage";
 import { isLeadQualified } from "@/lib/qualification";
+import { telecallerStageIds } from "@/lib/stage-access";
 
 export class StageMoveError extends Error {}
 
@@ -108,6 +109,23 @@ export async function moveLeadStage(
   });
   if (!stage || (lead.pipelineId && stage.pipelineId !== lead.pipelineId))
     throw new StageMoveError("Choose a stage in this lead's pipeline");
+  if (input.actorRole === "TELECALLER" && lead.stageId !== stage.id && lead.pipelineId) {
+    const pipelineStages = await tx.pipelineStage.findMany({
+      where: { pipelineId: lead.pipelineId },
+      select: { id: true, position: true, handlerType: true, isWonStage: true, isLostStage: true },
+    });
+    if (!telecallerStageIds(pipelineStages, lead.stageId).has(stage.id))
+      throw new StageMoveError("This stage is handled by someone else in this pipeline, so you can't move the lead there");
+  }
+  if (input.actorRole === "MEMBER" && lead.stageId !== stage.id) {
+    const teams = await tx.teamMembership.findMany({
+      where: { membership: { userId: input.actorId, organizationId: input.organizationId } },
+      select: { teamId: true },
+    });
+    const handledByTheirTeam = stage.handlerType === "TEAM" && !!stage.handlerTeamId && teams.some((team) => team.teamId === stage.handlerTeamId);
+    if (!handledByTheirTeam)
+      throw new StageMoveError("This stage is not handled by your team, so you can't move the lead there");
+  }
   if (stage.isLostStage && !input.lostReason)
     throw new StageMoveError("Choose a reason for losing this lead");
   if (stage.requiresQualification && !isLeadQualified(lead))

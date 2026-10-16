@@ -22,7 +22,7 @@ export default async function CustomersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-900">Customers</h1>
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">Customers</h1>
         <p className="mt-1 text-xs sm:text-sm text-neutral-600">
           Won leads — the profit you made. Each one automatically re-enters the pipeline for a repeat-business
           reconnect after {organization.reconnectIntervalDays} days.
@@ -36,9 +36,9 @@ export default async function CustomersPage() {
           description="Leads that reach a won stage in any pipeline show up here, separate from your working pipeline."
         />
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-[#E2DFD8] bg-white shadow-2xs">
+        <div className="overflow-hidden rounded-2xl border border-[#DCE3F5] bg-white shadow-2xs">
           <table className="w-full text-sm">
-            <thead className="border-b border-[#ECE9E2] bg-[#FAF8F5] text-left text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
+            <thead className="border-b border-[#E5EBFA] bg-[#F5F8FF] text-left text-[11px] font-semibold uppercase tracking-wide text-neutral-500">
               <tr>
                 <th className="px-4 py-2.5">Customer</th>
                 <th className="px-4 py-2.5">Value</th>
@@ -48,11 +48,11 @@ export default async function CustomersPage() {
                 <th className="px-4 py-2.5">Reconnect</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#ECE9E2]">
+            <tbody className="divide-y divide-[#E5EBFA]">
               {customers.map((c) => (
-                <tr key={c.id} className="hover:bg-[#FAF8F5]">
+                <tr key={c.id} className="hover:bg-[#F5F8FF]">
                   <td className="px-4 py-3">
-                    <Link href={`/dashboard/calls/${c.id}`} className="font-semibold text-neutral-900 hover:underline">
+                    <Link href={`/dashboard/calls/${c.id}`} className="font-semibold text-foreground hover:underline">
                       {c.name ?? "Unnamed lead"}
                     </Link>
                     <p className="text-[11px] text-neutral-500">{c.email ?? c.phone ?? "—"}</p>

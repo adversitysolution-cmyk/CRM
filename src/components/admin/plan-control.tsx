@@ -63,16 +63,16 @@ export function PlanControl({
             setNextPlan(plan)
             setOpen(true)
           }}
-          className="size-6 rounded-md text-neutral-400 hover:text-neutral-900"
+          className="size-6 rounded-md text-neutral-400 hover:text-foreground"
         >
           <Pencil className="size-3" />
         </Button>
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="rounded-2xl border border-[#E2DFD8] bg-white text-neutral-900 sm:max-w-md shadow-xl">
+        <DialogContent className="rounded-2xl border border-[#DCE3F5] bg-white text-foreground sm:max-w-md shadow-xl">
           <DialogHeader>
-            <DialogTitle className="text-neutral-900 text-lg font-bold">
+            <DialogTitle className="text-foreground text-lg font-bold">
               Change {organizationName}&apos;s plan
             </DialogTitle>
             <DialogDescription className="text-neutral-600 text-xs sm:text-sm">
@@ -87,10 +87,10 @@ export function PlanControl({
             <input type="hidden" name="plan" value={nextPlan} />
 
             <Select value={nextPlan} onValueChange={(v) => setNextPlan(v as Plan)}>
-              <SelectTrigger className="h-10 w-full rounded-xl border-[#D8D5CD] bg-white text-sm text-neutral-900">
+              <SelectTrigger className="h-10 w-full rounded-xl border-[#C7D1EE] bg-white text-sm text-foreground">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="rounded-xl border-[#E2DFD8] bg-white shadow-md">
+              <SelectContent className="rounded-xl border-[#DCE3F5] bg-white shadow-md">
                 {(["BASIC", "PRO", "ENTERPRISE"] as const).map((p) => (
                   <SelectItem key={p} value={p} className="text-sm text-neutral-800 focus:bg-neutral-100">
                     {PLAN_LABEL[p]}
@@ -110,14 +110,14 @@ export function PlanControl({
                 type="button"
                 variant="outline"
                 onClick={() => setOpen(false)}
-                className="rounded-xl border-[#D8D5CD] bg-white text-neutral-700 hover:bg-[#F4F1EA] shadow-2xs text-xs font-semibold"
+                className="rounded-xl border-[#C7D1EE] bg-white text-neutral-700 hover:bg-[#ECF1FF] shadow-2xs text-xs font-semibold"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={pending || nextPlan === plan}
-                className="rounded-xl bg-neutral-900 text-white hover:bg-neutral-800 shadow-2xs text-xs font-semibold cursor-pointer"
+                className="rounded-xl bg-brand text-white hover:bg-brand-700 shadow-2xs text-xs font-semibold cursor-pointer"
               >
                 {pending ? (
                   <span className="flex items-center gap-2">

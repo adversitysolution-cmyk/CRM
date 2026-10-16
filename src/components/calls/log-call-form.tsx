@@ -11,6 +11,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { FollowUpPicker } from "@/components/calls/follow-up-picker"
 import { logCall, type LogCallResult } from "@/actions/calls"
 import { CALL_OUTCOMES, OUTCOME_LABEL } from "@/lib/lead-stage"
+import { Input } from "@/components/ui/input"
+import { defaultFollowUpDays, isUnreached, OUTCOME_HELP, suggestedStageId } from "@/lib/call-outcome"
 import { Loader2, PhoneCall } from "lucide-react"
 
 const initialState: LogCallResult = { ok: false }
@@ -90,6 +92,22 @@ export function LogCallForm({
         setLostReason("")
     }, [state.ok, currentStageId, draftKey, stages])
 
+    // Choosing an outcome moves the stage box to the sensible stage for it. The person can still change it.
+    function chooseOutcome(next: string) {
+        setOutcome(next)
+        const suggestion = suggestedStageId(next, stages)
+        if (suggestion) setStageId(suggestion)
+        setNoCorrectNumber(false)
+    }
+    const [noCorrectNumber, setNoCorrectNumber] = React.useState(false)
+    // Nobody was spoken to, so the lead cannot be won; hide won stages for those outcomes.
+    const stageChoices = isUnreached(outcome) ? stages.filter((s) => !s.isWonStage) : stages
+    // Never leave the box pointing at a stage that is not offered (for example after a refresh changed the list).
+    React.useEffect(() => {
+        if (stageChoices.length && !stageChoices.some((s) => s.id === stageId)) setStageId(stageChoices[0].id)
+    }, [stageChoices, stageId])
+    const suggestedId = suggestedStageId(outcome, stages)
+    const suggestedName = stages.find((s) => s.id === suggestedId)?.name
     const selectedStage = stages.find((s) => s.id === stageId) ?? null
     const isTerminalStage = selectedStage?.isWonStage || selectedStage?.isLostStage
 
@@ -114,8 +132,8 @@ export function LogCallForm({
             <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                     <Label className="text-xs font-semibold text-neutral-700">Call outcome</Label>
-                    <Select value={outcome} onValueChange={setOutcome}>
-                        <SelectTrigger className="h-10 rounded-xl border-[#D8D5CD] bg-white text-xs w-full">
+                    <Select value={outcome} onValueChange={chooseOutcome}>
+                        <SelectTrigger className="h-10 rounded-xl border-[#C7D1EE] bg-white text-xs w-full">
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -131,12 +149,19 @@ export function LogCallForm({
 
                 <div className="space-y-1.5">
                     <Label className="text-xs font-semibold text-neutral-700">Move lead to stage</Label>
-                    <Select value={stageId} onValueChange={setStageId}>
-                        <SelectTrigger className="h-10 rounded-xl border-[#D8D5CD] bg-white text-xs w-full">
-                            <SelectValue />
+                    <Select value={stageChoices.some((s) => s.id === stageId) ? stageId : ""} onValueChange={setStageId}>
+                        <SelectTrigger className="h-10 rounded-xl border-[#C7D1EE] bg-white text-xs w-full">
+                            <SelectValue placeholder="Choose a stage">
+                                {selectedStage && stageChoices.some((s) => s.id === stageId) && (
+                                    <span className="flex items-center gap-1.5">
+                                        <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: selectedStage.color }} />
+                                        {selectedStage.name}
+                                    </span>
+                                )}
+                            </SelectValue>
                         </SelectTrigger>
                         <SelectContent>
-                            {stages.map((s) => (
+                            {stageChoices.map((s) => (
                                 <SelectItem key={s.id} value={s.id}>
                                     <span className="flex items-center gap-1.5">
                                         <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
@@ -150,11 +175,32 @@ export function LogCallForm({
                 </div>
             </div>
 
+            <p className="-mt-1 text-[11px] leading-snug text-neutral-500">
+                {OUTCOME_HELP[outcome]}
+                {suggestedName && stageId !== suggestedId ? ` Suggested stage: ${suggestedName}.` : ""}
+            </p>
+
+            {outcome === "WRONG_NUMBER" && (
+                <div className="space-y-2 rounded-xl border border-[#DCE3F5] bg-[#F5F8FF] p-3">
+                    <Label htmlFor="correct-phone" className="text-xs font-semibold text-neutral-700">Correct phone number</Label>
+                    {noCorrectNumber ? (
+                        <p className="text-[11px] text-neutral-600">Write in the notes below why there is no other number (for example, the person could not be traced).</p>
+                    ) : (
+                        <Input id="correct-phone" name="correctPhone" type="tel" inputMode="tel" placeholder="e.g. 98765 43210" required className="h-10 rounded-xl border-[#C7D1EE] bg-white text-xs" />
+                    )}
+                    <label className="flex items-center gap-1.5 text-[11px] text-neutral-600">
+                        <Checkbox checked={noCorrectNumber} onCheckedChange={(v) => setNoCorrectNumber(v === true)} />
+                        I do not have another number
+                    </label>
+                    <input type="hidden" name="noCorrectNumber" value={noCorrectNumber ? "1" : ""} />
+                </div>
+            )}
+
             {selectedStage?.isLostStage && (
                 <div className="space-y-1.5">
                     <Label className="text-xs font-semibold text-neutral-700">Reason for losing this lead</Label>
                     <Select value={lostReason} onValueChange={setLostReason}>
-                        <SelectTrigger className="h-10 rounded-xl border-[#D8D5CD] bg-white text-xs w-full">
+                        <SelectTrigger className="h-10 rounded-xl border-[#C7D1EE] bg-white text-xs w-full">
                             <SelectValue placeholder="Choose a reason" />
                         </SelectTrigger>
                         <SelectContent>
@@ -169,7 +215,7 @@ export function LogCallForm({
                     <Textarea
                         name="lostReasonNote"
                         placeholder="Anything else worth noting? (optional)"
-                        className="min-h-16 rounded-xl border-[#D8D5CD] bg-white text-xs text-neutral-900"
+                        className="min-h-16 rounded-xl border-[#C7D1EE] bg-white text-xs text-foreground"
                     />
                     <p className="text-[11px] text-neutral-500">
                         This lead automatically re-enters the pipeline for a second attempt after the org&apos;s
@@ -191,11 +237,11 @@ export function LogCallForm({
                         <Textarea
                             name="noFollowUpReason"
                             placeholder="Why doesn't this lead need a follow-up right now?"
-                            className="min-h-16 rounded-xl border-[#D8D5CD] bg-white text-xs text-neutral-900"
+                            className="min-h-16 rounded-xl border-[#C7D1EE] bg-white text-xs text-foreground"
                             required
                         />
                     ) : (
-                        <FollowUpPicker name="nextFollowUpAt" required />
+                        <FollowUpPicker key={outcome} name="nextFollowUpAt" required defaultDays={defaultFollowUpDays(outcome)} />
                     )}
                 </div>
             )}
@@ -208,14 +254,15 @@ export function LogCallForm({
                     id="notes"
                     name="notes"
                     placeholder="What did they say? What matters for the next call?"
-                    className="min-h-24 rounded-xl border-[#D8D5CD] bg-white text-xs text-neutral-900"
+                    required={outcome === "WRONG_NUMBER" && noCorrectNumber}
+                    className="min-h-24 rounded-xl border-[#C7D1EE] bg-white text-xs text-foreground"
                 />
             </div>
 
             <Button
                 type="submit"
                 disabled={pending}
-                className="w-full h-10 rounded-xl bg-neutral-900 text-white hover:bg-neutral-800 text-xs font-semibold"
+                className="w-full h-10 rounded-xl bg-brand text-white hover:bg-brand-700 text-xs font-semibold"
             >
                 {pending ? (
                     <span className="flex items-center gap-2">

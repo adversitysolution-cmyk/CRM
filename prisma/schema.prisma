@@ -31,11 +31,15 @@ enum StageHandlerType {
 
 enum SourceType {
   WEBHOOK
+  FORM
+  MEETING
   GOOGLE_FORMS
   MICROSOFT_FORMS
   GOOGLE_ADS
   META_LEAD_ADS
   API
+  MANUAL
+  IMPORT
 }
 
 enum AdminAction {
@@ -138,6 +142,104 @@ enum CampaignStatus {
   DRAFT
   ACTIVE
   COMPLETED
+  SCHEDULED
+  SENDING
+  SENT
+  PAUSED
+  FAILED
+  CANCELLED
+}
+
+enum CampaignChannel {
+  EMAIL
+  WHATSAPP
+  SMS
+}
+
+enum CampaignRecipientStatus {
+  PENDING
+  SKIPPED
+  QUEUED
+  SENT
+  DELIVERED
+  BOUNCED
+  FAILED
+}
+
+enum CampaignEventType {
+  SENT
+  DELIVERED
+  BOUNCED
+  OPENED
+  CLICKED
+  UNSUBSCRIBED
+  COMPLAINED
+  FAILED
+}
+
+enum JourneyStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum JourneyEnrollmentStatus {
+  ACTIVE
+  WAITING
+  COMPLETED
+  EXITED
+  FAILED
+}
+
+enum JourneyStepRunStatus {
+  SUCCESS
+  FAILED
+  SKIPPED
+}
+
+enum JourneyMessageStatus {
+  QUEUED
+  SENT
+  FAILED
+  SKIPPED
+}
+
+/// Where the answers to a lead-capture form go: into Leads, or onto the Interested list (people waiting for a product, who are not leads).
+enum LeadFormDestination {
+  LEADS
+  INTERESTED
+}
+
+enum LeadFormKind {
+  LEAD_CAPTURE
+  SIGNUP
+  UNSUBSCRIBE
+}
+
+enum LeadFormStatus {
+  DRAFT
+  PUBLISHED
+  PAUSED
+}
+
+enum LeadFormAssetKind {
+  LOGO
+  HERO
+  INLINE
+}
+
+enum LeadFormSubmissionStatus {
+  RECEIVED
+  PENDING_CONFIRMATION
+  CONFIRMED
+  REJECTED
+}
+
+enum EmailConsentStatus {
+  PENDING
+  SUBSCRIBED
+  UNSUBSCRIBED
 }
 
 model User {
@@ -156,18 +258,23 @@ model User {
   loginEvents                  LoginEvent[]
   adminActions                 AdminAuditLog[]         @relation("AdminActions")
   assignedLeads                Lead[]                  @relation("AssignedLeads")
-  qualifiedLeads                Lead[]                  @relation("LeadQualifiedBy")
-  defaultAssigneeSources         LeadSource[]            @relation("SourceDefaultAssignee")
+  qualifiedLeads               Lead[]                  @relation("LeadQualifiedBy")
+  defaultAssigneeSources       LeadSource[]            @relation("SourceDefaultAssignee")
   callsLogged                  CallLog[]               @relation("CallsLogged")
   messagesSent                 LeadMessage[]           @relation("MessagesSent")
   leadNotes                    LeadNote[]              @relation("LeadNotesAuthored")
+  stockMovements               StockMovement[]         @relation("StockMovementsBy")
   stageChanges                 LeadStageChange[]       @relation("StageChangesLogged")
   quotationsCreated            Quotation[]
   quotationStatusChanges       QuotationStatusChange[]
   meetingsCreated              Meeting[]
+  meetingTypesHosted           MeetingType[]           @relation("MeetingTypeHost")
+  meetingBookingsHosted        MeetingBooking[]        @relation("MeetingBookingHost")
   paymentsRecorded             Payment[]
   notifications                Notification[]
   subscriptionPaymentsRecorded SubscriptionInvoice[]   @relation("SubscriptionPaymentsRecorded")
+  journeysCreated              Journey[]               @relation("JourneyCreatedBy")
+  pipelineTemplates            PipelineTemplate[]      @relation("PipelineTemplateCreatedBy")
 }
 
 model Session {
@@ -217,18 +324,53 @@ model Organization {
   messages               LeadMessage[]
   leadNotes              LeadNote[]
   campaigns              Campaign[]
+  campaignFolders        CampaignFolder[]
+  campaignTags           CampaignTag[]
+  campaignSenders        CampaignSender[]
+  campaignSuppressions   CampaignSuppression[]
+  leadForms              LeadForm[]
+  storedFiles            StoredFile[]
+  customFields           CustomField[]
+  leadImports            LeadImport[]
+  productTypes           ProductType[]
+  stockMovements         StockMovement[]
+  productImports         ProductImport[]
+  leadInterests          LeadInterest[]
+  stockAlerts            StockAlert[]
+  stockAlertRecipients   StockAlertRecipient[]
+  productSales           ProductSale[]
+  offers                 Offer[]
+  offerCodes             OfferCode[]
+  offerRedemptions       OfferRedemption[]
+  qrChannels             QrChannel[]
+  productEnquiries       ProductEnquiry[]
+  /// What this company calls the things it sells (Products, Courses, Properties), shown in the menu and pages.
+  productLabelSingular   String                  @default("Product")
+  productLabelPlural     String                  @default("Products")
+  /// Also email owners and admins when something runs low, not just show it in the bell.
+  lowStockEmail          Boolean                 @default(false)
+  products               Product[]
+  emailConsents          EmailConsent[]
   pipelines              Pipeline[]
   leadStageChanges       LeadStageChange[]
   webhooks               Webhook[]
   automationDispatchLogs AutomationDispatchLog[]
   quotations             Quotation[]
   meetings               Meeting[]
+  meetingTypes           MeetingType[]
+  meetingBookings        MeetingBooking[]
+  meetingAvailability    MeetingAvailability[]
+  meetingDateExceptions  MeetingDateException[]
   payments               Payment[]
   billingWebhookEvents   BillingWebhookEvent[]
   callbackRequests       CallbackRequest[]
   teams                  Team[]
   notifications          Notification[]
   subscriptionInvoices   SubscriptionInvoice[]
+  journeys               Journey[]
+  journeyEnrollments     JourneyEnrollment[]
+  journeyMessages        JourneyMessage[]
+  pipelineTemplates      PipelineTemplate[]
 }
 
 model Notification {
@@ -274,19 +416,23 @@ model SubscriptionInvoice {
 }
 
 model Membership {
-  id              String           @id @default(cuid())
-  userId          String
-  organizationId  String
-  role            MemberRole       @default(MEMBER)
+  id                    String                 @id @default(cuid())
+  userId                String
+  organizationId        String
+  role                  MemberRole             @default(MEMBER)
   /// Free-text function label an admin gives this person (e.g. "Business
   /// Developer — Demos") — purely descriptive, shown next to their name;
   /// carries no permission weight of its own (role still does that).
-  title           String?
-  gender          Gender?
-  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  teamMemberships TeamMembership[]
-  createdAt       DateTime         @default(now())
+  title                 String?
+  canHostMeetings       Boolean                @default(false)
+  meetingTimezone       String                 @default("UTC")
+  gender                Gender?
+  user                  User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization          Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  teamMemberships       TeamMembership[]
+  meetingAvailability   MeetingAvailability[]
+  meetingDateExceptions MeetingDateException[]
+  createdAt             DateTime               @default(now())
 
   @@unique([userId, organizationId])
   @@index([organizationId])
@@ -319,24 +465,25 @@ model TeamMembership {
 }
 
 model LeadSource {
-  id             String       @id @default(cuid())
-  organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  type           SourceType
-  name           String
-  token          String       @unique
-  active         Boolean      @default(true)
-  externalRef    String?
-  credentialsEnc String?
-  lastLeadAt     DateTime?
-  createdAt      DateTime     @default(now())
-  leads          Lead[]
+  id                String       @id @default(cuid())
+  organizationId    String
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  type              SourceType
+  name              String
+  token             String       @unique
+  active            Boolean      @default(true)
+  externalRef       String?
+  credentialsEnc    String?
+  lastLeadAt        DateTime?
+  createdAt         DateTime     @default(now())
+  leads             Lead[]
+  leadForm          LeadForm?
   /// Which pipeline this source's leads land on (its entry stage). Null
   /// means the org's default pipeline, same behavior as before this field
   /// existed — an existing source keeps working unchanged until an admin
   /// edits it and picks a specific pipeline.
-  pipelineId     String?
-  pipeline       Pipeline?    @relation(fields: [pipelineId], references: [id], onDelete: SetNull)
+  pipelineId        String?
+  pipeline          Pipeline?    @relation(fields: [pipelineId], references: [id], onDelete: SetNull)
   /// Every new lead from this source is assigned to this person at ingest
   /// time (ingestLeads), instead of landing unassigned — the routing rule
   /// this feature actually needed, kept as one field rather than a
@@ -349,19 +496,26 @@ model LeadSource {
 }
 
 model Lead {
-  id             String       @id @default(cuid())
-  organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  sourceId       String?
-  source         LeadSource?  @relation(fields: [sourceId], references: [id], onDelete: SetNull)
-  sourceType     SourceType
-  sourceName     String
-  name           String?
-  email          String?
-  phone          String?
-  data           Json         @default("{}")
-  dedupeKey      String?
-  receivedAt     DateTime     @default(now())
+  id                   String                @id @default(cuid())
+  organizationId       String
+  organization         Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sourceId             String?
+  source               LeadSource?           @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  sourceType           SourceType
+  sourceName           String
+  name                 String?
+  email                String?
+  phone                String?
+  data                 Json                  @default("{}")
+  /// Answers to the company's own extra details (see CustomField), keyed by the field's `key`.
+  customValues         Json                  @default("{}")
+  /// The file import that created this lead, so a whole import can be undone.
+  importId             String?
+  import               LeadImport?           @relation(fields: [importId], references: [id], onDelete: SetNull)
+  interests            LeadInterest[]
+  stockAlertRecipients StockAlertRecipient[]
+  dedupeKey            String?
+  receivedAt           DateTime              @default(now())
 
   stage                  LeadStage               @default(NEW)
   assignedToId           String?
@@ -409,8 +563,14 @@ model Lead {
   duplicateFlags         Lead[]                  @relation("LeadDuplicateOf")
   aiScript               String?
   aiScriptAt             DateTime?
-  campaignId             String?
-  campaign               Campaign?               @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  campaignRecipients     CampaignRecipient[]
+  formSubmissions        LeadFormSubmission[]
+  meetingBookings        MeetingBooking[]
+  journeyEnrollments     JourneyEnrollment[]
+  /// Set by a journey's "Needs follow-up" step so the owner can find leads
+  /// that went through an automated sequence without responding. Never
+  /// changes the stage; cleared by a human when handled.
+  needsFollowUpAt        DateTime?
   /// pipelineId/stageId are the org-configurable replacement for the fixed
   /// `stage` enum above. Both are written together by every stage-transition
   /// path (see src/lib/stage.ts) so they never drift while the enum is still
@@ -430,6 +590,9 @@ model Lead {
   quotations             Quotation[]
   meetings               Meeting[]
   payments               Payment[]
+  sales                  ProductSale[]
+  offerCodes             OfferCode[]
+  offerRedemptions       OfferRedemption[]
 
   @@unique([organizationId, dedupeKey])
   @@index([organizationId, receivedAt(sort: Desc), id(sort: Desc)])
@@ -441,8 +604,101 @@ model Lead {
   @@index([organizationId, recycleAt])
   @@index([organizationId, slaBreachedAt])
   @@index([organizationId, phone])
-  @@index([organizationId, campaignId])
   @@index([organizationId, pipelineId, stageId])
+  @@index([organizationId, needsFollowUpAt])
+  @@index([importId])
+}
+
+model LeadForm {
+  id             String               @id @default(cuid())
+  organizationId String
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sourceId       String               @unique
+  source         LeadSource           @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  name           String
+  kind           LeadFormKind
+  status         LeadFormStatus       @default(DRAFT)
+  definition     Json
+  destination    LeadFormDestination  @default(LEADS)
+  /// The product type an Interested form asks about. Its questions are matched to the catalogue to check stock.
+  productTypeId  String?
+  assets         LeadFormAsset[]
+  submissions    LeadFormSubmission[]
+  qrChannels     QrChannel[]
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  publishedAt    DateTime?
+  deletedAt      DateTime?
+
+  @@index([organizationId, status, updatedAt(sort: Desc)])
+  @@index([organizationId, kind, updatedAt(sort: Desc)])
+  @@index([organizationId, deletedAt, updatedAt(sort: Desc)])
+}
+
+model LeadFormAsset {
+  id        String            @id @default(cuid())
+  formId    String
+  form      LeadForm          @relation(fields: [formId], references: [id], onDelete: Cascade)
+  kind      LeadFormAssetKind
+  mimeType  String
+  /// Legacy: images used to live here. New uploads go to file storage (`file`); old rows are moved
+  /// the first time they are read, after which this is null.
+  data      Bytes?
+  fileId    String?           @unique
+  file      StoredFile?       @relation(fields: [fileId], references: [id], onDelete: SetNull)
+  createdAt DateTime          @default(now())
+
+  @@unique([formId, kind])
+}
+
+/// An uploaded image. The bytes live in file storage (see src/lib/storage); the database only keeps
+/// where to find them and a few facts about them.
+model StoredFile {
+  id             String         @id @default(cuid())
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  key            String         @unique
+  thumbKey       String
+  mimeType       String
+  byteSize       Int
+  width          Int
+  height         Int
+  sha256         String
+  createdAt      DateTime       @default(now())
+  formAsset      LeadFormAsset?
+  productImage   ProductImage?
+
+  @@index([organizationId, createdAt(sort: Desc)])
+}
+
+model LeadFormSubmission {
+  id              String                   @id @default(cuid())
+  formId          String
+  form            LeadForm                 @relation(fields: [formId], references: [id], onDelete: Cascade)
+  leadId          String?
+  lead            Lead?                    @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  emailNormalized String
+  answers         Json
+  status          LeadFormSubmissionStatus @default(RECEIVED)
+  submittedAt     DateTime                 @default(now())
+
+  @@unique([formId, emailNormalized])
+  @@index([formId, submittedAt(sort: Desc)])
+  @@index([leadId])
+}
+
+model EmailConsent {
+  id              String             @id @default(cuid())
+  organizationId  String
+  organization    Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  emailNormalized String
+  status          EmailConsentStatus @default(PENDING)
+  sourceFormId    String?
+  confirmedAt     DateTime?
+  updatedAt       DateTime           @updatedAt
+
+  @@unique([organizationId, emailNormalized])
+  @@index([organizationId, status])
 }
 
 /**
@@ -471,29 +727,48 @@ model Pipeline {
  * outcomes and replace hardcoded enum checks (CONVERTED/LOST) once reporting
  * moves off the legacy enum.
  */
+/// A saved stage layout an owner or admin can start new pipelines from.
+/// The built-in templates live in code (src/lib/pipeline-templates.ts), not in this table.
+model PipelineTemplate {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  description    String       @default("")
+  /// [{ name, color, kind: "OPEN" | "WON" | "LOST" }] in order. The first stage is where new leads start.
+  stages         Json
+  createdById    String?
+  createdBy      User?        @relation("PipelineTemplateCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
 model PipelineStage {
-  id               String              @id @default(cuid())
-  pipelineId       String
-  pipeline         Pipeline            @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
-  name             String
-  color            String              @default("#6B7280")
-  position         Int
-  isEntryStage     Boolean             @default(false)
-  isWonStage       Boolean             @default(false)
-  isLostStage      Boolean             @default(false)
+  id                    String              @id @default(cuid())
+  pipelineId            String
+  pipeline              Pipeline            @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  name                  String
+  color                 String              @default("#6B7280")
+  position              Int
+  isEntryStage          Boolean             @default(false)
+  isWonStage            Boolean             @default(false)
+  isLostStage           Boolean             @default(false)
   /// Blocks moveLeadStage from moving a lead into this stage until its
   /// qualification fields (service interest, budget, timeline,
   /// decision-maker) are all filled — see src/lib/qualification.ts.
-  requiresQualification Boolean        @default(false)
+  requiresQualification Boolean             @default(false)
   /// Hours a lead may sit in this stage without contact before the
   /// sla-escalation cron flags it. Null means no SLA for this stage.
-  slaHours         Int?
+  slaHours              Int?
   /// Set only at seed time for the 7 default-pipeline stages (see
   /// ensureDefaultPipeline) and never touched by rename/reorder — this is
   /// what lets the legacy LeadStage dropdown on the call-log form keep
   /// resolving to the right stage even after an admin renames it. Null on
   /// any stage an admin adds themselves.
-  legacyStageValue LeadStage?
+  legacyStageValue      LeadStage?
   /// Which lead-detail actions are available while a lead sits in this
   /// stage — checked through stageAllows() (src/lib/stage.ts), never read
   /// directly by a component. WhatsApp/Email default true so this migration
@@ -501,23 +776,23 @@ model PipelineStage {
   /// false since nothing consumes them yet (Meeting/Quotation/Payment land
   /// in later sprints, Webhook with automation rules) — flipping one on now
   /// is inert until its feature ships.
-  allowWhatsApp    Boolean             @default(true)
-  allowEmail       Boolean             @default(true)
-  allowMeeting     Boolean             @default(false)
-  allowQuotation   Boolean             @default(false)
-  allowPayment     Boolean             @default(false)
-  allowWebhook     Boolean             @default(false)
+  allowWhatsApp         Boolean             @default(true)
+  allowEmail            Boolean             @default(true)
+  allowMeeting          Boolean             @default(false)
+  allowQuotation        Boolean             @default(false)
+  allowPayment          Boolean             @default(false)
+  allowWebhook          Boolean             @default(false)
   /// TELECALLER preserves manual telecaller ownership, TEAM automatically
   /// hands the lead to the least-loaded active member of handlerTeam, and
   /// KEEP_CURRENT leaves ownership unchanged (useful for terminal stages).
-  handlerType      StageHandlerType    @default(KEEP_CURRENT)
-  handlerTeamId    String?
-  handlerTeam      Team?               @relation("StageHandlerTeam", fields: [handlerTeamId], references: [id], onDelete: SetNull)
-  createdAt        DateTime            @default(now())
-  leads            Lead[]
-  roles            PipelineStageRole[]
-  automationRules  AutomationRule[]
-  webhooks         Webhook[]
+  handlerType           StageHandlerType    @default(KEEP_CURRENT)
+  handlerTeamId         String?
+  handlerTeam           Team?               @relation("StageHandlerTeam", fields: [handlerTeamId], references: [id], onDelete: SetNull)
+  createdAt             DateTime            @default(now())
+  leads                 Lead[]
+  roles                 PipelineStageRole[]
+  automationRules       AutomationRule[]
+  webhooks              Webhook[]
 
   @@index([pipelineId, position])
   @@index([handlerTeamId])
@@ -538,22 +813,146 @@ model PipelineStageRole {
   @@unique([pipelineStageId, role])
 }
 
-/**
- * A named push (e.g. "Diwali Offer 2026") that a set of leads is tagged into — created and assigned to manually, not auto-linked to a source.
- */
 model Campaign {
-  id             String         @id @default(cuid())
+  id             String              @id @default(cuid())
   organizationId String
-  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   name           String
-  description    String?
-  status         CampaignStatus @default(DRAFT)
-  startDate      DateTime?
-  endDate        DateTime?
-  createdAt      DateTime       @default(now())
-  leads          Lead[]
+  channel        CampaignChannel?
+  status         CampaignStatus      @default(DRAFT)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @default(now()) @updatedAt
+  folderId       String?
+  folder         CampaignFolder?     @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  tags           CampaignTagLink[]
+  email          CampaignEmail?
+  recipients     CampaignRecipient[]
+  scheduledAt    DateTime?
+  startedAt      DateTime?
+  completedAt    DateTime?
 
   @@index([organizationId, status])
+  @@index([organizationId, channel, createdAt(sort: Desc)])
+  @@index([organizationId, folderId])
+}
+
+model CampaignFolder {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  campaigns      Campaign[]
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, name])
+}
+
+model CampaignTag {
+  id             String            @id @default(cuid())
+  organizationId String
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  campaigns      CampaignTagLink[]
+  createdAt      DateTime          @default(now())
+
+  @@unique([organizationId, name])
+}
+
+model CampaignTagLink {
+  campaignId String
+  tagId      String
+  campaign   Campaign    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  tag        CampaignTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([campaignId, tagId])
+  @@index([tagId])
+}
+
+model CampaignSender {
+  id                      String          @id @default(cuid())
+  organizationId          String
+  organization            Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name                    String
+  email                   String
+  verifiedAt              DateTime?
+  verificationCodeHash    String?
+  verificationExpiresAt   DateTime?
+  verificationRequestedAt DateTime?
+  verificationAttempts    Int             @default(0)
+  createdAt               DateTime        @default(now())
+  campaigns               CampaignEmail[]
+
+  @@unique([organizationId, email])
+}
+
+model CampaignEmail {
+  campaignId   String          @id
+  campaign     Campaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  senderId     String?
+  sender       CampaignSender? @relation(fields: [senderId], references: [id], onDelete: SetNull)
+  senderName   String?
+  senderEmail  String?
+  replyToEmail String?
+  subject      String?
+  previewText  String?
+  audience     Json            @default("{}")
+  editorType   String?
+  design       Json?
+  html         String?
+  text         String?
+  settings     Json            @default("{}")
+}
+
+model CampaignRecipient {
+  id              String                  @id @default(cuid())
+  campaignId      String
+  campaign        Campaign                @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  leadId          String?
+  lead            Lead?                   @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  email           String
+  emailNormalized String
+  name            String?
+  sourceId        String?
+  sourceName      String?
+  status          CampaignRecipientStatus @default(PENDING)
+  providerId      String?
+  attempts        Int                     @default(0)
+  claimedAt       DateTime?
+  lastError       String?
+  sentAt          DateTime?
+  deliveredAt     DateTime?
+  createdAt       DateTime                @default(now())
+  events          CampaignEvent[]
+
+  @@unique([campaignId, emailNormalized])
+  @@index([campaignId, status])
+  @@index([status, claimedAt])
+  @@index([leadId])
+  @@index([providerId])
+}
+
+model CampaignEvent {
+  id              String            @id @default(cuid())
+  recipientId     String
+  recipient       CampaignRecipient @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  type            CampaignEventType
+  providerEventId String?           @unique
+  url             String?
+  occurredAt      DateTime
+  createdAt       DateTime          @default(now())
+
+  @@index([recipientId, type, occurredAt])
+}
+
+model CampaignSuppression {
+  id              String       @id @default(cuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  emailNormalized String
+  reason          String
+  createdAt       DateTime     @default(now())
+
+  @@unique([organizationId, emailNormalized])
 }
 
 /**
@@ -584,24 +983,24 @@ model LeadStageChange {
  * One row per phone call a telecaller logs against a lead.
  */
 model CallLog {
-  id             String       @id @default(cuid())
-  leadId         String
-  lead           Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  calledById     String
-  calledBy       User         @relation("CallsLogged", fields: [calledById], references: [id])
-  outcome        CallOutcome
-  notes          String?
-  stageAfter     LeadStage
-  nextFollowUpAt DateTime?
+  id               String       @id @default(cuid())
+  leadId           String
+  lead             Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  organizationId   String
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  calledById       String
+  calledBy         User         @relation("CallsLogged", fields: [calledById], references: [id])
+  outcome          CallOutcome
+  notes            String?
+  stageAfter       LeadStage
+  nextFollowUpAt   DateTime?
   /// Set when the telecaller explicitly marks "no follow-up needed" instead
   /// of picking a date — logCall requires one or the other (unless the
   /// resulting stage is a won/lost terminal stage), so a call log can never
   /// silently leave a lead with no next step.
   noFollowUpReason String?
-  durationSec    Int?
-  createdAt      DateTime     @default(now())
+  durationSec      Int?
+  createdAt        DateTime     @default(now())
 
   @@index([leadId, createdAt(sort: Desc)])
   @@index([organizationId, createdAt(sort: Desc)])
@@ -923,6 +1322,114 @@ enum MeetingStatus {
   CANCELLED
 }
 
+enum MeetingBookingStatus {
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+enum MeetingLocationType {
+  VIDEO
+  PHONE
+  IN_PERSON
+  EXTERNAL_LINK
+}
+
+model MeetingType {
+  id                 String              @id @default(cuid())
+  organizationId     String
+  organization       Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  hostId             String
+  host               User                @relation("MeetingTypeHost", fields: [hostId], references: [id])
+  name               String
+  slug               String
+  description        String?
+  durationMinutes    Int                 @default(30)
+  bufferMinutes      Int                 @default(0)
+  minimumNoticeHours Int                 @default(24)
+  bookingHorizonDays Int                 @default(30)
+  locationType       MeetingLocationType @default(VIDEO)
+  locationDetails    String?
+  questions          Json                @default("[]")
+  isActive           Boolean             @default(false)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  bookings           MeetingBooking[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId, hostId, isActive])
+}
+
+model MeetingBooking {
+  id                     String               @id @default(cuid())
+  organizationId         String
+  organization           Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  meetingTypeId          String
+  meetingType            MeetingType          @relation(fields: [meetingTypeId], references: [id])
+  hostId                 String
+  host                   User                 @relation("MeetingBookingHost", fields: [hostId], references: [id])
+  leadId                 String?
+  lead                   Lead?                @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  meetingId              String?              @unique
+  meeting                Meeting?             @relation(fields: [meetingId], references: [id], onDelete: SetNull)
+  startsAt               DateTime
+  endsAt                 DateTime
+  guestName              String
+  guestEmail             String
+  guestPhone             String?
+  locationType           MeetingLocationType?
+  locationDetails        String?
+  answers                Json                 @default("{}")
+  status                 MeetingBookingStatus @default(CONFIRMED)
+  cancellationTokenHash  String?              @unique
+  reminder24hClaimedAt   DateTime?
+  reminder24hSentAt      DateTime?
+  reminder1hClaimedAt    DateTime?
+  reminder1hSentAt       DateTime?
+  reminder10mClaimedAt   DateTime?
+  reminder10mGuestSentAt DateTime?
+  reminder10mHostSentAt  DateTime?
+  reminder10mSentAt      DateTime?
+  hostPresentAt          DateTime?
+  guestWaitingAt         DateTime?
+  guestAdmittedAt        DateTime?
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
+
+  @@index([organizationId, hostId, startsAt])
+  @@index([organizationId, leadId])
+  @@index([status, startsAt])
+}
+
+model MeetingAvailability {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  membershipId   String
+  membership     Membership   @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  /// 0 = Sunday. Minutes are wall-clock time in membership.meetingTimezone.
+  dayOfWeek      Int
+  startMinute    Int
+  endMinute      Int
+
+  @@unique([membershipId, dayOfWeek, startMinute, endMinute])
+  @@index([organizationId, membershipId, dayOfWeek])
+}
+
+model MeetingDateException {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  membershipId   String
+  membership     Membership   @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  /// YYYY-MM-DD in the host's meeting timezone; [] closes the entire day.
+  localDate      String
+  windows        Json         @default("[]")
+
+  @@unique([membershipId, localDate])
+  @@index([organizationId, membershipId, localDate])
+}
+
 /**
  * v1 is deliberately manual: a date/time and a pasted link (Google
  * Meet/Zoom/whatever the org already uses), not a calendar-API integration.
@@ -930,18 +1437,19 @@ enum MeetingStatus {
  * piece of work explicitly deferred past this sprint, not silently skipped.
  */
 model Meeting {
-  id             String        @id @default(cuid())
+  id             String          @id @default(cuid())
   organizationId String
-  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   leadId         String
-  lead           Lead          @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  lead           Lead            @relation(fields: [leadId], references: [id], onDelete: Cascade)
   scheduledAt    DateTime
   link           String?
   notes          String?
-  status         MeetingStatus @default(SCHEDULED)
+  status         MeetingStatus   @default(SCHEDULED)
   createdById    String
-  createdBy      User          @relation(fields: [createdById], references: [id])
-  createdAt      DateTime      @default(now())
+  createdBy      User            @relation(fields: [createdById], references: [id])
+  createdAt      DateTime        @default(now())
+  booking        MeetingBooking?
 
   @@index([organizationId, leadId])
 }
@@ -977,4 +1485,673 @@ model Payment {
   createdAt      DateTime      @default(now())
 
   @@index([organizationId, leadId])
+}
+
+/**
+ * A multi-step, branching automation ("Journey"). draftGraph is what the
+ * canvas builder edits; activating validates it and freezes a copy into an
+ * immutable JourneyVersion, so editing a live journey never changes the path
+ * of leads already inside it. Node types live in the graph JSON (validated by
+ * a registry in code), not as enums, so new channels and steps (WhatsApp, SMS,
+ * new triggers) need no migration.
+ */
+model Journey {
+  id              String              @id @default(cuid())
+  organizationId  String
+  organization    Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name            String
+  description     String?
+  status          JourneyStatus       @default(DRAFT)
+  /// { nodes: [...], edges: [...] } — see src/lib/journeys/graph.ts.
+  draftGraph      Json                @default("{}")
+  /// Org-independent run settings (send window, re-entry...) validated in code.
+  settings        Json                @default("{}")
+  activeVersionId String?             @unique
+  activeVersion   JourneyVersion?     @relation("JourneyActiveVersion", fields: [activeVersionId], references: [id], onDelete: SetNull)
+  createdById     String?
+  createdBy       User?               @relation("JourneyCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  activatedAt     DateTime?
+  pausedAt        DateTime?
+  archivedAt      DateTime?
+  versions        JourneyVersion[]    @relation("JourneyVersions")
+  enrollments     JourneyEnrollment[]
+
+  @@index([organizationId, status, updatedAt(sort: Desc)])
+}
+
+model JourneyVersion {
+  id          String              @id @default(cuid())
+  journeyId   String
+  journey     Journey             @relation("JourneyVersions", fields: [journeyId], references: [id], onDelete: Cascade)
+  version     Int
+  graph       Json
+  createdById String?
+  createdAt   DateTime            @default(now())
+  activeFor   Journey?            @relation("JourneyActiveVersion")
+  enrollments JourneyEnrollment[]
+
+  @@unique([journeyId, version])
+}
+
+/// One lead's progress through one journey. The runner cron claims rows whose
+/// nextRunAt is due; a lead in a wait-for-click node has status WAITING and is
+/// woken early by the click endpoint (waitingMessageId points at the message
+/// whose tracked-link click it is waiting on).
+model JourneyEnrollment {
+  id               String                  @id @default(cuid())
+  organizationId   String
+  organization     Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  journeyId        String
+  journey          Journey                 @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+  versionId        String
+  version          JourneyVersion          @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  leadId           String
+  lead             Lead                    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  /// Re-entry is off by default; a future re-entry setting would bump this.
+  cycle            Int                     @default(1)
+  status           JourneyEnrollmentStatus @default(ACTIVE)
+  currentNodeId    String?
+  nextRunAt        DateTime?
+  waitingMessageId String?
+  claimedAt        DateTime?
+  attempts         Int                     @default(0)
+  lastError        String?
+  exitReason       String?
+  enrolledAt       DateTime                @default(now())
+  completedAt      DateTime?
+  stepRuns         JourneyStepRun[]
+  messages         JourneyMessage[]
+
+  @@unique([journeyId, leadId, cycle])
+  @@index([status, nextRunAt])
+  @@index([organizationId, journeyId, status])
+  @@index([leadId])
+  @@index([waitingMessageId])
+}
+
+/// Durable, idempotent log of every node execution. idempotencyKey is
+/// enrollmentId:nodeId:attempt-cycle so a retried run can never repeat a send.
+model JourneyStepRun {
+  id             String               @id @default(cuid())
+  enrollmentId   String
+  enrollment     JourneyEnrollment    @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  nodeId         String
+  nodeType       String
+  status         JourneyStepRunStatus
+  /// Which outgoing branch was taken ("default", "clicked", "timeout"...).
+  outcome        String?
+  error          String?
+  idempotencyKey String               @unique
+  createdAt      DateTime             @default(now())
+
+  @@index([enrollmentId, createdAt])
+}
+
+/// One outbound message sent by a journey. Channel-agnostic on purpose: email
+/// today, WhatsApp/SMS later reuse the same row and the same event stream.
+model JourneyMessage {
+  id             String                @id @default(cuid())
+  organizationId String
+  organization   Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  enrollmentId   String
+  enrollment     JourneyEnrollment     @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  nodeId         String
+  channel        CampaignChannel       @default(EMAIL)
+  toAddress      String
+  subject        String?
+  status         JourneyMessageStatus  @default(QUEUED)
+  providerId     String?
+  /// The one link whose click counts as engagement (unsubscribe never does).
+  trackedUrl     String?
+  lastError      String?
+  sentAt         DateTime?
+  createdAt      DateTime              @default(now())
+  events         JourneyMessageEvent[]
+
+  /// A journey step sends at most one message per enrollment — the database
+  /// itself prevents a retry or a race from emailing a lead twice.
+  @@unique([enrollmentId, nodeId])
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([providerId])
+}
+
+model JourneyMessageEvent {
+  id              String            @id @default(cuid())
+  messageId       String
+  message         JourneyMessage    @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  type            CampaignEventType
+  providerEventId String?           @unique
+  url             String?
+  occurredAt      DateTime
+  createdAt       DateTime          @default(now())
+
+  @@index([messageId, type, occurredAt])
+}
+
+enum CustomFieldEntity {
+  LEAD
+  PRODUCT
+}
+
+enum CustomFieldType {
+  TEXT
+  NUMBER
+  DATE
+  SELECT
+  MULTI_SELECT
+}
+
+/// One extra detail a company tracks (e.g. "Budget", "Preferred brand"). The definition is stored once here;
+/// each record keeps only its own answers, keyed by `key`.
+model CustomField {
+  id             String            @id @default(cuid())
+  organizationId String
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  entity         CustomFieldEntity
+  key            String
+  label          String
+  type           CustomFieldType
+  /// Allowed choices for SELECT and MULTI_SELECT, as a JSON array of strings.
+  options        Json              @default("[]")
+  position       Int               @default(0)
+  archivedAt     DateTime?
+  createdAt      DateTime          @default(now())
+  /// For PRODUCT fields: the product type this belongs to. Null means it applies to every type.
+  productTypeId  String?
+  productType    ProductType?      @relation(fields: [productTypeId], references: [id], onDelete: Cascade)
+  /// For PRODUCT fields: true when the answer differs between versions of the same product (RAM, colour),
+  /// so it is chosen per variant instead of once for the whole product.
+  variantOption  Boolean           @default(false)
+
+  @@unique([organizationId, entity, key])
+  @@index([organizationId, entity, position])
+}
+
+enum LeadImportStatus {
+  RUNNING
+  DONE
+  UNDONE
+}
+
+/// One run of "Import customers from a file". Kept so the result can be reviewed and the whole import undone.
+model LeadImport {
+  id             String           @id @default(cuid())
+  organizationId String
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdById    String
+  fileName       String
+  status         LeadImportStatus @default(RUNNING)
+  totalRows      Int
+  createdCount   Int              @default(0)
+  skippedCount   Int              @default(0)
+  invalidCount   Int              @default(0)
+  removedCount   Int              @default(0)
+  createdAt      DateTime         @default(now())
+  finishedAt     DateTime?
+  undoneAt       DateTime?
+  leads          Lead[]
+
+  @@index([organizationId, createdAt(sort: Desc)])
+}
+
+enum ProductStatus {
+  ACTIVE
+  PAUSED
+}
+
+/// A kind of product the company sells (Laptop, Sofa). It decides which extra details and options its products have.
+model ProductType {
+  id             String        @id @default(cuid())
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  createdAt      DateTime      @default(now())
+  fields         CustomField[]
+  products       Product[]
+
+  @@unique([organizationId, name])
+}
+
+/// Something the company sells. What can actually be bought, and in what quantity, is a ProductVariant;
+/// a product with no options has exactly one variant.
+model Product {
+  id             String           @id @default(cuid())
+  organizationId String
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  typeId         String?
+  type           ProductType?     @relation(fields: [typeId], references: [id], onDelete: SetNull)
+  name           String
+  description    String?
+  /// Where the product is shown on the company's own website.
+  productUrl     String?
+  status         ProductStatus    @default(ACTIVE)
+  /// A version is "Low" when its stock is at or below this number.
+  lowStockAt     Int              @default(2)
+  /// Answers for the type's details that are the same for every variant (chip, screen size), keyed by CustomField.key.
+  specValues     Json             @default("{}")
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  deletedAt      DateTime?
+  variants       ProductVariant[]
+  images         ProductImage[]
+  movements      StockMovement[]
+  interests      LeadInterest[]
+  stockAlerts    StockAlert[]
+  sales          ProductSale[]
+
+  @@index([organizationId, deletedAt, createdAt(sort: Desc)])
+}
+
+model ProductVariant {
+  id           String          @id @default(cuid())
+  productId    String
+  product      Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  /// Readable name built from the options, e.g. "16 GB · 512 GB". Empty for a product with no options.
+  label        String          @default("")
+  /// The chosen options, keyed by CustomField.key, e.g. {"ram": "16 GB"}.
+  optionValues Json            @default("{}")
+  sku          String?
+  price        Decimal?        @db.Decimal(12, 2)
+  /// What one costs the company. Optional; with it, each sale shows its profit as well as its income.
+  costPrice    Decimal?        @db.Decimal(12, 2)
+  /// How many are on hand. Only ever changed through adjustStock, which also writes a StockMovement.
+  stockOnHand  Int             @default(0)
+  position     Int             @default(0)
+  archivedAt   DateTime?
+  createdAt    DateTime        @default(now())
+  movements    StockMovement[]
+  stockAlerts  StockAlert[]
+  sales        ProductSale[]
+
+  @@index([productId, position])
+}
+
+model ProductImage {
+  id        String     @id @default(cuid())
+  productId String
+  product   Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  fileId    String     @unique
+  file      StoredFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  position  Int        @default(0)
+  createdAt DateTime   @default(now())
+
+  @@index([productId, position])
+}
+
+enum StockReason {
+  OPENING
+  RECEIVED
+  SOLD
+  RETURNED
+  REMOVED
+  CORRECTION
+}
+
+/// The stock log. Every change to a version's stock is one row here: who, when, why, how many, and the count afterwards.
+model StockMovement {
+  id             String         @id @default(cuid())
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  productId      String
+  product        Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId      String
+  variant        ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  /// Positive when stock came in, negative when it went out.
+  delta          Int
+  quantityAfter  Int
+  reason         StockReason
+  note           String?
+  createdById    String
+  createdBy      User           @relation("StockMovementsBy", fields: [createdById], references: [id])
+  createdAt      DateTime       @default(now())
+
+  @@index([variantId, createdAt(sort: Desc)])
+  @@index([productId, createdAt(sort: Desc)])
+  @@index([organizationId, createdAt(sort: Desc)])
+}
+
+enum ProductImportStatus {
+  RUNNING
+  DONE
+}
+
+/// One run of "Import products and stock from a file", kept so the result can be reviewed later.
+model ProductImport {
+  id              String              @id @default(cuid())
+  organizationId  String
+  organization    Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdById     String
+  fileName        String
+  /// add (new only), update (existing only) or both; how existing products were found; how stock numbers were applied.
+  action          String
+  matchBy         String
+  stockMode       String
+  status          ProductImportStatus @default(RUNNING)
+  totalRows       Int
+  productsCreated Int                 @default(0)
+  versionsCreated Int                 @default(0)
+  versionsUpdated Int                 @default(0)
+  stockChanges    Int                 @default(0)
+  skippedCount    Int                 @default(0)
+  invalidCount    Int                 @default(0)
+  createdAt       DateTime            @default(now())
+  finishedAt      DateTime?
+
+  @@index([organizationId, createdAt(sort: Desc)])
+}
+
+/// A customer who asked about a product. With no versions chosen they want any version; otherwise only the ones listed.
+model LeadInterest {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  leadId         String
+  lead           Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  productId      String
+  product        Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  /// ProductVariant ids the customer wants. Empty means any version.
+  variantIds     String[]     @default([])
+  createdById    String?
+  createdAt      DateTime     @default(now())
+
+  @@unique([leadId, productId])
+  @@index([productId, createdAt])
+  @@index([organizationId, createdAt])
+}
+
+enum StockAlertStatus {
+  OPEN
+  DISMISSED
+}
+
+enum StockAlertRecipientStatus {
+  SENDING
+  SENT
+  FAILED
+}
+
+/// Created when a sold-out version comes back in stock and people are waiting for it. It is only ever a draft:
+/// nothing is sent until an owner or admin picks who gets it and presses Send.
+model StockAlert {
+  id               String                @id @default(cuid())
+  organizationId   String
+  organization     Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  productId        String
+  product          Product               @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId        String
+  variant          ProductVariant        @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  status           StockAlertStatus      @default(OPEN)
+  stockWhenCreated Int
+  createdById      String?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  resolvedAt       DateTime?
+  resolvedById     String?
+  recipients       StockAlertRecipient[]
+  offerCodes       OfferCode[]
+
+  @@index([organizationId, status, createdAt(sort: Desc)])
+  @@index([variantId, status])
+}
+
+/// One person an alert was sent (or attempted) to. Kept so nobody is told twice and so replies and clicks can be traced.
+model StockAlertRecipient {
+  id              String                    @id @default(cuid())
+  alertId         String
+  alert           StockAlert                @relation(fields: [alertId], references: [id], onDelete: Cascade)
+  organizationId  String
+  organization    Organization              @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  productId       String
+  variantId       String
+  leadId          String?
+  lead            Lead?                     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  /// Set instead of leadId when the person came from a QR enquiry and is not a lead.
+  enquiryId       String?
+  email           String
+  emailNormalized String
+  name            String?
+  status          StockAlertRecipientStatus @default(SENDING)
+  error           String?
+  providerId      String?
+  sentById        String
+  createdAt       DateTime                  @default(now())
+  sentAt          DateTime?
+  clickedAt       DateTime?
+
+  @@index([alertId])
+  @@index([organizationId, leadId, productId, sentAt])
+  @@index([providerId])
+}
+
+/// One sale: how many were sold, at what price, and who bought them. The buyer can be a customer in LeadHub, or someone who is not
+/// (a walk-in, a bulk order), so the money shows up either way. Names are copied in so the history reads correctly if a product changes later.
+model ProductSale {
+  id              String          @id @default(cuid())
+  organizationId  String
+  organization    Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  productId       String
+  product         Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId       String?
+  variant         ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+  /// Set when the buyer is a customer in LeadHub.
+  leadId          String?
+  lead            Lead?           @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  /// Who bought it when they are not in LeadHub ("ABC Traders, bulk order"). Optional.
+  buyerLabel      String?
+  productName     String
+  variantLabel    String          @default("")
+  quantity        Int
+  /// Price of one. Empty when it was not entered, in which case the sale has no money value.
+  unitPrice       Decimal?        @db.Decimal(12, 2)
+  /// What one cost at the time of the sale, copied from the version. Empty when the cost was not set.
+  unitCost        Decimal?        @db.Decimal(12, 2)
+  note            String?
+  stockMovementId String?
+  createdById     String
+  createdAt       DateTime        @default(now())
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([productId, createdAt(sort: Desc)])
+  @@index([leadId, createdAt(sort: Desc)])
+}
+
+enum OfferStatus {
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum OfferCodeStatus {
+  ISSUED
+  REDEEMED
+  VOID
+}
+
+enum OfferCodeType {
+  PERSONAL
+  SHARED
+}
+
+enum OfferCodeSource {
+  MANUAL
+  APOLOGY
+}
+
+/// Something the company gives customers: what they get, the terms, and when it is valid. Each person who receives it gets
+/// their own code (OfferCode), so a code can be checked once at the counter and cannot be used twice.
+model Offer {
+  id              String            @id @default(cuid())
+  organizationId  String
+  organization    Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name            String
+  /// What the customer gets, in words: "10% off any accessory".
+  benefit         String
+  terms           String            @default("")
+  startsAt        DateTime?
+  endsAt          DateTime?
+  /// The most codes that may be used in total. Empty means no limit.
+  maxRedemptions  Int?
+  /// Products the offer is limited to. Empty means everything.
+  productIds      String[]          @default([])
+  /// PERSONAL gives each person their own code that works once. SHARED has one code anyone can use, such as LAUNCH25.
+  codeType        OfferCodeType     @default(PERSONAL)
+  sharedCode      String?
+  /// For a shared code: when we know who is using it, each customer may use it only once.
+  oncePerCustomer Boolean           @default(true)
+  status          OfferStatus       @default(ACTIVE)
+  createdById     String
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  codes           OfferCode[]
+  redemptions     OfferRedemption[]
+
+  @@unique([organizationId, sharedCode])
+  @@index([organizationId, status, createdAt(sort: Desc)])
+}
+
+model OfferCode {
+  id              String          @id @default(cuid())
+  organizationId  String
+  organization    Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  offerId         String
+  offer           Offer           @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  /// What the person types or shows at the counter, e.g. K7QM-4TX9. Unique within the company.
+  code            String
+  leadId          String?
+  lead            Lead?           @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  email           String?
+  emailNormalized String?
+  source          OfferCodeSource @default(MANUAL)
+  /// The stock alert this was sent from, for apologies.
+  alertId         String?
+  alert           StockAlert?     @relation(fields: [alertId], references: [id], onDelete: SetNull)
+  status          OfferCodeStatus @default(ISSUED)
+  issuedById      String
+  createdAt       DateTime        @default(now())
+  emailedAt       DateTime?
+  emailProviderId String?
+  viewedAt        DateTime?
+  redeemedAt      DateTime?
+  redeemedById    String?
+  redeemNote      String?
+
+  @@unique([organizationId, code])
+  @@unique([alertId, leadId, source])
+  @@index([offerId, status])
+  @@index([leadId])
+  @@index([emailProviderId])
+}
+
+/// One use of a shared offer code at the counter. The customer is recorded when known.
+model OfferRedemption {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  offerId        String
+  offer          Offer        @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  leadId         String?
+  lead           Lead?        @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  redeemedById   String
+  note           String?
+  createdAt      DateTime     @default(now())
+
+  @@index([offerId, createdAt(sort: Desc)])
+  @@index([offerId, leadId])
+}
+
+enum EnquiryOutcome {
+  IN_STOCK
+  OUT_OF_STOCK
+  NOT_IN_CATALOGUE
+}
+
+enum EnquiryStatus {
+  OPEN
+  CLOSED
+}
+
+enum EnquirySource {
+  QR
+  IMPORT
+  MANUAL
+  FORM
+}
+
+enum QrChannelStatus {
+  ACTIVE
+  PAUSED
+}
+
+/// A place a QR code is put (a poster, a shop window, a flyer). Its code is what the QR points to.
+model QrChannel {
+  id             String           @id @default(cuid())
+  organizationId String
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  code           String           @unique
+  /// When set, the form asks only about this product type. Empty means the customer chooses.
+  typeId         String?
+  /// When set, scanning opens this form instead of the automatic product finder.
+  formId         String?
+  form           LeadForm?        @relation(fields: [formId], references: [id], onDelete: SetNull)
+  intro          String           @default("")
+  status         QrChannelStatus  @default(ACTIVE)
+  createdById    String
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  scanDays       QrScanDay[]
+  enquiries      ProductEnquiry[]
+
+  @@index([organizationId, createdAt(sort: Desc)])
+}
+
+/// How many times a QR code was opened on a day. Only counts, never who.
+model QrScanDay {
+  channelId String
+  channel   QrChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  /// YYYY-MM-DD in UTC.
+  day       String
+  scans     Int       @default(0)
+
+  @@id([channelId, day])
+}
+
+/// Someone who said what product they want, from a QR form, an import or by hand. They are not leads: they are not in the Leads list,
+/// have no pipeline, and are never called. They are kept so people can be told when something arrives and so buying can see what is wanted.
+model ProductEnquiry {
+  id              String         @id @default(cuid())
+  organizationId  String
+  organization    Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  channelId       String?
+  channel         QrChannel?     @relation(fields: [channelId], references: [id], onDelete: SetNull)
+  /// The form this came through, when it came from a form.
+  formId          String?
+  source          EnquirySource  @default(QR)
+  name            String?
+  email           String?
+  emailNormalized String?
+  phone           String?
+  typeId          String?
+  typeName        String?
+  /// What they chose, as [{ "label": "RAM", "value": "16 GB" }].
+  selections      Json           @default("[]")
+  /// The same in one line, e.g. "Laptop: RAM 16 GB, Chip Apple M1". Used to group demand.
+  wantText        String         @default("")
+  outcome         EnquiryOutcome
+  productId       String?
+  productName     String?
+  variantIds      String[]       @default([])
+  status          EnquiryStatus  @default(OPEN)
+  consentEmail    Boolean        @default(true)
+  notes           String?
+  createdAt       DateTime       @default(now())
+  closedAt        DateTime?
+  emailedAt       DateTime?
+
+  @@index([organizationId, status, createdAt(sort: Desc)])
+  @@index([organizationId, outcome, status])
+  @@index([productId, status])
+  @@index([channelId])
 }

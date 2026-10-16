@@ -44,13 +44,13 @@ export function CallbackRequestActions({
           variant="outline"
           disabled={pending}
           onClick={() => updateStatus("CONTACTED")}
-          className="h-8 rounded-lg border-[#D8D5CD] bg-white text-[11px] font-semibold text-neutral-700 hover:bg-[#F4F1EA]"
+          className="h-8 rounded-lg border-[#C7D1EE] bg-white text-[11px] font-semibold text-neutral-700 hover:bg-[#ECF1FF]"
         >
           {pending ? <Loader2 className="size-3.5 animate-spin" /> : <PhoneCall className="size-3.5 mr-1" />}
           Mark contacted
         </Button>
       )}
-      <Button asChild size="sm" className="h-8 rounded-lg bg-neutral-900 text-white hover:bg-neutral-800 text-[11px] font-semibold">
+      <Button asChild size="sm" className="h-8 rounded-lg bg-brand text-white hover:bg-brand-700 text-[11px] font-semibold">
         <Link href={createClientHref}>
           <UserPlus className="size-3.5 mr-1" />
           Create client

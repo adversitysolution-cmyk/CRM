@@ -46,7 +46,7 @@ export default async function TelecallerDrillDownPage({
 
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-900">{telecaller.user.name}</h1>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">{telecaller.user.name}</h1>
           <p className="mt-1 text-xs sm:text-sm text-neutral-600 font-mono">{telecaller.user.email}</p>
         </div>
         <span
@@ -69,33 +69,33 @@ export default async function TelecallerDrillDownPage({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-5">
-        <div className="lg:col-span-3 rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
-          <h3 className="text-base font-bold text-neutral-900 mb-1">Calls per day</h3>
+        <div className="lg:col-span-3 rounded-2xl border border-[#DCE3F5] bg-white p-6 shadow-2xs">
+          <h3 className="text-base font-bold text-foreground mb-1">Calls per day</h3>
           <p className="text-xs text-neutral-500 mb-4">Trailing 30 days</p>
           <CallsPerDayChart data={report.callsPerDay} />
         </div>
-        <div className="lg:col-span-2 rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
-          <h3 className="text-base font-bold text-neutral-900 mb-1">Call outcomes</h3>
+        <div className="lg:col-span-2 rounded-2xl border border-[#DCE3F5] bg-white p-6 shadow-2xs">
+          <h3 className="text-base font-bold text-foreground mb-1">Call outcomes</h3>
           <p className="text-xs text-neutral-500 mb-4">Last 500 calls</p>
           <OutcomeBreakdownChart data={report.outcomeBreakdown} />
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
-        <h3 className="text-base font-bold text-neutral-900 mb-4">Stage progression</h3>
+      <div className="rounded-2xl border border-[#DCE3F5] bg-white p-6 shadow-2xs">
+        <h3 className="text-base font-bold text-foreground mb-4">Stage progression</h3>
         <p className="text-xs text-neutral-500 mb-4">Where their assigned leads currently sit — NEW → FOLLOW_UP → CONVERTED.</p>
         <div className="flex flex-wrap gap-3">
           {report.stageProgression.map((s) => (
-            <div key={s.stage} className="rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] px-4 py-3 min-w-32">
+            <div key={s.stage} className="rounded-xl border border-[#E5EBFA] bg-[#F5F8FF] px-4 py-3 min-w-32">
               <StageBadge stage={s.stage} />
-              <div className="mt-1.5 text-xl font-extrabold text-neutral-900 tabular-nums">{s.count}</div>
+              <div className="mt-1.5 text-xl font-extrabold text-foreground tabular-nums">{s.count}</div>
             </div>
           ))}
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
-        <h3 className="text-base font-bold text-neutral-900 mb-1">Recent call notes</h3>
+      <div className="rounded-2xl border border-[#DCE3F5] bg-white p-6 shadow-2xs">
+        <h3 className="text-base font-bold text-foreground mb-1">Recent call notes</h3>
         <p className="text-xs text-neutral-500 mb-4">
           For quality monitoring — what they&apos;re actually writing after calls.
         </p>
@@ -104,11 +104,11 @@ export default async function TelecallerDrillDownPage({
         ) : (
           <div className="space-y-2.5 max-h-[480px] overflow-y-auto">
             {report.recentNotes.map((n, i) => (
-              <div key={i} className="rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-3.5">
+              <div key={i} className="rounded-xl border border-[#E5EBFA] bg-[#F5F8FF] p-3.5">
                 <div className="flex items-center justify-between">
                   <Link
                     href={`/dashboard/calls/${n.leadId}`}
-                    className="text-xs font-bold text-neutral-900 hover:underline underline-offset-2"
+                    className="text-xs font-bold text-foreground hover:underline underline-offset-2"
                   >
                     {n.leadName ?? "Unnamed lead"}
                   </Link>

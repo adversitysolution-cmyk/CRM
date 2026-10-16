@@ -12,7 +12,6 @@ const report = {
   options: {
     pipelines: [],
     sources: [],
-    campaigns: [],
     teams: [],
     members: [],
   },
@@ -33,7 +32,6 @@ const report = {
   trend: [{ date: "2026-09-25", leads: 1, open: 1, won: 0, lost: 0 }],
   stageMetrics: [],
   sourcePerformance: [],
-  campaignPerformance: [],
   teamPerformance: [],
   memberPerformance: [],
   attention: {
@@ -53,7 +51,6 @@ const report = {
       email: "buyer@example.com",
       phone: "+91",
       sourceName: "Website",
-      campaignName: null,
       pipelineName: "Website Development",
       stageName: "Qualified",
       outcome: "Open",
@@ -88,7 +85,6 @@ describe("owner report exports", () => {
       "Summary",
       "Pipeline",
       "Sources",
-      "Campaigns",
       "Teams",
       "Members",
       "Attention",

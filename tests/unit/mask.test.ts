@@ -21,3 +21,18 @@ describe("maskPhone", () => {
     expect(masked).not.toContain("415")
   })
 })
+
+import { maskContactValue, maskEmail } from "@/lib/mask"
+
+describe("email and contact masking", () => {
+  it("hides most of an email but keeps the domain", () => {
+    expect(maskEmail("vinay.pm@fewdot.com")).toMatch(/^v•+@fewdot\.com$/)
+    expect(maskEmail("vinay.pm@fewdot.com")).not.toContain("inay")
+  })
+  it("masks emails and phone numbers found in free-form lead data, and leaves other text alone", () => {
+    expect(maskContactValue("a.b@c.io")).not.toContain("a.b")
+    expect(maskContactValue("+91 98765 43210")).toMatch(/10$/)
+    expect(maskContactValue("+91 98765 43210")).not.toContain("98765")
+    expect(maskContactValue("Wedding in March")).toBe("Wedding in March")
+  })
+})

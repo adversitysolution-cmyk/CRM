@@ -32,6 +32,8 @@ import type { ActionResult } from "@/actions/auth"
 
 const initialState: ActionResult = { ok: false }
 
+const HOLD = "hold"
+
 export function SourceSettingsTab({
   sourceId,
   name,
@@ -53,8 +55,7 @@ export function SourceSettingsTab({
   const [state, formAction, pending] = useActionState(updateSource, initialState)
   const [confirmText, setConfirmText] = React.useState("")
   const [isPaused, setIsPaused] = React.useState(!active)
-  const defaultPipelineId = pipelines.find((p) => p.isDefault)?.id ?? pipelines[0]?.id ?? ""
-  const [pipelineId, setPipelineId] = React.useState(currentPipelineId ?? defaultPipelineId)
+  const [pipelineId, setPipelineId] = React.useState(currentPipelineId ?? HOLD)
   const [pipelinePending, setPipelinePending] = React.useState(false)
   const [assigneeId, setAssigneeId] = React.useState(currentDefaultAssigneeId ?? "unassigned")
   const [assigneePending, setAssigneePending] = React.useState(false)
@@ -87,10 +88,10 @@ export function SourceSettingsTab({
   async function handlePipelineChange(value: string) {
     setPipelineId(value)
     setPipelinePending(true)
-    const result = await setSourcePipeline(sourceId, value)
+    const result = await setSourcePipeline(sourceId, value === HOLD ? null : value)
     setPipelinePending(false)
     if (!result.ok) {
-      setPipelineId(currentPipelineId ?? defaultPipelineId)
+      setPipelineId(currentPipelineId ?? HOLD)
       toast.error(result.message ?? "Could not update pipeline")
     } else {
       toast.success("Pipeline updated")
@@ -125,8 +126,8 @@ export function SourceSettingsTab({
         <CardHeader>
           <CardTitle className="text-base">Pipeline</CardTitle>
           <CardDescription>
-            New leads from this source land in this pipeline&apos;s entry stage. Leads already
-            received keep the pipeline they were assigned at the time.
+            Choose whether new leads from this source join a pipeline by themselves, or wait in your
+            Leads list until you add them. Leads already received are not moved.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -135,10 +136,10 @@ export function SourceSettingsTab({
               <SelectValue placeholder="Choose a pipeline" />
             </SelectTrigger>
             <SelectContent>
+              <SelectItem value={HOLD}>Don&apos;t add to a pipeline yet (recommended)</SelectItem>
               {pipelines.map((p) => (
                 <SelectItem key={p.id} value={p.id}>
-                  {p.name}
-                  {p.isDefault ? " (default)" : ""}
+                  Add to {p.name}
                 </SelectItem>
               ))}
             </SelectContent>

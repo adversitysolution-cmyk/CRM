@@ -45,13 +45,13 @@ export function QualificationForm({ leadId, initial }: { leadId: string; initial
   }, [state])
 
   return (
-    <div className="rounded-2xl border border-[#E2DFD8] bg-white p-5 shadow-2xs">
+    <div className="rounded-2xl border border-[#DCE3F5] bg-white p-5 shadow-2xs">
       <div className="mb-3 flex items-start gap-2.5">
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#F4F1EA] text-neutral-700">
+        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#ECF1FF] text-neutral-700">
           <ClipboardCheck className="size-4" />
         </div>
         <div>
-          <h3 className="text-sm font-bold text-neutral-900">Qualification</h3>
+          <h3 className="text-sm font-bold text-foreground">Qualification</h3>
           <p className="mt-0.5 text-[11px] leading-relaxed text-neutral-500">
             Some stages require this before a lead can move in — it also flows into the handoff payload once
             this lead converts.
@@ -72,7 +72,7 @@ export function QualificationForm({ leadId, initial }: { leadId: string; initial
             value={serviceInterest}
             onChange={(e) => setServiceInterest(e.target.value)}
             placeholder="e.g. Website development, CRM setup"
-            className="h-10 rounded-xl border-[#D8D5CD] bg-white text-sm text-neutral-900"
+            className="h-10 rounded-xl border-[#C7D1EE] bg-white text-sm text-foreground"
           />
         </div>
 
@@ -80,7 +80,7 @@ export function QualificationForm({ leadId, initial }: { leadId: string; initial
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold text-neutral-700">Budget range</Label>
             <Select value={budgetRange} onValueChange={setBudgetRange}>
-              <SelectTrigger className="h-10 rounded-xl border-[#D8D5CD] bg-white text-xs w-full">
+              <SelectTrigger className="h-10 rounded-xl border-[#C7D1EE] bg-white text-xs w-full">
                 <SelectValue placeholder="Choose a range" />
               </SelectTrigger>
               <SelectContent>
@@ -97,7 +97,7 @@ export function QualificationForm({ leadId, initial }: { leadId: string; initial
           <div className="space-y-1.5">
             <Label className="text-xs font-semibold text-neutral-700">Timeline</Label>
             <Select value={timeline} onValueChange={setTimeline}>
-              <SelectTrigger className="h-10 rounded-xl border-[#D8D5CD] bg-white text-xs w-full">
+              <SelectTrigger className="h-10 rounded-xl border-[#C7D1EE] bg-white text-xs w-full">
                 <SelectValue placeholder="Choose a timeline" />
               </SelectTrigger>
               <SelectContent>
@@ -115,7 +115,7 @@ export function QualificationForm({ leadId, initial }: { leadId: string; initial
         <div className="space-y-1.5">
           <Label className="text-xs font-semibold text-neutral-700">Decision maker?</Label>
           <Select value={decisionMaker} onValueChange={setDecisionMaker}>
-            <SelectTrigger className="h-10 rounded-xl border-[#D8D5CD] bg-white text-xs w-full">
+            <SelectTrigger className="h-10 rounded-xl border-[#C7D1EE] bg-white text-xs w-full">
               <SelectValue placeholder="Is this contact the decision maker?" />
             </SelectTrigger>
             <SelectContent>
@@ -135,7 +135,7 @@ export function QualificationForm({ leadId, initial }: { leadId: string; initial
             name="qualificationNote"
             defaultValue={initial.qualificationNote ?? ""}
             placeholder="Anything else worth capturing for onboarding later?"
-            className="min-h-16 rounded-xl border-[#D8D5CD] bg-white text-xs text-neutral-900"
+            className="min-h-16 rounded-xl border-[#C7D1EE] bg-white text-xs text-foreground"
           />
         </div>
 
@@ -144,7 +144,7 @@ export function QualificationForm({ leadId, initial }: { leadId: string; initial
         <Button
           type="submit"
           disabled={pending || !serviceInterest.trim() || !budgetRange || !timeline || !decisionMaker}
-          className="h-9 w-full rounded-xl bg-neutral-900 text-xs font-semibold text-white hover:bg-neutral-800"
+          className="h-9 w-full rounded-xl bg-brand text-xs font-semibold text-white hover:bg-brand-700"
         >
           {pending ? <Loader2 className="size-4 animate-spin" /> : "Save qualification"}
         </Button>

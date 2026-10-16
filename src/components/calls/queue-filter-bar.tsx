@@ -31,7 +31,7 @@ export function QueueFilterBar({
   return (
     <div className="flex flex-wrap items-center gap-2.5">
       <Select value={stage} onValueChange={(v) => setParam("stage", v === "all" ? null : v)}>
-        <SelectTrigger className="h-9 w-40 rounded-xl border-[#D8D5CD] bg-white text-xs">
+        <SelectTrigger className="h-9 w-40 rounded-xl border-[#C7D1EE] bg-white text-xs">
           <SelectValue placeholder="Stage" />
         </SelectTrigger>
         <SelectContent>
@@ -46,7 +46,7 @@ export function QueueFilterBar({
 
       {showTelecallerFilter && (
         <Select value={telecaller} onValueChange={(v) => setParam("telecaller", v === "all" ? null : v)}>
-          <SelectTrigger className="h-9 w-48 rounded-xl border-[#D8D5CD] bg-white text-xs">
+          <SelectTrigger className="h-9 w-48 rounded-xl border-[#C7D1EE] bg-white text-xs">
             <SelectValue placeholder="Telecaller" />
           </SelectTrigger>
           <SelectContent>
@@ -68,8 +68,8 @@ export function QueueFilterBar({
         onClick={() => setParam("due", dueOnly ? null : "1")}
         className={`h-9 rounded-xl text-xs font-medium ${
           dueOnly
-            ? "border-neutral-900 bg-neutral-900 text-white hover:bg-neutral-800 hover:text-white"
-            : "border-[#D8D5CD] bg-white hover:bg-[#F4F1EB]"
+            ? "border-brand bg-brand text-white hover:bg-brand-700 hover:text-white"
+            : "border-[#C7D1EE] bg-white hover:bg-[#ECF1FF]"
         }`}
       >
         Follow-ups due

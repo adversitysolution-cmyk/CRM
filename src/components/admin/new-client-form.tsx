@@ -71,7 +71,7 @@ export function NewClientForm({
   return (
     <form
       action={formAction}
-      className="space-y-4 rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs"
+      className="space-y-4 rounded-2xl border border-[#DCE3F5] bg-white p-6 shadow-2xs"
     >
       {requestId && <input type="hidden" name="requestId" value={requestId} />}
       {!state.ok && state.message && (
@@ -98,7 +98,7 @@ export function NewClientForm({
           minLength={2}
           maxLength={80}
           required
-          className="h-10 rounded-xl border-[#D8D5CD] bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+          className="h-10 rounded-xl border-[#C7D1EE] bg-white px-3 text-sm text-foreground placeholder:text-neutral-400 focus:border-brand focus:ring-1 focus:ring-brand"
         />
         {!state.ok && state.fieldErrors?.organizationName && (
           <p className="text-xs text-rose-600 font-medium">
@@ -118,11 +118,11 @@ export function NewClientForm({
           <Select name="companyType" defaultValue={COMPANY_TYPES[0]}>
             <SelectTrigger
               id="companyType"
-              className="h-10 w-full rounded-xl border-[#D8D5CD] bg-white px-3 text-sm text-neutral-900 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+              className="h-10 w-full rounded-xl border-[#C7D1EE] bg-white px-3 text-sm text-foreground focus:border-brand focus:ring-1 focus:ring-brand"
             >
               <SelectValue placeholder="Select industry" />
             </SelectTrigger>
-            <SelectContent className="rounded-xl border-[#E2DFD8] bg-white shadow-md">
+            <SelectContent className="rounded-xl border-[#DCE3F5] bg-white shadow-md">
               {COMPANY_TYPES.map((type) => (
                 <SelectItem
                   key={type}
@@ -146,11 +146,11 @@ export function NewClientForm({
           <Select name="plan" defaultValue="BASIC">
             <SelectTrigger
               id="plan"
-              className="h-10 w-full rounded-xl border-[#D8D5CD] bg-white px-3 text-sm text-neutral-900 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+              className="h-10 w-full rounded-xl border-[#C7D1EE] bg-white px-3 text-sm text-foreground focus:border-brand focus:ring-1 focus:ring-brand"
             >
               <SelectValue placeholder="Select plan" />
             </SelectTrigger>
-            <SelectContent className="rounded-xl border-[#E2DFD8] bg-white shadow-md">
+            <SelectContent className="rounded-xl border-[#DCE3F5] bg-white shadow-md">
               {PLANS.map((p) => (
                 <SelectItem
                   key={p.value}
@@ -181,7 +181,7 @@ export function NewClientForm({
             step="0.01"
             required
             placeholder="25000"
-            className="h-10 rounded-xl border-[#D8D5CD] bg-white px-3 text-sm text-neutral-900"
+            className="h-10 rounded-xl border-[#C7D1EE] bg-white px-3 text-sm text-foreground"
           />
         </div>
         <div className="space-y-1.5">
@@ -199,7 +199,7 @@ export function NewClientForm({
             max="730"
             defaultValue="365"
             required
-            className="h-10 rounded-xl border-[#D8D5CD] bg-white px-3 text-sm text-neutral-900"
+            className="h-10 rounded-xl border-[#C7D1EE] bg-white px-3 text-sm text-foreground"
           />
         </div>
       </div>
@@ -217,11 +217,11 @@ export function NewClientForm({
           value={timezone}
           onChange={(e) => setTimezone(e.target.value)}
           required
-          className="h-10 rounded-xl border-[#D8D5CD] bg-white px-3 text-sm font-mono text-neutral-900 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+          className="h-10 rounded-xl border-[#C7D1EE] bg-white px-3 text-sm font-mono text-foreground focus:border-brand focus:ring-1 focus:ring-brand"
         />
       </div>
 
-      <div className="pt-2 border-t border-[#ECE9E2]" />
+      <div className="pt-2 border-t border-[#E5EBFA]" />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-1.5">
@@ -237,7 +237,7 @@ export function NewClientForm({
             placeholder="Full name"
             defaultValue={defaultOwnerName}
             required
-            className="h-10 rounded-xl border-[#D8D5CD] bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+            className="h-10 rounded-xl border-[#C7D1EE] bg-white px-3 text-sm text-foreground placeholder:text-neutral-400 focus:border-brand focus:ring-1 focus:ring-brand"
           />
           {!state.ok && state.fieldErrors?.ownerName && (
             <p className="text-xs text-rose-600 font-medium">
@@ -260,7 +260,7 @@ export function NewClientForm({
             placeholder="owner@company.com"
             defaultValue={defaultOwnerEmail}
             required
-            className="h-10 rounded-xl border-[#D8D5CD] bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+            className="h-10 rounded-xl border-[#C7D1EE] bg-white px-3 text-sm text-foreground placeholder:text-neutral-400 focus:border-brand focus:ring-1 focus:ring-brand"
           />
           {!state.ok && state.fieldErrors?.ownerEmail && (
             <p className="text-xs text-rose-600 font-medium">
@@ -273,7 +273,7 @@ export function NewClientForm({
       <Button
         type="submit"
         disabled={pending}
-        className="w-full h-10 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-medium text-sm shadow-2xs transition-colors"
+        className="w-full h-10 rounded-xl bg-brand hover:bg-brand-700 text-white font-medium text-sm shadow-2xs transition-colors"
       >
         {pending ? (
           <span className="flex items-center gap-2">

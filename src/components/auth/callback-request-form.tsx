@@ -22,7 +22,7 @@ export function CallbackRequestForm() {
         <div className="flex size-11 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
           <CheckCircle2 className="size-5.5" />
         </div>
-        <h2 className="text-lg font-bold text-neutral-900">Thanks — we&apos;ll be in touch</h2>
+        <h2 className="text-lg font-bold text-foreground">Thanks — we&apos;ll be in touch</h2>
         <p className="max-w-xs text-xs text-neutral-600">
           Someone from our team will call or email you shortly to set up your workspace on the right plan.
         </p>
@@ -48,7 +48,7 @@ export function CallbackRequestForm() {
           placeholder="e.g. Sarah Connor"
           autoComplete="name"
           required
-          className="h-10 rounded-xl border-[#D8D5CD] bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+          className="h-10 rounded-xl border-[#C7D1EE] bg-white px-3 text-sm text-foreground placeholder:text-neutral-400 focus:border-brand focus:ring-1 focus:ring-brand"
         />
         {!state.ok && state.fieldErrors?.name && (
           <p className="text-xs text-rose-600 font-medium">{state.fieldErrors.name[0]}</p>
@@ -66,7 +66,7 @@ export function CallbackRequestForm() {
           placeholder="name@company.com"
           autoComplete="email"
           required
-          className="h-10 rounded-xl border-[#D8D5CD] bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+          className="h-10 rounded-xl border-[#C7D1EE] bg-white px-3 text-sm text-foreground placeholder:text-neutral-400 focus:border-brand focus:ring-1 focus:ring-brand"
         />
         {!state.ok && state.fieldErrors?.email && (
           <p className="text-xs text-rose-600 font-medium">{state.fieldErrors.email[0]}</p>
@@ -84,7 +84,7 @@ export function CallbackRequestForm() {
             type="tel"
             placeholder="+91…"
             autoComplete="tel"
-            className="h-10 rounded-xl border-[#D8D5CD] bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+            className="h-10 rounded-xl border-[#C7D1EE] bg-white px-3 text-sm text-foreground placeholder:text-neutral-400 focus:border-brand focus:ring-1 focus:ring-brand"
           />
         </div>
         <div className="space-y-1.5">
@@ -95,7 +95,7 @@ export function CallbackRequestForm() {
             id="companyName"
             name="companyName"
             placeholder="Company name"
-            className="h-10 rounded-xl border-[#D8D5CD] bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+            className="h-10 rounded-xl border-[#C7D1EE] bg-white px-3 text-sm text-foreground placeholder:text-neutral-400 focus:border-brand focus:ring-1 focus:ring-brand"
           />
         </div>
       </div>
@@ -108,14 +108,14 @@ export function CallbackRequestForm() {
           id="message"
           name="message"
           placeholder="Team size, lead sources you use, anything that helps us prep for the call…"
-          className="min-h-20 rounded-xl border-[#D8D5CD] bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+          className="min-h-20 rounded-xl border-[#C7D1EE] bg-white px-3 py-2 text-sm text-foreground placeholder:text-neutral-400 focus:border-brand focus:ring-1 focus:ring-brand"
         />
       </div>
 
       <Button
         type="submit"
         disabled={pending}
-        className="w-full h-11 rounded-xl bg-neutral-900 text-sm font-semibold text-white shadow-sm transition-all hover:bg-neutral-800 hover:shadow-md cursor-pointer mt-2"
+        className="w-full h-11 rounded-xl bg-brand text-sm font-semibold text-white shadow-sm transition-all hover:bg-brand-700 hover:shadow-md cursor-pointer mt-2"
       >
         {pending ? (
           <span className="flex items-center gap-2">

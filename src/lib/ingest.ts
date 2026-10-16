@@ -1,7 +1,8 @@
 import { Prisma, type LeadSource, type SourceType } from "@prisma/client"
 import { prisma } from "@/lib/db"
-import { normalizePayload } from "@/lib/normalize"
-import { getDefaultEntryStage, getEntryStageForPipeline } from "@/lib/stage"
+import { normalizePayload, type NormalizedLead } from "@/lib/normalize"
+import { getEntryStageForPipeline } from "@/lib/stage"
+import { fireJourneyTriggers } from "@/lib/journeys/triggers"
 
 export type IngestSource = Pick<LeadSource, "id" | "organizationId" | "type" | "name" | "pipelineId" | "defaultAssigneeId">
 
@@ -22,22 +23,37 @@ export async function ingestLeads({
   extraData,
 }: {
   organizationId: string
-  source: IngestSource | { type: SourceType; name: string; id?: null; pipelineId?: null; defaultAssigneeId?: null }
+  source: IngestSource | { type: SourceType; name: string; id?: null; pipelineId?: string | null; defaultAssigneeId?: string | null }
   payload: unknown
   extraData?: Record<string, string>
 }): Promise<IngestResult> {
-  const leads = normalizePayload(payload)
+  return ingestNormalizedLeads({ organizationId, source, leads: normalizePayload(payload), extraData })
+}
 
+/** The storing half of ingestLeads, for callers that already know which value is the name, email and phone. */
+export async function ingestNormalizedLeads({
+  organizationId,
+  source,
+  leads,
+  extraData,
+  customValues,
+}: {
+  organizationId: string
+  source: IngestSource | { type: SourceType; name: string; id?: null; pipelineId?: string | null; defaultAssigneeId?: string | null }
+  leads: NormalizedLead[]
+  extraData?: Record<string, string>
+  customValues?: Prisma.InputJsonObject
+}): Promise<IngestResult> {
   let created = 0
   let duplicates = 0
   const ids: string[] = []
   // Same entry stage for every lead in this batch — one lookup, not one per lead.
-  // A source with its own pipelineId sends its leads there; no pipelineId
-  // (not yet configured, or the token-less public API) falls back to the
-  // org's default pipeline, same as before this field existed.
+  // Only a source someone deliberately pointed at a pipeline sends its leads
+  // there. Otherwise new leads wait in the Leads list, outside every pipeline,
+  // until a person chooses where they belong.
   const entryStage = source.pipelineId
     ? await getEntryStageForPipeline(source.pipelineId)
-    : await getDefaultEntryStage(organizationId)
+    : null
 
   for (const lead of leads) {
     const dedupeKey = lead.externalId
@@ -58,7 +74,8 @@ export async function ingestLeads({
             await prisma.lead.findFirst({
               where: {
                 organizationId,
-                pipelineStage: { isWonStage: false, isLostStage: false },
+                // Still open: waiting outside a pipeline counts as open too.
+                AND: [{ OR: [{ stageId: null }, { pipelineStage: { isWonStage: false, isLostStage: false } }] }],
                 OR: [
                   ...(lead.phone ? [{ phone: lead.phone }] : []),
                   ...(lead.email ? [{ email: lead.email }] : []),
@@ -83,6 +100,7 @@ export async function ingestLeads({
           email: lead.email,
           phone: lead.phone,
           data,
+          ...(customValues ? { customValues } : {}),
           dedupeKey,
           possibleDuplicateOfId,
           ...(entryStage
@@ -102,6 +120,11 @@ export async function ingestLeads({
       }
       throw err
     }
+  }
+
+  // Leads that just arrived may start a journey; a failure here never affects ingestion.
+  if (ids.length) {
+    await fireJourneyTriggers(ids.map((leadId) => ({ type: "new_lead" as const, organizationId, leadId, sourceId: source.id ?? null, pipelineId: entryStage?.pipelineId ?? null })))
   }
 
   if (source.id && created > 0) {

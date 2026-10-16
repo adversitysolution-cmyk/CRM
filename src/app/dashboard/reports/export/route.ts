@@ -16,7 +16,6 @@ function filtersFrom(url: URL): OwnerReportFilters {
     to: url.searchParams.get("to"),
     pipeline: url.searchParams.get("pipeline"),
     source: url.searchParams.get("source"),
-    campaign: url.searchParams.get("campaign"),
     team: url.searchParams.get("team"),
     member: url.searchParams.get("member"),
     outcome:

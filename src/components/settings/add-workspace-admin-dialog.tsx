@@ -31,7 +31,7 @@ export function AddWorkspaceAdminDialog() {
       <Button
         variant="outline"
         onClick={() => setOpen(true)}
-        className="h-10 rounded-xl border-[#D8D5CD] bg-white px-4 text-xs font-semibold text-neutral-800 hover:bg-[#F4F1EA]"
+        className="h-10 rounded-xl border-[#C7D1EE] bg-white px-4 text-xs font-semibold text-neutral-800 hover:bg-[#ECF1FF]"
       >
         <ShieldPlus className="mr-1.5 size-3.5" />
         Add administrator
@@ -47,7 +47,7 @@ function WorkspaceAdminDialogContent({ onClose }: { onClose: () => void }) {
   const [state, formAction, pending] = useActionState(createWorkspaceAdmin, initialState)
 
   return (
-    <DialogContent className="rounded-2xl border-[#E2DFD8] bg-white sm:max-w-md">
+    <DialogContent className="rounded-2xl border-[#DCE3F5] bg-white sm:max-w-md">
       {state.ok && state.data ? (
         <>
           <DialogHeader>
@@ -64,9 +64,9 @@ function WorkspaceAdminDialogContent({ onClose }: { onClose: () => void }) {
           <div className="space-y-2 text-xs">
             <CredentialRow label="Email" value={state.data.email} />
             {!state.data.emailed && (
-              <div className="flex items-center justify-between rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] px-3 py-2.5">
+              <div className="flex items-center justify-between rounded-xl border border-[#E5EBFA] bg-[#F5F8FF] px-3 py-2.5">
                 <span className="text-neutral-500">Temporary password</span>
-                <span className="flex items-center gap-2 font-mono font-semibold text-neutral-900">
+                <span className="flex items-center gap-2 font-mono font-semibold text-foreground">
                   {state.data.password}
                   <CopyButton value={state.data.password} />
                 </span>
@@ -74,7 +74,7 @@ function WorkspaceAdminDialogContent({ onClose }: { onClose: () => void }) {
             )}
           </div>
           <DialogFooter>
-            <Button onClick={onClose} className="rounded-xl bg-neutral-900 text-xs font-semibold text-white hover:bg-neutral-800">
+            <Button onClick={onClose} className="rounded-xl bg-brand text-xs font-semibold text-white hover:bg-brand-700">
               Done
             </Button>
           </DialogFooter>
@@ -95,19 +95,19 @@ function WorkspaceAdminDialogContent({ onClose }: { onClose: () => void }) {
             )}
             <div className="space-y-1.5">
               <Label htmlFor="admin-name" className="text-xs font-semibold text-neutral-700">Full name</Label>
-              <Input id="admin-name" name="name" required className="h-10 rounded-xl border-[#D8D5CD]" />
+              <Input id="admin-name" name="name" required className="h-10 rounded-xl border-[#C7D1EE]" />
               {!state.ok && state.fieldErrors?.name && <p className="text-[11px] text-red-600">{state.fieldErrors.name[0]}</p>}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="admin-email" className="text-xs font-semibold text-neutral-700">Email</Label>
-              <Input id="admin-email" name="email" type="email" required className="h-10 rounded-xl border-[#D8D5CD]" />
+              <Input id="admin-email" name="email" type="email" required className="h-10 rounded-xl border-[#C7D1EE]" />
               {!state.ok && state.fieldErrors?.email && <p className="text-[11px] text-red-600">{state.fieldErrors.email[0]}</p>}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="admin-title" className="text-xs font-semibold text-neutral-700">
                 Job title <span className="font-normal text-neutral-400">(optional)</span>
               </Label>
-              <Input id="admin-title" name="title" placeholder="e.g. Sales Manager" className="h-10 rounded-xl border-[#D8D5CD]" />
+              <Input id="admin-title" name="title" placeholder="e.g. Sales Manager" className="h-10 rounded-xl border-[#C7D1EE]" />
             </div>
             <Alert className="border-amber-200 bg-amber-50/70 text-xs text-amber-900">
               <AlertDescription>
@@ -115,10 +115,10 @@ function WorkspaceAdminDialogContent({ onClose }: { onClose: () => void }) {
               </AlertDescription>
             </Alert>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose} className="rounded-xl border-[#D8D5CD] text-xs font-semibold">
+              <Button type="button" variant="outline" onClick={onClose} className="rounded-xl border-[#C7D1EE] text-xs font-semibold">
                 Cancel
               </Button>
-              <Button type="submit" disabled={pending} className="rounded-xl bg-neutral-900 text-xs font-semibold text-white hover:bg-neutral-800">
+              <Button type="submit" disabled={pending} className="rounded-xl bg-brand text-xs font-semibold text-white hover:bg-brand-700">
                 {pending ? <Loader2 className="size-4 animate-spin" /> : "Add administrator"}
               </Button>
             </DialogFooter>
@@ -131,9 +131,9 @@ function WorkspaceAdminDialogContent({ onClose }: { onClose: () => void }) {
 
 function CredentialRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] px-3 py-2.5">
+    <div className="flex items-center justify-between rounded-xl border border-[#E5EBFA] bg-[#F5F8FF] px-3 py-2.5">
       <span className="text-neutral-500">{label}</span>
-      <span className="font-mono font-semibold text-neutral-900">{value}</span>
+      <span className="font-mono font-semibold text-foreground">{value}</span>
     </div>
   )
 }

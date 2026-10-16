@@ -7,7 +7,7 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 const config = {
-  calls: { label: "Calls", color: "#171717" },
+  calls: { label: "Calls", color: "#0B1020" },
   moves: { label: "Stage moves", color: "#10b981" },
 } satisfies ChartConfig;
 export function OperationsActivityChart({
@@ -24,7 +24,7 @@ export function OperationsActivityChart({
   return (
     <ChartContainer config={config} className="h-56 w-full">
       <BarChart data={data}>
-        <CartesianGrid vertical={false} stroke="#ECE9E2" />
+        <CartesianGrid vertical={false} stroke="#E5EBFA" />
         <XAxis
           dataKey="date"
           tickLine={false}

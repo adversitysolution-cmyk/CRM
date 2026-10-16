@@ -93,7 +93,7 @@ export default async function OperationsReportPage({
     <div className="space-y-6 pb-10">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <div className="mb-2 inline-flex rounded-full border border-[#DEDAD2] bg-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-neutral-600">
+          <div className="mb-2 inline-flex rounded-full border border-[#CFD8F0] bg-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-neutral-600">
             Owner &amp; Admin
           </div>
           <h1 className="text-2xl font-extrabold tracking-tight text-neutral-950 sm:text-3xl">
@@ -107,13 +107,13 @@ export default async function OperationsReportPage({
         </div>
         <Link
           href={exportHref(filters)}
-          className="inline-flex h-9 items-center gap-2 self-start rounded-lg bg-neutral-900 px-4 text-xs font-semibold text-white hover:bg-neutral-800"
+          className="inline-flex h-9 items-center gap-2 self-start rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-700"
         >
           <Download className="size-3.5" />
           Download CSV
         </Link>
       </div>
-      <form className="rounded-2xl border border-[#E2DFD8] bg-white p-4 shadow-2xs">
+      <form className="rounded-2xl border border-[#DCE3F5] bg-white p-4 shadow-2xs">
         <div className="mb-3 flex items-center gap-2 text-xs font-bold text-neutral-800">
           <Filter className="size-3.5" />
           Report filters
@@ -124,7 +124,7 @@ export default async function OperationsReportPage({
               name="from"
               type="date"
               defaultValue={filters.from ?? ""}
-              className="h-9 w-full rounded-lg border border-[#D8D5CD] bg-white px-2 text-xs text-neutral-900"
+              className="h-9 w-full rounded-lg border border-[#C7D1EE] bg-white px-2 text-xs text-foreground"
             />
           </Field>
           <Field label="To">
@@ -132,7 +132,7 @@ export default async function OperationsReportPage({
               name="to"
               type="date"
               defaultValue={filters.to ?? ""}
-              className="h-9 w-full rounded-lg border border-[#D8D5CD] bg-white px-2 text-xs text-neutral-900"
+              className="h-9 w-full rounded-lg border border-[#C7D1EE] bg-white px-2 text-xs text-foreground"
             />
           </Field>
           <Select
@@ -164,7 +164,7 @@ export default async function OperationsReportPage({
           >
             Reset
           </Link>
-          <button className="h-8 rounded-lg bg-neutral-900 px-4 text-xs font-semibold text-white">
+          <button className="h-8 rounded-lg bg-brand px-4 text-xs font-semibold text-white">
             Apply filters
           </button>
         </div>
@@ -173,7 +173,7 @@ export default async function OperationsReportPage({
         {cards.map(({ label, value, note, icon: Icon, urgent }) => (
           <div
             key={label}
-            className={`rounded-2xl border bg-white p-5 shadow-2xs ${urgent ? "border-rose-200" : "border-[#E2DFD8]"}`}
+            className={`rounded-2xl border bg-white p-5 shadow-2xs ${urgent ? "border-rose-200" : "border-[#DCE3F5]"}`}
           >
             <div className="flex justify-between">
               <p className="text-xs font-semibold text-neutral-500">{label}</p>
@@ -189,14 +189,14 @@ export default async function OperationsReportPage({
         ))}
       </div>
       <div className="grid gap-6 xl:grid-cols-5">
-        <section className="rounded-2xl border border-[#E2DFD8] bg-white p-5 shadow-2xs xl:col-span-3">
-          <h2 className="text-sm font-bold text-neutral-900">Activity trend</h2>
+        <section className="rounded-2xl border border-[#DCE3F5] bg-white p-5 shadow-2xs xl:col-span-3">
+          <h2 className="text-sm font-bold text-foreground">Activity trend</h2>
           <p className="mb-4 mt-0.5 text-[11px] text-neutral-500">
             Calls and stage movements during the selected period.
           </p>
           <OperationsActivityChart data={report.daily} />
         </section>
-        <section className="rounded-2xl border border-[#E2DFD8] bg-neutral-950 p-5 text-white xl:col-span-2">
+        <section className="rounded-2xl border border-[#DCE3F5] bg-brand-800 p-5 text-white xl:col-span-2">
           <h2 className="text-sm font-bold">Execution snapshot</h2>
           <div className="mt-5 grid grid-cols-2 gap-3">
             <DarkMetric label="New leads" value={s.newLeads} />
@@ -217,7 +217,7 @@ export default async function OperationsReportPage({
       >
         <Table>
           <TableHeader>
-            <TableRow className="bg-[#FAF8F5]">
+            <TableRow className="bg-[#F5F8FF]">
               <Head>Member</Head>
               <Head right>Open</Head>
               <Head right>Overdue</Head>
@@ -229,9 +229,9 @@ export default async function OperationsReportPage({
           </TableHeader>
           <TableBody>
             {report.workload.map((row) => (
-              <TableRow key={row.id} className="border-[#F0EDE6]">
+              <TableRow key={row.id} className="border-[#E9EEFC]">
                 <TableCell>
-                  <p className="text-xs font-semibold text-neutral-900">
+                  <p className="text-xs font-semibold text-foreground">
                     {row.name}
                   </p>
                   <p className="text-[10px] text-neutral-500">
@@ -264,16 +264,16 @@ export default async function OperationsReportPage({
         title="Attention queue"
         subtitle="The first leads an Admin should resolve"
       >
-        <div className="divide-y divide-[#F0EDE6]">
+        <div className="divide-y divide-[#E9EEFC]">
           {report.attention.map((lead) => (
             <Link
               key={`${lead.id}:${lead.reason}`}
               href={`/dashboard/calls/${lead.id}`}
-              className="flex items-center gap-3 px-5 py-3 hover:bg-[#FAF8F5]"
+              className="flex items-center gap-3 px-5 py-3 hover:bg-[#F5F8FF]"
             >
               <span className="size-2 rounded-full bg-rose-500" />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-neutral-900">
+                <p className="truncate text-xs font-semibold text-foreground">
                   {lead.name} · {lead.stage}
                 </p>
                 <p className="truncate text-[10px] text-neutral-500">
@@ -328,7 +328,7 @@ function Select({
       <select
         name={name}
         defaultValue={value ?? ""}
-        className="h-9 w-full rounded-lg border border-[#D8D5CD] bg-white px-2 text-xs text-neutral-900"
+        className="h-9 w-full rounded-lg border border-[#C7D1EE] bg-white px-2 text-xs text-foreground"
       >
         <option value="">{all}</option>
         {options.map((option) => (
@@ -364,9 +364,9 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-[#E2DFD8] bg-white shadow-2xs">
+    <section className="overflow-hidden rounded-2xl border border-[#DCE3F5] bg-white shadow-2xs">
       <div className="p-5 pb-3">
-        <h2 className="text-sm font-bold text-neutral-900">{title}</h2>
+        <h2 className="text-sm font-bold text-foreground">{title}</h2>
         <p className="mt-0.5 text-[11px] text-neutral-500">{subtitle}</p>
       </div>
       {children}

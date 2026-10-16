@@ -58,6 +58,13 @@ export async function logIn(_prev: unknown, formData: FormData): Promise<ActionR
     return { ok: false, message: "This account has been disabled. Contact your workspace admin." }
   }
 
+  // Platform administrators sign in at /admin/login only. The same generic answer is given
+  // so this form never reveals which email addresses belong to the platform team.
+  if (user.isSuperAdmin) {
+    await prisma.loginEvent.create({ data: { userId: user.id, email, success: false, ip, userAgent } })
+    return { ok: false, message: "Invalid email or password" }
+  }
+
   await prisma.loginEvent.create({ data: { userId: user.id, email, success: true, ip, userAgent } })
   await createSession(user.id)
 

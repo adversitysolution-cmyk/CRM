@@ -81,7 +81,6 @@ export default async function OwnerReportPage({
     to: value(params.to) ?? today,
     pipeline: value(params.pipeline),
     source: value(params.source),
-    campaign: value(params.campaign),
     team: value(params.team),
     member: value(params.member),
     outcome:
@@ -137,7 +136,7 @@ export default async function OwnerReportPage({
     <div className="space-y-6 pb-10">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[#DEDAD2] bg-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-neutral-600">
+          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[#CFD8F0] bg-white px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-neutral-600">
             <span className="size-1.5 rounded-full bg-emerald-500" />
             Owner only
           </div>
@@ -153,14 +152,14 @@ export default async function OwnerReportPage({
         <div className="flex gap-2">
           <Link
             href={exportHref(filters, "csv")}
-            className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#D8D5CD] bg-white px-3 text-xs font-semibold text-neutral-800 shadow-2xs hover:bg-[#F2EFE9]"
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#C7D1EE] bg-white px-3 text-xs font-semibold text-neutral-800 shadow-2xs hover:bg-[#E9EFFF]"
           >
             <Download className="size-3.5" />
             CSV
           </Link>
           <Link
             href={exportHref(filters, "xlsx")}
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-neutral-900 px-3 text-xs font-semibold text-white shadow-sm hover:bg-neutral-800"
+            className="inline-flex h-9 items-center gap-2 rounded-lg bg-brand px-3 text-xs font-semibold text-white shadow-sm hover:bg-brand-700"
           >
             <Download className="size-3.5" />
             Full Excel report
@@ -168,7 +167,7 @@ export default async function OwnerReportPage({
         </div>
       </div>
 
-      <form className="rounded-2xl border border-[#E2DFD8] bg-white p-4 shadow-2xs">
+      <form className="rounded-2xl border border-[#DCE3F5] bg-white p-4 shadow-2xs">
         <div className="mb-3 flex items-center gap-2 text-xs font-bold text-neutral-800">
           <Filter className="size-3.5" />
           Report filters
@@ -180,7 +179,7 @@ export default async function OwnerReportPage({
               name="from"
               type="date"
               defaultValue={filters.from ?? ""}
-              className="mt-1 h-9 w-full rounded-lg border border-[#D8D5CD] bg-white px-2 text-xs text-neutral-900"
+              className="mt-1 h-9 w-full rounded-lg border border-[#C7D1EE] bg-white px-2 text-xs text-foreground"
             />
           </label>
           <label className="text-[10px] font-semibold text-neutral-500">
@@ -188,7 +187,7 @@ export default async function OwnerReportPage({
             <select
               name="health"
               defaultValue={filters.health ?? ""}
-              className="mt-1 h-9 w-full rounded-lg border border-[#D8D5CD] bg-white px-2 text-xs text-neutral-900"
+              className="mt-1 h-9 w-full rounded-lg border border-[#C7D1EE] bg-white px-2 text-xs text-foreground"
             >
               <option value="">All health</option>
               <option value="HOT">Hot</option>
@@ -203,7 +202,7 @@ export default async function OwnerReportPage({
               name="to"
               type="date"
               defaultValue={filters.to ?? ""}
-              className="mt-1 h-9 w-full rounded-lg border border-[#D8D5CD] bg-white px-2 text-xs text-neutral-900"
+              className="mt-1 h-9 w-full rounded-lg border border-[#C7D1EE] bg-white px-2 text-xs text-foreground"
             />
           </label>
           <FilterSelect
@@ -219,13 +218,6 @@ export default async function OwnerReportPage({
             value={filters.source}
             options={report.options.sources}
             all="All sources"
-          />
-          <FilterSelect
-            name="campaign"
-            label="Campaign"
-            value={filters.campaign}
-            options={report.options.campaigns}
-            all="All campaigns"
           />
           <FilterSelect
             name="team"
@@ -246,7 +238,7 @@ export default async function OwnerReportPage({
             <select
               name="outcome"
               defaultValue={filters.outcome ?? ""}
-              className="mt-1 h-9 w-full rounded-lg border border-[#D8D5CD] bg-white px-2 text-xs text-neutral-900"
+              className="mt-1 h-9 w-full rounded-lg border border-[#C7D1EE] bg-white px-2 text-xs text-foreground"
             >
               <option value="">All outcomes</option>
               <option value="open">Open</option>
@@ -262,7 +254,7 @@ export default async function OwnerReportPage({
           >
             Reset
           </Link>
-          <button className="h-8 rounded-lg bg-neutral-900 px-4 text-xs font-semibold text-white hover:bg-neutral-800">
+          <button className="h-8 rounded-lg bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-700">
             Apply filters
           </button>
         </div>
@@ -272,13 +264,13 @@ export default async function OwnerReportPage({
         {cards.map(({ label, value: cardValue, note, icon: Icon }) => (
           <div
             key={label}
-            className="rounded-2xl border border-[#E2DFD8] bg-white p-5 shadow-2xs"
+            className="rounded-2xl border border-[#DCE3F5] bg-white p-5 shadow-2xs"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-neutral-500">
                 {label}
               </span>
-              <span className="rounded-lg bg-[#F4F1EA] p-2">
+              <span className="rounded-lg bg-[#ECF1FF] p-2">
                 <Icon className="size-4 text-neutral-700" />
               </span>
             </div>
@@ -291,14 +283,14 @@ export default async function OwnerReportPage({
       </div>
 
       <div className="grid gap-6 xl:grid-cols-3">
-        <section className="rounded-2xl border border-[#E2DFD8] bg-white p-5 shadow-2xs xl:col-span-2">
-          <h2 className="text-sm font-bold text-neutral-900">Lead trend</h2>
+        <section className="rounded-2xl border border-[#DCE3F5] bg-white p-5 shadow-2xs xl:col-span-2">
+          <h2 className="text-sm font-bold text-foreground">Lead trend</h2>
           <p className="mb-3 mt-0.5 text-[11px] text-neutral-500">
             Daily leads received, with their current won or lost outcome.
           </p>
           <OwnerReportTrend data={report.trend} />
         </section>
-        <section className="rounded-2xl border border-[#E2DFD8] bg-neutral-950 p-5 text-white shadow-sm">
+        <section className="rounded-2xl border border-[#DCE3F5] bg-brand-800 p-5 text-white shadow-sm">
           <h2 className="text-sm font-bold">Revenue snapshot</h2>
           <p className="mt-0.5 text-[11px] text-neutral-400">
             Commercial totals for the selected lead cohort.
@@ -347,9 +339,9 @@ export default async function OwnerReportPage({
         empty="No configured stages match this report."
       >
         {report.stageMetrics.map((row) => (
-          <TableRow key={row.id} className="border-[#F0EDE6]">
+          <TableRow key={row.id} className="border-[#E9EEFC]">
             <TableCell>
-              <p className="text-xs font-semibold text-neutral-900">
+              <p className="text-xs font-semibold text-foreground">
                 {row.name}
               </p>
               <p className="text-[10px] text-neutral-500">{row.pipelineName}</p>
@@ -372,8 +364,8 @@ export default async function OwnerReportPage({
           empty="No source data matches this report."
         >
           {report.sourcePerformance.map((row) => (
-            <TableRow key={row.name} className="border-[#F0EDE6]">
-              <TableCell className="text-xs font-semibold text-neutral-900">
+            <TableRow key={row.name} className="border-[#E9EEFC]">
+              <TableCell className="text-xs font-semibold text-foreground">
                 {row.name}
               </TableCell>
               <NumberCell>{row.leads}</NumberCell>
@@ -391,9 +383,9 @@ export default async function OwnerReportPage({
           empty="No teams have been created."
         >
           {report.teamPerformance.map((row) => (
-            <TableRow key={row.id} className="border-[#F0EDE6]">
+            <TableRow key={row.id} className="border-[#E9EEFC]">
               <TableCell>
-                <p className="text-xs font-semibold text-neutral-900">
+                <p className="text-xs font-semibold text-foreground">
                   {row.name}
                 </p>
                 <p className="text-[10px] text-neutral-500">
@@ -410,39 +402,11 @@ export default async function OwnerReportPage({
         </ReportTable>
       </div>
 
-      <ReportTable
-        title="Campaign performance"
-        subtitle="Compare campaign volume, conversion and pipeline value."
-        headers={[
-          "Campaign",
-          "Leads",
-          "Open",
-          "Won",
-          "Lost",
-          "Win rate",
-          "Won value",
-        ]}
-        empty="No campaign data matches this report."
-      >
-        {report.campaignPerformance.map((row) => (
-          <TableRow key={row.name} className="border-[#F0EDE6]">
-            <TableCell className="text-xs font-semibold text-neutral-900">
-              {row.name}
-            </TableCell>
-            <NumberCell>{row.leads}</NumberCell>
-            <NumberCell>{row.open}</NumberCell>
-            <NumberCell>{row.won}</NumberCell>
-            <NumberCell>{row.lost}</NumberCell>
-            <NumberCell>{percent(row.winRate)}</NumberCell>
-            <NumberCell>{compactMoney(row.wonValue)}</NumberCell>
-          </TableRow>
-        ))}
-      </ReportTable>
 
-      <section className="rounded-2xl border border-[#E2DFD8] bg-white p-5 shadow-2xs">
+      <section className="rounded-2xl border border-[#DCE3F5] bg-white p-5 shadow-2xs">
         <div className="flex items-center gap-2">
           <AlertTriangle className="size-4 text-amber-600" />
-          <h2 className="text-sm font-bold text-neutral-900">
+          <h2 className="text-sm font-bold text-foreground">
             Needs attention
           </h2>
         </div>
@@ -453,9 +417,9 @@ export default async function OwnerReportPage({
           {attention.map(([label, count]) => (
             <div
               key={label}
-              className="rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-3"
+              className="rounded-xl border border-[#E5EBFA] bg-[#F5F8FF] p-3"
             >
-              <p className="text-xl font-extrabold tabular-nums text-neutral-900">
+              <p className="text-xl font-extrabold tabular-nums text-foreground">
                 {count}
               </p>
               <p className="mt-0.5 text-[10px] font-medium text-neutral-600">
@@ -465,16 +429,16 @@ export default async function OwnerReportPage({
           ))}
         </div>
         {report.attention.leads.length > 0 && (
-          <div className="mt-4 divide-y divide-[#F0EDE6] rounded-xl border border-[#ECE9E2]">
+          <div className="mt-4 divide-y divide-[#E9EEFC] rounded-xl border border-[#E5EBFA]">
             {report.attention.leads.slice(0, 8).map((lead) => (
               <Link
                 key={lead.id}
                 href={`/dashboard/calls/${lead.id}`}
-                className="flex items-center gap-3 p-3 hover:bg-[#FAF8F5]"
+                className="flex items-center gap-3 p-3 hover:bg-[#F5F8FF]"
               >
                 <Clock3 className="size-3.5 text-amber-600" />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-semibold text-neutral-900">
+                  <p className="truncate text-xs font-semibold text-foreground">
                     {lead.name} · {lead.stageName}
                   </p>
                   <p className="truncate text-[10px] text-neutral-500">
@@ -504,11 +468,11 @@ export default async function OwnerReportPage({
         empty="No members have been added."
       >
         {report.memberPerformance.map((row) => (
-          <TableRow key={row.userId} className="border-[#F0EDE6]">
+          <TableRow key={row.userId} className="border-[#E9EEFC]">
             <TableCell>
               <Link
                 href={memberReportHref(filters, row.userId)}
-                className="text-xs font-semibold text-neutral-900 hover:underline"
+                className="text-xs font-semibold text-foreground hover:underline"
               >
                 {row.name}
               </Link>
@@ -543,11 +507,11 @@ export default async function OwnerReportPage({
         empty="No leads match the selected filters."
       >
         {report.leads.slice(0, 50).map((lead) => (
-          <TableRow key={lead.id} className="border-[#F0EDE6]">
+          <TableRow key={lead.id} className="border-[#E9EEFC]">
             <TableCell>
               <Link
                 href={`/dashboard/calls/${lead.id}`}
-                className="text-xs font-semibold text-neutral-900 hover:underline"
+                className="text-xs font-semibold text-foreground hover:underline"
               >
                 {lead.name || "Unnamed lead"}
               </Link>
@@ -604,7 +568,7 @@ function FilterSelect({
       <select
         name={name}
         defaultValue={selected ?? ""}
-        className="mt-1 h-9 w-full rounded-lg border border-[#D8D5CD] bg-white px-2 text-xs text-neutral-900"
+        className="mt-1 h-9 w-full rounded-lg border border-[#C7D1EE] bg-white px-2 text-xs text-foreground"
       >
         <option value="">{all}</option>
         {options.map((option) => (
@@ -660,15 +624,15 @@ function ReportTable({
     ? children.length > 0
     : Boolean(children);
   return (
-    <section className="overflow-hidden rounded-2xl border border-[#E2DFD8] bg-white shadow-2xs">
+    <section className="overflow-hidden rounded-2xl border border-[#DCE3F5] bg-white shadow-2xs">
       <div className="p-5 pb-3">
-        <h2 className="text-sm font-bold text-neutral-900">{title}</h2>
+        <h2 className="text-sm font-bold text-foreground">{title}</h2>
         <p className="mt-0.5 text-[11px] text-neutral-500">{subtitle}</p>
       </div>
       <div className="overflow-x-auto">
         <Table>
           <TableHeader>
-            <TableRow className="border-[#ECE9E2] bg-[#FAF8F5] hover:bg-[#FAF8F5]">
+            <TableRow className="border-[#E5EBFA] bg-[#F5F8FF] hover:bg-[#F5F8FF]">
               {headers.map((header, index) => (
                 <TableHead
                   key={header}

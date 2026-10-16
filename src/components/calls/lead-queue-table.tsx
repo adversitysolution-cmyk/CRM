@@ -40,7 +40,7 @@ export function LeadQueueTable({
 }) {
   if (leads.length === 0) {
     return (
-      <div className="rounded-2xl border border-[#E2DFD8] bg-white p-8 text-center">
+      <div className="rounded-2xl border border-[#DCE3F5] bg-white p-8 text-center">
         <p className="text-sm text-neutral-500">{emptyText}</p>
       </div>
     )
@@ -49,7 +49,7 @@ export function LeadQueueTable({
   const now = new Date()
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#E2DFD8] bg-white shadow-2xs">
+    <div className="overflow-hidden rounded-2xl border border-[#DCE3F5] bg-white shadow-2xs">
       <Table>
         <TableHeader>
           <TableRow>
@@ -98,7 +98,7 @@ export function LeadQueueTable({
                 <TableCell>
                   <Link
                     href={`/dashboard/calls/${lead.id}`}
-                    className="inline-flex h-8 items-center rounded-lg border border-[#D8D5CD] bg-white px-3 text-[11px] font-semibold text-neutral-800 hover:bg-[#F2EFE9] transition-colors"
+                    className="inline-flex h-8 items-center rounded-lg border border-[#C7D1EE] bg-white px-3 text-[11px] font-semibold text-neutral-800 hover:bg-[#E9EFFF] transition-colors"
                   >
                     Open
                   </Link>

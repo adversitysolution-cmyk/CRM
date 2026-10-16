@@ -8,6 +8,7 @@ import { moveLeadStage, StageMoveError } from "@/lib/move-lead-stage"
 import { dispatchStageEntryAutomations } from "@/lib/automation-dispatch"
 import { planAllows, PLAN_LABEL, minimumPlanFor, type StageFeature } from "@/lib/plan"
 import type { ActionResult } from "@/actions/auth"
+import { findBuiltInTemplate, templateStagesSchema, type TemplateStage } from "@/lib/pipeline-templates"
 
 /**
  * "Configure" is its own permission axis from "Move" (PipelineStageRole)
@@ -26,21 +27,49 @@ const createPipelineSchema = z.object({
 
 export type CreatePipelineResult = ActionResult<{ id: string }>
 
+/** The stages for a new pipeline: a built-in template, one this workspace saved, or null for a blank start. */
+async function resolveTemplateStages(organizationId: string, templateId: string): Promise<TemplateStage[] | null | "missing"> {
+  if (!templateId || templateId === "blank") return null
+  if (templateId.startsWith("builtin:")) return findBuiltInTemplate(templateId)?.stages ?? "missing"
+  if (templateId.startsWith("custom:")) {
+    const saved = await prisma.pipelineTemplate.findFirst({ where: { id: templateId.slice("custom:".length), organizationId }, select: { stages: true } })
+    const parsed = saved ? templateStagesSchema.safeParse(saved.stages) : null
+    return parsed?.success ? parsed.data : "missing"
+  }
+  return "missing"
+}
+
 export async function createPipeline(_prev: unknown, formData: FormData): Promise<CreatePipelineResult> {
   const { organization, membership } = await requireOrg()
   requirePipelineManager(membership.role)
 
   const parsed = createPipelineSchema.safeParse({ name: formData.get("name") })
   if (!parsed.success) return { ok: false, fieldErrors: parsed.error.flatten().fieldErrors }
+  const templateId = typeof formData.get("templateId") === "string" ? String(formData.get("templateId")) : "blank"
+  const templateStages = await resolveTemplateStages(organization.id, templateId)
+  if (templateStages === "missing") return { ok: false, message: "That template is no longer available. Choose another" }
 
   const pipeline = await prisma.$transaction(async (tx) => {
     const pipeline = await tx.pipeline.create({
       data: { organizationId: organization.id, name: parsed.data.name },
     })
-    // Never a blank pipeline: seed one entry stage so a lead has somewhere to land.
-    await tx.pipelineStage.create({
-      data: { pipelineId: pipeline.id, name: "New", position: 0, isEntryStage: true, handlerType: "TELECALLER" },
-    })
+    if (templateStages) {
+      // Open stages are worked by a telecaller; won and lost stages keep whoever had the lead.
+      for (const [position, item] of templateStages.entries()) {
+        await tx.pipelineStage.create({
+          data: {
+            pipelineId: pipeline.id, name: item.name, color: item.color, position,
+            isEntryStage: position === 0, isWonStage: item.kind === "WON", isLostStage: item.kind === "LOST",
+            handlerType: item.kind === "OPEN" ? "TELECALLER" : "KEEP_CURRENT",
+          },
+        })
+      }
+    } else {
+      // Never a blank pipeline: seed one entry stage so a lead has somewhere to land.
+      await tx.pipelineStage.create({
+        data: { pipelineId: pipeline.id, name: "New", position: 0, isEntryStage: true, handlerType: "TELECALLER" },
+      })
+    }
     return pipeline
   })
 

@@ -146,3 +146,17 @@ export async function getKanbanBoard(organizationId: string, pipelineId: string)
     }),
   }
 }
+
+/** Pipelines with their stages in order, for choosing where to add leads. */
+export async function listPipelinesWithStages(organizationId: string) {
+  const pipelines = await prisma.pipeline.findMany({
+    where: { organizationId },
+    orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+    select: {
+      id: true,
+      name: true,
+      stages: { orderBy: { position: "asc" }, select: { id: true, name: true, isEntryStage: true } },
+    },
+  })
+  return pipelines
+}

@@ -2,7 +2,7 @@ import { PhoneCall, MessageCircle, Mail, Clock, StickyNote, ArrowRightLeft, Vide
 import { StageBadge } from "@/components/calls/stage-badge"
 import { OUTCOME_LABEL } from "@/lib/lead-stage"
 import { formatINR } from "@/lib/currency"
-import { format } from "date-fns"
+import { formatDayShort, formatStamp } from "@/lib/timezone"
 
 type CallEntry = {
   kind: "call"
@@ -51,6 +51,7 @@ type MeetingEntry = {
   link: string | null
   status: "SCHEDULED" | "COMPLETED" | "CANCELLED"
   by: string
+  hostJoinHref: string | null
 }
 
 type PaymentEntry = {
@@ -73,7 +74,12 @@ export function ActivityTimeline({
   stageChanges = [],
   meetings = [],
   payments = [],
+  meetingHostId,
+  timezone = "UTC",
 }: {
+  meetingHostId?: string
+  /** The workspace's time zone, so every time on the lead page matches the clock the team works by. */
+  timezone?: string
   callLogs: {
     id: string
     createdAt: Date
@@ -112,6 +118,12 @@ export function ActivityTimeline({
     link: string | null
     status: "SCHEDULED" | "COMPLETED" | "CANCELLED"
     createdBy: { name: string }
+    booking?: {
+      id: string
+      hostId: string
+      status: "CONFIRMED" | "CANCELLED" | "COMPLETED"
+      locationType: "VIDEO" | "PHONE" | "IN_PERSON" | "EXTERNAL_LINK" | null
+    } | null
   }[]
   payments?: {
     id: string
@@ -176,6 +188,12 @@ export function ActivityTimeline({
         link: m.link,
         status: m.status,
         by: m.createdBy.name,
+        hostJoinHref:
+          m.booking?.status === "CONFIRMED" &&
+          m.booking.locationType === "VIDEO" &&
+          m.booking.hostId === meetingHostId
+            ? `/meet/host/${m.booking.id}`
+            : null,
       })
     ),
     ...payments.map(
@@ -201,19 +219,19 @@ export function ActivityTimeline({
       {entries.map((entry) => {
         if (entry.kind === "call") {
           return (
-            <div key={`call-${entry.id}`} className="rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-3.5">
+            <div key={`call-${entry.id}`} className="rounded-xl border border-[#E5EBFA] bg-[#F5F8FF] p-3.5">
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-xs font-bold text-neutral-900">
+                <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">
                   <PhoneCall className="size-3.5 text-neutral-500" />
                   {OUTCOME_LABEL[entry.outcome] ?? entry.outcome}
                 </span>
                 <span className="text-[11px] text-neutral-500 font-mono">
-                  {format(entry.createdAt, "MMM d, yyyy · h:mm a")}
+                  {formatStamp(entry.createdAt, timezone)}
                 </span>
               </div>
               <p className="mt-1 text-[11px] text-neutral-500">
                 by {entry.by} · moved to <StageBadge stage={entry.stageAfter} />
-                {entry.nextFollowUpAt && ` · follow up ${format(entry.nextFollowUpAt, "MMM d")}`}
+                {entry.nextFollowUpAt && ` · follow up ${formatDayShort(entry.nextFollowUpAt, timezone)}`}
               </p>
               {entry.notes && <p className="mt-2 text-xs text-neutral-700 leading-relaxed">{entry.notes}</p>}
             </div>
@@ -222,14 +240,14 @@ export function ActivityTimeline({
 
         if (entry.kind === "stageChange") {
           return (
-            <div key={`stage-${entry.id}`} className="rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-3.5">
+            <div key={`stage-${entry.id}`} className="rounded-xl border border-[#E5EBFA] bg-[#F5F8FF] p-3.5">
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-xs font-bold text-neutral-900">
+                <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">
                   <ArrowRightLeft className="size-3.5 text-violet-600" />
                   Stage changed
                 </span>
                 <span className="text-[11px] text-neutral-500 font-mono">
-                  {format(entry.createdAt, "MMM d, yyyy · h:mm a")}
+                  {formatStamp(entry.createdAt, timezone)}
                 </span>
               </div>
               <p className="mt-1 text-[11px] text-neutral-500">
@@ -242,14 +260,14 @@ export function ActivityTimeline({
 
         if (entry.kind === "meeting") {
           return (
-            <div key={`meeting-${entry.id}`} className="rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-3.5">
+            <div key={`meeting-${entry.id}`} className="rounded-xl border border-[#E5EBFA] bg-[#F5F8FF] p-3.5">
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-xs font-bold text-neutral-900">
+                <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">
                   <Video className="size-3.5 text-blue-600" />
-                  Meeting {format(entry.scheduledAt, "MMM d, yyyy · h:mm a")}
+                  Meeting {formatStamp(entry.scheduledAt, timezone)}
                 </span>
                 <span className="text-[11px] text-neutral-500 font-mono">
-                  {format(entry.createdAt, "MMM d, yyyy · h:mm a")}
+                  {formatStamp(entry.createdAt, timezone)}
                 </span>
               </div>
               <p className="mt-1 flex items-center gap-1.5 text-[11px] text-neutral-500">
@@ -280,6 +298,11 @@ export function ActivityTimeline({
                   {entry.link}
                 </a>
               )}
+              {entry.hostJoinHref && (
+                <a href={entry.hostJoinHref} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs font-semibold text-blue-700 underline underline-offset-2">
+                  Join video as host
+                </a>
+              )}
             </div>
           )
         }
@@ -288,12 +311,12 @@ export function ActivityTimeline({
           return (
             <div key={`payment-${entry.id}`} className="rounded-xl border border-emerald-100 bg-emerald-50/40 p-3.5">
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-xs font-bold text-neutral-900">
+                <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">
                   <Wallet className="size-3.5 text-emerald-600" />
                   Payment received — {formatINR(entry.amount)}
                 </span>
                 <span className="text-[11px] text-neutral-500 font-mono">
-                  {format(entry.createdAt, "MMM d, yyyy · h:mm a")}
+                  {formatStamp(entry.createdAt, timezone)}
                 </span>
               </div>
               <p className="mt-1 text-[11px] text-neutral-500">
@@ -308,12 +331,12 @@ export function ActivityTimeline({
           return (
             <div key={`note-${entry.id}`} className="rounded-xl border border-amber-100 bg-amber-50/50 p-3.5">
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-xs font-bold text-neutral-900">
+                <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">
                   <StickyNote className="size-3.5 text-amber-600" />
                   Note
                 </span>
                 <span className="text-[11px] text-neutral-500 font-mono">
-                  {format(entry.createdAt, "MMM d, yyyy · h:mm a")}
+                  {formatStamp(entry.createdAt, timezone)}
                 </span>
               </div>
               <p className="mt-1 text-[11px] text-neutral-500">by {entry.by}</p>
@@ -323,9 +346,9 @@ export function ActivityTimeline({
         }
 
         return (
-          <div key={`msg-${entry.id}`} className="rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-3.5">
+          <div key={`msg-${entry.id}`} className="rounded-xl border border-[#E5EBFA] bg-[#F5F8FF] p-3.5">
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-xs font-bold text-neutral-900">
+              <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">
                 {entry.channel === "WHATSAPP" ? (
                   <MessageCircle className="size-3.5 text-emerald-600" />
                 ) : (
@@ -335,7 +358,7 @@ export function ActivityTimeline({
                 {entry.subject ? `: ${entry.subject}` : ""}
               </span>
               <span className="text-[11px] text-neutral-500 font-mono">
-                {format(entry.createdAt, "MMM d, yyyy · h:mm a")}
+                {formatStamp(entry.createdAt, timezone)}
               </span>
             </div>
             <p className="mt-1 flex items-center gap-1.5 text-[11px] text-neutral-500">

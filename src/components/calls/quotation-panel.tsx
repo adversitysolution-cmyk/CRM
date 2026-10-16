@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { newId } from "@/lib/client-id"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { FileText, Plus, Trash2, Send, Download, Loader2, X, Handshake, CheckCircle2, XCircle } from "lucide-react"
@@ -59,13 +60,13 @@ export function QuotationPanel({
   if (!allowQuotation) return null
 
   return (
-    <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs space-y-4">
+    <div className="rounded-2xl border border-[#DCE3F5] bg-white p-6 shadow-2xs space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-base font-bold text-neutral-900">Quotations</h3>
+        <h3 className="text-base font-bold text-foreground">Quotations</h3>
         <Button
           size="sm"
           onClick={() => setCreateOpen(true)}
-          className="h-8 rounded-lg bg-neutral-900 text-white hover:bg-neutral-800 text-xs font-semibold"
+          className="h-8 rounded-lg bg-brand text-white hover:bg-brand-700 text-xs font-semibold"
         >
           <Plus className="size-3.5 mr-1" />
           New quotation
@@ -139,12 +140,12 @@ function QuotationRowItem({ quotation }: { quotation: QuotationRow }) {
   }
 
   return (
-    <div className="rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] px-3.5 py-2.5 space-y-2">
+    <div className="rounded-xl border border-[#E5EBFA] bg-[#F5F8FF] px-3.5 py-2.5 space-y-2">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <FileText className="size-3.5 shrink-0 text-neutral-500" />
           <div className="min-w-0">
-            <p className="text-xs font-bold text-neutral-900">
+            <p className="text-xs font-bold text-foreground">
               {quotation.number} · {formatINR(withTax)}
             </p>
             <button
@@ -165,7 +166,7 @@ function QuotationRowItem({ quotation }: { quotation: QuotationRow }) {
             href={`/api/quotations/${quotation.id}/pdf`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex size-7 items-center justify-center rounded-lg text-neutral-500 hover:bg-white hover:text-neutral-900"
+            className="inline-flex size-7 items-center justify-center rounded-lg text-neutral-500 hover:bg-white hover:text-foreground"
           >
             <Download className="size-3.5" />
           </a>
@@ -175,7 +176,7 @@ function QuotationRowItem({ quotation }: { quotation: QuotationRow }) {
               variant="ghost"
               disabled={pending}
               onClick={send}
-              className="size-7 rounded-lg text-neutral-500 hover:bg-white hover:text-neutral-900"
+              className="size-7 rounded-lg text-neutral-500 hover:bg-white hover:text-foreground"
             >
               {pending ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
             </Button>
@@ -236,7 +237,7 @@ function QuotationRowItem({ quotation }: { quotation: QuotationRow }) {
       )}
 
       {historyOpen && quotation.statusChanges.length > 0 && (
-        <div className="ml-5.5 space-y-1 border-l-2 border-[#E2DFD8] pl-3">
+        <div className="ml-5.5 space-y-1 border-l-2 border-[#DCE3F5] pl-3">
           {quotation.statusChanges.map((c) => (
             <p key={c.id} className="text-[10px] text-neutral-500">
               {STATUS_META[c.fromStatus].label} → {STATUS_META[c.toStatus].label} by {c.changedBy.name} ·{" "}
@@ -288,9 +289,9 @@ function DeclineQuotationDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-2xl border-[#E2DFD8] bg-white sm:max-w-sm">
+      <DialogContent className="rounded-2xl border-[#DCE3F5] bg-white sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle className="text-neutral-900">Mark quotation declined</DialogTitle>
+          <DialogTitle className="text-foreground">Mark quotation declined</DialogTitle>
           <DialogDescription className="text-neutral-600">
             A decline still needs a next step — pick when to follow up with this lead.
           </DialogDescription>
@@ -302,7 +303,7 @@ function DeclineQuotationDialog({
             value={followUpAt}
             onChange={(e) => setFollowUpAt(e.target.value)}
             disabled={pending}
-            className="h-9 rounded-lg border-[#D8D5CD] bg-white text-xs text-neutral-900"
+            className="h-9 rounded-lg border-[#C7D1EE] bg-white text-xs text-foreground"
           />
         </div>
         <DialogFooter>
@@ -310,7 +311,7 @@ function DeclineQuotationDialog({
             type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
-            className="rounded-xl border-[#D8D5CD] bg-white text-neutral-700 hover:bg-[#F4F1EA] text-xs font-semibold"
+            className="rounded-xl border-[#C7D1EE] bg-white text-neutral-700 hover:bg-[#ECF1FF] text-xs font-semibold"
           >
             Cancel
           </Button>
@@ -336,7 +337,7 @@ function CreateQuotationDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  const [lines, setLines] = React.useState<QuotationLineRow[]>([{ id: crypto.randomUUID(), description: "", quantity: 1, unitPrice: "" }])
+  const [lines, setLines] = React.useState<QuotationLineRow[]>([{ id: newId(), description: "", quantity: 1, unitPrice: "" }])
   const [taxRate, setTaxRate] = React.useState("")
   const [discount, setDiscount] = React.useState("")
   const [notes, setNotes] = React.useState("")
@@ -351,7 +352,7 @@ function CreateQuotationDialog({
   const total = afterDiscount + afterDiscount * (taxRateNum / 100)
 
   function addLine() {
-    setLines((prev) => [...prev, { id: crypto.randomUUID(), description: "", quantity: 1, unitPrice: "" }])
+    setLines((prev) => [...prev, { id: newId(), description: "", quantity: 1, unitPrice: "" }])
   }
   function removeLine(id: string) {
     setLines((prev) => (prev.length > 1 ? prev.filter((l) => l.id !== id) : prev))
@@ -377,7 +378,7 @@ function CreateQuotationDialog({
       if (result.ok) {
         toast.success("Quotation created")
         onOpenChange(false)
-        setLines([{ id: crypto.randomUUID(), description: "", quantity: 1, unitPrice: "" }])
+        setLines([{ id: newId(), description: "", quantity: 1, unitPrice: "" }])
         setTaxRate("")
         setDiscount("")
         setNotes("")
@@ -390,9 +391,9 @@ function CreateQuotationDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-2xl border-[#E2DFD8] bg-white sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+      <DialogContent className="rounded-2xl border-[#DCE3F5] bg-white sm:max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-neutral-900">New quotation</DialogTitle>
+          <DialogTitle className="text-foreground">New quotation</DialogTitle>
           <DialogDescription className="text-neutral-600">Add line items, then send it as a PDF by email.</DialogDescription>
         </DialogHeader>
 
@@ -404,7 +405,7 @@ function CreateQuotationDialog({
                 onChange={(e) => updateLine(line.id, { description: e.target.value })}
                 placeholder="Description"
                 disabled={pending}
-                className="h-9 flex-1 rounded-lg border-[#D8D5CD] bg-white text-xs text-neutral-900"
+                className="h-9 flex-1 rounded-lg border-[#C7D1EE] bg-white text-xs text-foreground"
               />
               <Input
                 type="number"
@@ -413,7 +414,7 @@ function CreateQuotationDialog({
                 onChange={(e) => updateLine(line.id, { quantity: Number(e.target.value) || 1 })}
                 placeholder="Qty"
                 disabled={pending}
-                className="h-9 w-16 rounded-lg border-[#D8D5CD] bg-white text-xs text-neutral-900"
+                className="h-9 w-16 rounded-lg border-[#C7D1EE] bg-white text-xs text-foreground"
               />
               <Input
                 type="number"
@@ -422,7 +423,7 @@ function CreateQuotationDialog({
                 onChange={(e) => updateLine(line.id, { unitPrice: e.target.value })}
                 placeholder="Unit price"
                 disabled={pending}
-                className="h-9 w-28 rounded-lg border-[#D8D5CD] bg-white text-xs text-neutral-900"
+                className="h-9 w-28 rounded-lg border-[#C7D1EE] bg-white text-xs text-foreground"
               />
               <Button
                 size="icon"
@@ -440,7 +441,7 @@ function CreateQuotationDialog({
             variant="outline"
             onClick={addLine}
             disabled={pending}
-            className="h-8 rounded-lg border-[#D8D5CD] bg-white text-[11px] font-semibold"
+            className="h-8 rounded-lg border-[#C7D1EE] bg-white text-[11px] font-semibold"
           >
             <Plus className="size-3 mr-1" />
             Add line
@@ -458,7 +459,7 @@ function CreateQuotationDialog({
               onChange={(e) => setTaxRate(e.target.value)}
               placeholder="0"
               disabled={pending}
-              className="h-9 rounded-lg border-[#D8D5CD] bg-white text-xs text-neutral-900"
+              className="h-9 rounded-lg border-[#C7D1EE] bg-white text-xs text-foreground"
             />
           </div>
           <div className="space-y-1">
@@ -470,7 +471,7 @@ function CreateQuotationDialog({
               onChange={(e) => setDiscount(e.target.value)}
               placeholder="0"
               disabled={pending}
-              className="h-9 rounded-lg border-[#D8D5CD] bg-white text-xs text-neutral-900"
+              className="h-9 rounded-lg border-[#C7D1EE] bg-white text-xs text-foreground"
             />
           </div>
         </div>
@@ -480,10 +481,10 @@ function CreateQuotationDialog({
           onChange={(e) => setNotes(e.target.value)}
           placeholder="Notes (optional)"
           disabled={pending}
-          className="min-h-16 rounded-lg border-[#D8D5CD] bg-white text-xs text-neutral-900"
+          className="min-h-16 rounded-lg border-[#C7D1EE] bg-white text-xs text-foreground"
         />
 
-        <div className="rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-3 text-xs space-y-1">
+        <div className="rounded-xl border border-[#E5EBFA] bg-[#F5F8FF] p-3 text-xs space-y-1">
           <div className="flex justify-between text-neutral-600">
             <span>Subtotal</span>
             <span>{formatINR(subtotal)}</span>
@@ -500,7 +501,7 @@ function CreateQuotationDialog({
               <span>{formatINR(afterDiscount * (taxRateNum / 100))}</span>
             </div>
           )}
-          <div className="flex justify-between font-bold text-neutral-900 pt-1 border-t border-[#E2DFD8]">
+          <div className="flex justify-between font-bold text-foreground pt-1 border-t border-[#DCE3F5]">
             <span>Total</span>
             <span>{formatINR(total)}</span>
           </div>
@@ -511,14 +512,14 @@ function CreateQuotationDialog({
             type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
-            className="rounded-xl border-[#D8D5CD] bg-white text-neutral-700 hover:bg-[#F4F1EA] text-xs font-semibold"
+            className="rounded-xl border-[#C7D1EE] bg-white text-neutral-700 hover:bg-[#ECF1FF] text-xs font-semibold"
           >
             Cancel
           </Button>
           <Button
             onClick={submit}
             disabled={pending}
-            className="rounded-xl bg-neutral-900 text-white hover:bg-neutral-800 text-xs font-semibold"
+            className="rounded-xl bg-brand text-white hover:bg-brand-700 text-xs font-semibold"
           >
             {pending ? <Loader2 className="size-4 animate-spin" /> : "Create quotation"}
           </Button>

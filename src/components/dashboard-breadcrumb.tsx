@@ -17,9 +17,32 @@ const LABELS: Record<string, string> = {
   new: "New",
   "api-keys": "API keys",
   settings: "Settings",
+  reach: "Reach",
+  statistics: "Statistics",
+  campaigns: "Campaigns",
+  journeys: "Journeys",
+  forms: "Forms",
+  pipelines: "Pipelines",
+  board: "Board",
+  customers: "Customers",
+  operations: "Operations",
+  reports: "Reports",
+  calls: "Calls",
+  conversations: "Conversations",
+  meetings: "Meetings",
+  calendar: "Calendar",
+  availability: "Availability",
+  planned: "Planned",
+  billing: "Billing",
+  telecallers: "Telecallers",
+  activity: "Activity",
 }
 
-export function DashboardBreadcrumb() {
+/** Record ids (cuid / uuid) are never shown to people. */
+const looksLikeId = (segment: string) => /^c[a-z0-9]{20,}$/.test(segment) || /^[0-9a-f-]{32,}$/i.test(segment)
+const titleCase = (segment: string) => segment.charAt(0).toUpperCase() + segment.slice(1).replace(/-/g, " ")
+
+export function DashboardBreadcrumb({ productsLabel = "Products" }: { productsLabel?: string }) {
   const pathname = usePathname()
   const segments = pathname.split("/").filter(Boolean)
 
@@ -29,7 +52,7 @@ export function DashboardBreadcrumb() {
         {segments.map((segment, i) => {
           const href = "/" + segments.slice(0, i + 1).join("/")
           const isLast = i === segments.length - 1
-          const label = LABELS[segment] ?? segment
+          const label = (segment === "products" ? productsLabel : LABELS[segment]) ?? (looksLikeId(segment) ? "Details" : titleCase(segment))
           return (
             <div key={href} className="flex items-center gap-1.5">
               <BreadcrumbItem>

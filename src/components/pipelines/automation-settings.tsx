@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { copyText } from "@/lib/copy-text"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { Mail, MessageCircle, Webhook as WebhookIcon, Trash2, Copy, Check, Loader2, Plus } from "lucide-react"
@@ -49,7 +50,7 @@ export function AutomationSettings({
   const whatsappRule = automationRules.find((r) => r.actionType === "SEND_WHATSAPP") ?? null
 
   return (
-    <div className="space-y-3 border-t border-[#ECE9E2] pt-3">
+    <div className="space-y-3 border-t border-[#E5EBFA] pt-3">
       <p className="text-xs font-semibold text-neutral-700">Automation on stage entry</p>
       {allowEmail && <RuleRow stageId={stageId} actionType="SEND_EMAIL" rule={emailRule} />}
       {allowWhatsApp && <RuleRow stageId={stageId} actionType="SEND_WHATSAPP" rule={whatsappRule} />}
@@ -87,7 +88,7 @@ function RuleRow({
   }
 
   return (
-    <div className="space-y-1.5 rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-3">
+    <div className="space-y-1.5 rounded-xl border border-[#E5EBFA] bg-[#F5F8FF] p-3">
       <div className="flex items-center justify-between">
         <span className="flex items-center gap-1.5 text-[11px] font-semibold text-neutral-700">
           {isEmail ? <Mail className="size-3.5 text-blue-600" /> : <MessageCircle className="size-3.5 text-emerald-600" />}
@@ -103,7 +104,7 @@ function RuleRow({
               onChange={(e) => setSubject(e.target.value)}
               placeholder="Subject"
               disabled={pending}
-              className="h-8 rounded-lg border-[#D8D5CD] bg-white text-xs text-neutral-900"
+              className="h-8 rounded-lg border-[#C7D1EE] bg-white text-xs text-foreground"
             />
           )}
           <Textarea
@@ -111,13 +112,13 @@ function RuleRow({
             onChange={(e) => setBody(e.target.value)}
             placeholder="Message body"
             disabled={pending}
-            className="min-h-14 rounded-lg border-[#D8D5CD] bg-white text-xs text-neutral-900"
+            className="min-h-14 rounded-lg border-[#C7D1EE] bg-white text-xs text-foreground"
           />
           <Button
             size="sm"
             onClick={save}
             disabled={pending || !body.trim()}
-            className="h-7 rounded-lg bg-neutral-900 text-white hover:bg-neutral-800 text-[11px] font-semibold"
+            className="h-7 rounded-lg bg-brand text-white hover:bg-brand-700 text-[11px] font-semibold"
           >
             {pending ? <Loader2 className="size-3 animate-spin" /> : "Save"}
           </Button>
@@ -179,7 +180,7 @@ function WebhookSection({
   }
 
   return (
-    <div className="space-y-1.5 rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-3">
+    <div className="space-y-1.5 rounded-xl border border-[#E5EBFA] bg-[#F5F8FF] p-3">
       <div className="flex items-center justify-between">
         <span className="flex items-center gap-1.5 text-[11px] font-semibold text-neutral-700">
           <WebhookIcon className="size-3.5 text-violet-600" />
@@ -189,7 +190,7 @@ function WebhookSection({
           size="sm"
           variant="outline"
           onClick={() => setAddOpen(true)}
-          className="h-7 rounded-lg border-[#D8D5CD] bg-white text-[11px] font-semibold"
+          className="h-7 rounded-lg border-[#C7D1EE] bg-white text-[11px] font-semibold"
         >
           <Plus className="size-3 mr-1" />
           Add
@@ -207,7 +208,7 @@ function WebhookSection({
       {webhooks.length > 0 && (
         <div className="space-y-1.5 pt-1">
           {webhooks.map((w) => (
-            <div key={w.id} className="flex items-center justify-between gap-2 rounded-lg border border-[#ECE9E2] bg-white px-2.5 py-1.5">
+            <div key={w.id} className="flex items-center justify-between gap-2 rounded-lg border border-[#E5EBFA] bg-white px-2.5 py-1.5">
               <span className="min-w-0 truncate font-mono text-[10px] text-neutral-600">{w.url}</span>
               <div className="flex shrink-0 items-center gap-1.5">
                 <Switch size="sm" checked={w.active} disabled={pending} onCheckedChange={(v) => toggle(w.id, v)} />
@@ -227,9 +228,9 @@ function WebhookSection({
       )}
 
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent className="rounded-2xl border-[#E2DFD8] bg-white sm:max-w-md">
+        <DialogContent className="rounded-2xl border-[#DCE3F5] bg-white sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-neutral-900">Add webhook</DialogTitle>
+            <DialogTitle className="text-foreground">Add webhook</DialogTitle>
             <DialogDescription className="text-neutral-600">
               We&apos;ll POST a signed JSON payload here every time a lead enters this stage.
             </DialogDescription>
@@ -239,12 +240,12 @@ function WebhookSection({
             onChange={(e) => setUrl(e.target.value)}
             placeholder="https://example.com/webhooks/leadhub"
             disabled={pending}
-            className="h-10 rounded-xl border-[#D8D5CD] bg-white text-sm text-neutral-900"
+            className="h-10 rounded-xl border-[#C7D1EE] bg-white text-sm text-foreground"
           />
           <Button
             onClick={submit}
             disabled={pending || !url.trim()}
-            className="rounded-xl bg-neutral-900 text-white hover:bg-neutral-800 text-xs font-semibold"
+            className="rounded-xl bg-brand text-white hover:bg-brand-700 text-xs font-semibold"
           >
             {pending ? <Loader2 className="size-4 animate-spin" /> : "Create webhook"}
           </Button>
@@ -252,24 +253,24 @@ function WebhookSection({
       </Dialog>
 
       <Dialog open={newSecret !== null} onOpenChange={(open) => !open && setNewSecret(null)}>
-        <DialogContent className="rounded-2xl border-[#E2DFD8] bg-white sm:max-w-md">
+        <DialogContent className="rounded-2xl border-[#DCE3F5] bg-white sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-neutral-900">Webhook created</DialogTitle>
+            <DialogTitle className="text-foreground">Webhook created</DialogTitle>
             <DialogDescription className="text-neutral-600">
               Copy this signing secret now — it won&apos;t be shown again. Verify the{" "}
               <code className="text-[11px]">X-LeadHub-Signature</code> header against it on your end.
             </DialogDescription>
           </DialogHeader>
-          <div className="flex items-center gap-2 rounded-xl border border-[#D8D5CD] bg-[#FAF8F5] px-3 py-2">
-            <code className="min-w-0 flex-1 truncate text-xs text-neutral-900">{newSecret}</code>
+          <div className="flex items-center gap-2 rounded-xl border border-[#C7D1EE] bg-[#F5F8FF] px-3 py-2">
+            <code className="min-w-0 flex-1 truncate text-xs text-foreground">{newSecret}</code>
             <Button
               size="icon"
               variant="ghost"
-              onClick={() => {
-                if (newSecret) navigator.clipboard.writeText(newSecret)
+              onClick={async () => {
+                if (newSecret && !(await copyText(newSecret))) return
                 setCopied(true)
               }}
-              className="size-7 shrink-0 rounded-lg text-neutral-500 hover:text-neutral-900"
+              className="size-7 shrink-0 rounded-lg text-neutral-500 hover:text-foreground"
             >
               {copied ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
             </Button>

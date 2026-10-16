@@ -5,15 +5,17 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
 import { NavigationProgress } from "@/components/navigation-progress"
 import { Suspense } from "react"
+import { SITE, siteUrl } from "@/lib/site"
 import "./globals.css"
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
+  applicationName: SITE.name,
   title: {
     default: "LeadHub CRM — Every lead, one place",
     template: "%s · LeadHub CRM",
   },
-  description:
-    "LeadHub is a multi-tenant lead-collection CRM. Connect Meta, Google Forms, Microsoft Forms, Google Ads or any website form, and every lead lands in one place — searchable, exportable to Excel, and available through a simple API.",
+  description: SITE.description,
 }
 
 export default function RootLayout({

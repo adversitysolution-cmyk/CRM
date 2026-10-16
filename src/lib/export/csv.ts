@@ -1,3 +1,4 @@
+import type { CustomFieldDef } from "@/lib/custom-fields"
 import type { LeadForExport } from "@/lib/export/columns"
 import { buildExportColumns, leadRowValues } from "@/lib/export/columns"
 
@@ -17,15 +18,17 @@ function csvEscapeCell(value: string, isPhoneColumn: boolean): string {
 export function buildLeadsCsv({
   organization,
   leads,
+  fields = [],
 }: {
   organization: { timezone: string }
   leads: LeadForExport[]
+  fields?: CustomFieldDef[]
 }): string {
-  const columns = buildExportColumns(leads)
+  const columns = buildExportColumns(leads, fields)
   const headerRow = columns.map((c) => csvEscapeCell(c.header, false)).join(",")
 
   const rows = leads.map((lead) => {
-    const values = leadRowValues(lead, columns, organization.timezone)
+    const values = leadRowValues(lead, columns, organization.timezone, fields)
     return columns
       .map((col, i) => csvEscapeCell(values[i], col.key === "phone"))
       .join(",")

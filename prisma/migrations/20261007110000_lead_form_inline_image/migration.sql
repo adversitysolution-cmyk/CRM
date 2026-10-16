@@ -1,0 +1,1 @@
+ALTER TYPE "LeadFormAssetKind" ADD VALUE 'INLINE';

@@ -30,13 +30,13 @@ export function QuickNoteForm({ leadId }: { leadId: string }) {
         value={body}
         onChange={(e) => setBody(e.target.value)}
         placeholder="Quick note — no call needed, e.g. 'spoke to their assistant, call back after 3pm'"
-        className="min-h-10 rounded-xl border-[#D8D5CD] bg-white text-xs text-neutral-900 resize-none"
+        className="min-h-10 rounded-xl border-[#C7D1EE] bg-white text-xs text-foreground resize-none"
       />
       <Button
         type="submit"
         disabled={pending || !body.trim()}
         size="sm"
-        className="h-10 shrink-0 rounded-xl bg-neutral-900 text-white hover:bg-neutral-800 text-xs font-semibold"
+        className="h-10 shrink-0 rounded-xl bg-brand text-white hover:bg-brand-700 text-xs font-semibold"
       >
         {pending ? <Loader2 className="size-3.5 animate-spin" /> : <StickyNote className="size-3.5" />}
         Add

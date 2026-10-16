@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import {
   CalendarDays,
@@ -11,6 +12,8 @@ import { prisma } from "@/lib/db";
 import { formatINR } from "@/lib/currency";
 import { reportSubscriptionPayment } from "@/actions/billing";
 import { Button } from "@/components/ui/button";
+
+export const metadata: Metadata = { title: "Plan & billing" };
 export default async function BillingPage() {
   const { organization, membership } = await requireOrg();
   if (membership.role !== "OWNER") redirect("/dashboard");
@@ -68,14 +71,14 @@ export default async function BillingPage() {
           }
         />
       </div>
-      <div className="overflow-hidden rounded-2xl border border-[#E2DFD8] bg-white">
+      <div className="overflow-hidden rounded-2xl border border-[#DCE3F5] bg-white">
         <div className="p-5">
           <h2 className="text-sm font-bold">Invoices and renewals</h2>
         </div>
         {invoices.map((i) => (
           <div
             key={i.id}
-            className="grid gap-3 border-t border-[#ECE9E2] p-5 sm:grid-cols-4 sm:items-center"
+            className="grid gap-3 border-t border-[#E5EBFA] p-5 sm:grid-cols-4 sm:items-center"
           >
             <div>
               <p className="text-xs font-bold">{i.number}</p>
@@ -96,12 +99,12 @@ export default async function BillingPage() {
                   name="reference"
                   required
                   placeholder="Payment reference"
-                  className="h-9 min-w-0 rounded-lg border px-2 text-xs text-neutral-900"
+                  className="h-9 min-w-0 rounded-lg border px-2 text-xs text-foreground"
                 />
                 <Button
                   type="submit"
                   pendingText="Reporting…"
-                  className="h-9 rounded-lg bg-neutral-900 px-3 text-xs font-semibold text-white hover:bg-neutral-800"
+                  className="h-9 rounded-lg bg-brand px-3 text-xs font-semibold text-white hover:bg-brand-700"
                 >
                   Report paid
                 </Button>
@@ -133,7 +136,7 @@ function Card({
   note?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-[#E2DFD8] bg-white p-5">
+    <div className="rounded-2xl border border-[#DCE3F5] bg-white p-5">
       <Icon className="size-4 text-neutral-500" />
       <p className="mt-3 text-xs text-neutral-500">{label}</p>
       <p className="mt-1 text-xl font-extrabold">{value}</p>

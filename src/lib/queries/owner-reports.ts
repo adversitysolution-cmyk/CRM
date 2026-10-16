@@ -10,7 +10,6 @@ export type OwnerReportFilters = {
   to?: string | null;
   pipeline?: string | null;
   source?: string | null;
-  campaign?: string | null;
   team?: string | null;
   member?: string | null;
   outcome?: "open" | "won" | "lost" | null;
@@ -79,7 +78,6 @@ function buildWhere(
   if (range.gte || range.lt) where.receivedAt = range;
   if (filters.pipeline) where.pipelineId = filters.pipeline;
   if (filters.source) where.sourceId = filters.source;
-  if (filters.campaign) where.campaignId = filters.campaign;
   if (filters.member) {
     conditions.push({
       OR: [
@@ -124,7 +122,7 @@ export async function getOwnerReport(
 ) {
   const where = buildWhere(organizationId, timeZone, filters);
   const activityRange = resolveDateRange(filters.from, filters.to, timeZone);
-  const [leads, pipelines, sources, campaigns, memberships, teams, activityCalls, activityMoves] =
+  const [leads, pipelines, sources, memberships, teams, activityCalls, activityMoves, failedAutomations] =
     await Promise.all([
       prisma.lead.findMany({
         relationLoadStrategy: "join",
@@ -144,7 +142,6 @@ export async function getOwnerReport(
             },
           },
           source: { select: { id: true, name: true } },
-          campaign: { select: { id: true, name: true } },
           assignedTo: { select: { id: true, name: true } },
           callLogs: {
             select: { calledById: true, outcome: true, createdAt: true },
@@ -203,11 +200,6 @@ export async function getOwnerReport(
         select: { id: true, name: true },
         orderBy: { name: "asc" },
       }),
-      prisma.campaign.findMany({
-        where: { organizationId },
-        select: { id: true, name: true },
-        orderBy: { name: "asc" },
-      }),
       prisma.membership.findMany({
         relationLoadStrategy: "join",
         where: { organizationId, role: { in: ["TELECALLER", "MEMBER"] } },
@@ -238,11 +230,10 @@ export async function getOwnerReport(
           lead: { select: { id: true, pipelineId: true, value: true } },
         },
       }),
+      prisma.automationDispatchLog.count({
+        where: { organizationId, status: "FAILED", lead: { is: where } },
+      }),
     ]);
-
-  const failedAutomations = await prisma.automationDispatchLog.count({
-    where: { organizationId, status: "FAILED", lead: { is: where } },
-  });
 
   const now = new Date();
   const won = leads.filter(isWon);
@@ -380,34 +371,6 @@ export async function getOwnerReport(
         openValue: totalValue(sourceOpen),
         wonValue: totalValue(sourceWon),
         averageResponseMinutes: round(average(responses)),
-      };
-    })
-    .sort((a, b) => b.leads - a.leads);
-
-  const campaignMap = new Map<string, typeof leads>();
-  for (const lead of leads) {
-    const key = lead.campaign?.name ?? "No campaign";
-    campaignMap.set(key, [...(campaignMap.get(key) ?? []), lead]);
-  }
-  const campaignPerformance = [...campaignMap.entries()]
-    .map(([name, items]) => {
-      const campaignWon = items.filter(isWon);
-      const campaignLost = items.filter(isLost);
-      const campaignOpen = items.filter(
-        (lead) => !isWon(lead) && !isLost(lead),
-      );
-      const campaignClosed = campaignWon.length + campaignLost.length;
-      return {
-        name,
-        leads: items.length,
-        open: campaignOpen.length,
-        won: campaignWon.length,
-        lost: campaignLost.length,
-        winRate: campaignClosed
-          ? round((campaignWon.length / campaignClosed) * 100)
-          : 0,
-        openValue: totalValue(campaignOpen),
-        wonValue: totalValue(campaignWon),
       };
     })
     .sort((a, b) => b.leads - a.leads);
@@ -581,7 +544,6 @@ export async function getOwnerReport(
     options: {
       pipelines: pipelines.map(({ id, name }) => ({ id, name })),
       sources,
-      campaigns,
       teams,
       members: memberships.map((membership) => ({
         id: membership.user.id,
@@ -606,7 +568,6 @@ export async function getOwnerReport(
     trend: [...trendMap.values()].sort((a, b) => a.date.localeCompare(b.date)),
     stageMetrics,
     sourcePerformance,
-    campaignPerformance,
     teamPerformance,
     memberPerformance,
     attention: {
@@ -631,7 +592,6 @@ export async function getOwnerReport(
       email: lead.email,
       phone: lead.phone,
       sourceName: lead.source?.name ?? lead.sourceName,
-      campaignName: lead.campaign?.name ?? null,
       pipelineName: lead.pipeline?.name ?? null,
       stageName: lead.pipelineStage?.name ?? lead.stage,
       outcome: isWon(lead) ? "Won" : isLost(lead) ? "Lost" : "Open",

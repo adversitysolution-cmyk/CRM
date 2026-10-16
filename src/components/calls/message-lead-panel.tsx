@@ -60,8 +60,8 @@ export function MessageLeadPanel({
   }
 
   return (
-    <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
-      <h3 className="text-base font-bold text-neutral-900 mb-4">Message lead</h3>
+    <div className="rounded-2xl border border-[#DCE3F5] bg-white p-6 shadow-2xs">
+      <h3 className="text-base font-bold text-foreground mb-4">Message lead</h3>
       {tabs.length === 0 ? (
         <p className="text-xs text-neutral-500">Messaging isn&apos;t enabled for this lead&apos;s current stage.</p>
       ) : (
@@ -97,11 +97,11 @@ function MessageHistoryList({ history }: { history: MessageHistoryItem[] }) {
   }
   const ordered = [...history].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
   return (
-    <div className="max-h-56 space-y-2 overflow-y-auto rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-3">
+    <div className="max-h-56 space-y-2 overflow-y-auto rounded-xl border border-[#E5EBFA] bg-[#F5F8FF] p-3">
       {ordered.map((m) => {
         const status = STATUS_LABEL[m.status]
         return (
-          <div key={m.id} className="rounded-lg border border-[#ECE9E2] bg-white p-2.5">
+          <div key={m.id} className="rounded-lg border border-[#E5EBFA] bg-white p-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-semibold text-neutral-800">{m.sentBy.name}</span>
               <div className="flex items-center gap-1.5 shrink-0">
@@ -109,7 +109,7 @@ function MessageHistoryList({ history }: { history: MessageHistoryItem[] }) {
                 <span className="text-[10px] font-mono text-neutral-400">{format(m.createdAt, "MMM d, h:mm a")}</span>
               </div>
             </div>
-            {m.subject && <p className="mt-1 text-xs font-semibold text-neutral-900">{m.subject}</p>}
+            {m.subject && <p className="mt-1 text-xs font-semibold text-foreground">{m.subject}</p>}
             <p className="mt-1 text-xs text-neutral-700 whitespace-pre-wrap">{m.body}</p>
           </div>
         )
@@ -147,7 +147,7 @@ function WhatsAppComposer({ leadId, hasPhone, history }: { leadId: string; hasPh
               }
             })
           }
-          className="h-7 rounded-lg border-[#D8D5CD] bg-white text-[11px] font-semibold hover:bg-[#F4F1EB]"
+          className="h-7 rounded-lg border-[#C7D1EE] bg-white text-[11px] font-semibold hover:bg-[#ECF1FF]"
         >
           {drafting ? <Loader2 className="size-3 animate-spin" /> : <Sparkles className="size-3" />}
           AI draft
@@ -157,7 +157,7 @@ function WhatsAppComposer({ leadId, hasPhone, history }: { leadId: string; hasPh
         value={body}
         onChange={(e) => setBody(e.target.value)}
         placeholder="Write a message or generate an AI draft…"
-        className="min-h-24 rounded-xl border-[#D8D5CD] bg-white text-xs text-neutral-900"
+        className="min-h-24 rounded-xl border-[#C7D1EE] bg-white text-xs text-foreground"
       />
       <Button
         type="button"
@@ -183,7 +183,7 @@ function WhatsAppComposer({ leadId, hasPhone, history }: { leadId: string; hasPh
             }
           })
         }
-        className="h-9 rounded-xl bg-neutral-900 text-white hover:bg-neutral-800 text-xs font-semibold w-full"
+        className="h-9 rounded-xl bg-brand text-white hover:bg-brand-700 text-xs font-semibold w-full"
       >
         {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-3.5" />}
         Send WhatsApp
@@ -225,7 +225,7 @@ function EmailComposer({ leadId, hasEmail, history }: { leadId: string; hasEmail
               }
             })
           }
-          className="h-7 rounded-lg border-[#D8D5CD] bg-white text-[11px] font-semibold hover:bg-[#F4F1EB]"
+          className="h-7 rounded-lg border-[#C7D1EE] bg-white text-[11px] font-semibold hover:bg-[#ECF1FF]"
         >
           {drafting ? <Loader2 className="size-3 animate-spin" /> : <Sparkles className="size-3" />}
           AI draft
@@ -235,13 +235,13 @@ function EmailComposer({ leadId, hasEmail, history }: { leadId: string; hasEmail
         value={subject}
         onChange={(e) => setSubject(e.target.value)}
         placeholder="Subject"
-        className="h-9 rounded-xl border-[#D8D5CD] bg-white text-xs text-neutral-900"
+        className="h-9 rounded-xl border-[#C7D1EE] bg-white text-xs text-foreground"
       />
       <Textarea
         value={body}
         onChange={(e) => setBody(e.target.value)}
         placeholder="Write an email or generate an AI draft…"
-        className="min-h-28 rounded-xl border-[#D8D5CD] bg-white text-xs text-neutral-900"
+        className="min-h-28 rounded-xl border-[#C7D1EE] bg-white text-xs text-foreground"
       />
       <Button
         type="button"
@@ -270,7 +270,7 @@ function EmailComposer({ leadId, hasEmail, history }: { leadId: string; hasEmail
             }
           })
         }
-        className="h-9 rounded-xl bg-neutral-900 text-white hover:bg-neutral-800 text-xs font-semibold w-full"
+        className="h-9 rounded-xl bg-brand text-white hover:bg-brand-700 text-xs font-semibold w-full"
       >
         {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-3.5" />}
         Send email

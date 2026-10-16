@@ -58,13 +58,13 @@ export function PaymentPanel({
   const total = payments.reduce((sum, p) => sum + p.amount, 0)
 
   return (
-    <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs space-y-4">
+    <div className="rounded-2xl border border-[#DCE3F5] bg-white p-6 shadow-2xs space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="text-base font-bold text-neutral-900">Payments</h3>
+        <h3 className="text-base font-bold text-foreground">Payments</h3>
         <Button
           size="sm"
           onClick={() => setOpen(true)}
-          className="h-8 rounded-lg bg-neutral-900 text-white hover:bg-neutral-800 text-xs font-semibold"
+          className="h-8 rounded-lg bg-brand text-white hover:bg-brand-700 text-xs font-semibold"
         >
           <Plus className="size-3.5 mr-1" />
           Record payment
@@ -76,11 +76,11 @@ export function PaymentPanel({
       ) : (
         <div className="space-y-2">
           {payments.map((p) => (
-            <div key={p.id} className="flex items-center justify-between gap-2 rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] px-3.5 py-2.5">
+            <div key={p.id} className="flex items-center justify-between gap-2 rounded-xl border border-[#E5EBFA] bg-[#F5F8FF] px-3.5 py-2.5">
               <div className="flex items-center gap-2 min-w-0">
                 <Wallet className="size-3.5 shrink-0 text-emerald-600" />
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-neutral-900">{formatINR(p.amount)}</p>
+                  <p className="text-xs font-bold text-foreground">{formatINR(p.amount)}</p>
                   <p className="text-[10px] text-neutral-500">
                     {p.method.replace(/_/g, " ").toLowerCase()} · {format(p.receivedAt, "MMM d, yyyy")}
                     {p.reference && ` · ref ${p.reference}`}
@@ -145,9 +145,9 @@ function RecordPaymentDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="rounded-2xl border-[#E2DFD8] bg-white sm:max-w-md">
+      <DialogContent className="rounded-2xl border-[#DCE3F5] bg-white sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-neutral-900">Record a payment</DialogTitle>
+          <DialogTitle className="text-foreground">Record a payment</DialogTitle>
           <DialogDescription className="text-neutral-600">
             No receipt upload yet — record the amount and method now, attach a receipt once file storage is set up.
           </DialogDescription>
@@ -164,16 +164,16 @@ function RecordPaymentDialog({
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="0.00"
                 disabled={pending}
-                className="h-9 rounded-lg border-[#D8D5CD] bg-white text-xs text-neutral-900"
+                className="h-9 rounded-lg border-[#C7D1EE] bg-white text-xs text-foreground"
               />
             </div>
             <div className="space-y-1">
               <label className="text-[11px] font-semibold text-neutral-700">Method</label>
               <Select value={method} onValueChange={(v) => setMethod(v as typeof method)}>
-                <SelectTrigger className="h-9 w-full rounded-lg border-[#D8D5CD] bg-white text-xs text-neutral-900">
+                <SelectTrigger className="h-9 w-full rounded-lg border-[#C7D1EE] bg-white text-xs text-foreground">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="rounded-xl border-[#E2DFD8] bg-white shadow-md">
+                <SelectContent className="rounded-xl border-[#DCE3F5] bg-white shadow-md">
                   {METHOD_OPTIONS.map((opt) => (
                     <SelectItem key={opt.value} value={opt.value} className="text-xs text-neutral-800 focus:bg-neutral-100">
                       {opt.label}
@@ -190,7 +190,7 @@ function RecordPaymentDialog({
               onChange={(e) => setReference(e.target.value)}
               placeholder="Transaction ID, cheque number, etc."
               disabled={pending}
-              className="h-9 rounded-lg border-[#D8D5CD] bg-white text-xs text-neutral-900"
+              className="h-9 rounded-lg border-[#C7D1EE] bg-white text-xs text-foreground"
             />
           </div>
           <Textarea
@@ -198,7 +198,7 @@ function RecordPaymentDialog({
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Notes (optional)"
             disabled={pending}
-            className="min-h-14 rounded-lg border-[#D8D5CD] bg-white text-xs text-neutral-900"
+            className="min-h-14 rounded-lg border-[#C7D1EE] bg-white text-xs text-foreground"
           />
         </div>
 
@@ -207,14 +207,14 @@ function RecordPaymentDialog({
             type="button"
             variant="outline"
             onClick={() => onOpenChange(false)}
-            className="rounded-xl border-[#D8D5CD] bg-white text-neutral-700 hover:bg-[#F4F1EA] text-xs font-semibold"
+            className="rounded-xl border-[#C7D1EE] bg-white text-neutral-700 hover:bg-[#ECF1FF] text-xs font-semibold"
           >
             Cancel
           </Button>
           <Button
             onClick={submit}
             disabled={pending}
-            className="rounded-xl bg-neutral-900 text-white hover:bg-neutral-800 text-xs font-semibold"
+            className="rounded-xl bg-brand text-white hover:bg-brand-700 text-xs font-semibold"
           >
             {pending ? <Loader2 className="size-4 animate-spin" /> : "Record payment"}
           </Button>

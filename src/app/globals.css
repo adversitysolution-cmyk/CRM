@@ -5,6 +5,14 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --color-brand: var(--brand);
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-200: var(--brand-200);
+  --color-brand-700: var(--brand-700);
+  --color-brand-800: var(--brand-800);
+  --color-brand-dot: var(--brand-dot);
+  --color-ink: var(--foreground);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
@@ -49,38 +57,47 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  /* Brand palette: deep blue on white, light-blue surfaces, near-black text, red dot. */
+  --brand: #1212c8;
+  --brand-700: #0c0c9e;
+  --brand-800: #080875;
+  --brand-50: #f3f6ff;
+  --brand-100: #e9efff;
+  --brand-200: #dce5fb;
+  --brand-dot: #e11d1d;
+
+  --background: #ffffff;
+  --foreground: #0b1020;
+  --card: #ffffff;
+  --card-foreground: #0b1020;
+  --popover: #ffffff;
+  --popover-foreground: #0b1020;
+  --primary: var(--brand);
+  --primary-foreground: #ffffff;
+  --secondary: #eef2ff;
+  --secondary-foreground: #0c0c9e;
+  --muted: #f3f6ff;
+  --muted-foreground: #5b6480;
+  --accent: #e9efff;
+  --accent-foreground: #0c0c9e;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --border: #dce3f5;
+  --input: #cfd8f0;
+  --ring: #1212c8;
+  --chart-1: #1212c8;
+  --chart-2: #4a5de0;
+  --chart-3: #7f8ff0;
+  --chart-4: #b3beff;
+  --chart-5: #0c0c9e;
+  --radius: 0.75rem;
+  --sidebar: #eaf0ff;
+  --sidebar-foreground: #0b1020;
+  --sidebar-primary: #1212c8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #dbe6ff;
+  --sidebar-accent-foreground: #0c0c9e;
+  --sidebar-border: #d3defa;
+  --sidebar-ring: #1212c8;
 }
 
 .dark {
@@ -161,4 +178,19 @@
   .navigation-progress-bar {
     animation-duration: 1ms;
   }
+}
+
+/* Smooth scrolling on the landing page (Lenis) */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
 }

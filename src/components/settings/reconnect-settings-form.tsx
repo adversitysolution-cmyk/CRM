@@ -27,7 +27,7 @@ export function ReconnectSettingsForm({
   }, [state])
 
   return (
-    <form action={formAction} className="space-y-4 rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
+    <form action={formAction} className="space-y-4 rounded-2xl border border-[#DCE3F5] bg-white p-6 shadow-2xs">
       <div className="space-y-1.5">
         <Label htmlFor="reconnectIntervalDays" className="text-xs font-semibold text-neutral-800">
           Reconnect won customers after (days)
@@ -40,7 +40,7 @@ export function ReconnectSettingsForm({
           max={730}
           defaultValue={reconnectIntervalDays}
           disabled={disabled || pending}
-          className="h-10 w-32 rounded-xl border-[#D8D5CD] bg-white px-3 text-sm text-neutral-900"
+          className="h-10 w-32 rounded-xl border-[#C7D1EE] bg-white px-3 text-sm text-foreground"
         />
         <p className="text-[11px] text-neutral-500">
           When a lead enters a won stage, it automatically re-enters the pipeline this many days later for a
@@ -60,7 +60,7 @@ export function ReconnectSettingsForm({
           max={730}
           defaultValue={recycleIntervalDays}
           disabled={disabled || pending}
-          className="h-10 w-32 rounded-xl border-[#D8D5CD] bg-white px-3 text-sm text-neutral-900"
+          className="h-10 w-32 rounded-xl border-[#C7D1EE] bg-white px-3 text-sm text-foreground"
         />
         <p className="text-[11px] text-neutral-500">
           When a lead enters a lost stage, it automatically re-enters the pipeline this many days later for a
@@ -72,7 +72,7 @@ export function ReconnectSettingsForm({
         <Button
           type="submit"
           disabled={pending}
-          className="rounded-xl bg-neutral-900 text-white hover:bg-neutral-800 text-xs font-semibold h-10 px-4"
+          className="rounded-xl bg-brand text-white hover:bg-brand-700 text-xs font-semibold h-10 px-4"
         >
           {pending ? <Loader2 className="size-4 animate-spin" /> : "Save retention settings"}
         </Button>
