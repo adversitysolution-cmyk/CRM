@@ -144,6 +144,20 @@ export function LeadsFilterBar({
         </SelectContent>
       </Select>
 
+      <Select
+        value={searchParams.get("interest") ?? "all"}
+        onValueChange={(value) => updateParams({ interest: value === "all" ? undefined : value })}
+      >
+        <SelectTrigger aria-label="Filter by how interested" className="h-10 w-full sm:w-44 rounded-xl border-[#C7D1EE] bg-white text-xs text-neutral-800 focus:border-brand focus:ring-1 focus:ring-brand">
+          <SelectValue placeholder="Any interest" />
+        </SelectTrigger>
+        <SelectContent className="rounded-xl border-[#DCE3F5] bg-white shadow-md">
+          <SelectItem value="all" className="text-xs">Any interest</SelectItem>
+          <SelectItem value="very" className="text-xs">Very interested</SelectItem>
+          <SelectItem value="any" className="text-xs">Interested or more</SelectItem>
+        </SelectContent>
+      </Select>
+
       {products.length > 0 && (
         <Select value={searchParams.get("product") ?? "all"} onValueChange={(value) => updateParams({ product: value === "all" ? undefined : value })}>
           <SelectTrigger aria-label="Filter by product asked about" className="h-10 w-full sm:w-48 rounded-xl border-[#C7D1EE] bg-white text-xs text-neutral-800 focus:border-brand focus:ring-1 focus:ring-brand">

@@ -3,6 +3,7 @@ import { ArrowUpRight } from "lucide-react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { PipelineStageBadge } from "@/components/calls/pipeline-stage-badge"
 import { LeadHealthBadge } from "@/components/calls/lead-health-badge"
+import { InterestBadge } from "@/components/leads/interest-badge"
 import { formatDistanceToNow } from "date-fns"
 import type { LeadHealth } from "@/lib/lead-health"
 
@@ -20,6 +21,8 @@ export type QueueLeadRow = {
   health: LeadHealth
   healthReason: string
   score: number
+  interestLevel?: "INTERESTED" | "VERY_INTERESTED" | null
+  interestReason?: string | null
 }
 
 /**
@@ -67,7 +70,7 @@ export function LeadQueueTable({
           {leads.map((lead) => {
             const overdue = showFollowUp && lead.nextFollowUpAt !== null && lead.nextFollowUpAt <= now
             return (
-              <TableRow key={lead.id} className={overdue ? "bg-red-50/40" : undefined}>
+              <TableRow key={lead.id} className={lead.interestLevel === "VERY_INTERESTED" ? "bg-red-50/60" : overdue ? "bg-red-50/40" : undefined}>
                 <TableCell>
                   <Link
                     href={`/dashboard/calls/${lead.id}`}
@@ -76,6 +79,7 @@ export function LeadQueueTable({
                     {lead.name ?? "Unnamed lead"}
                     <ArrowUpRight className="size-3 text-muted-foreground" />
                   </Link>
+                  <InterestBadge level={lead.interestLevel} reason={lead.interestReason} className="ml-2" />
                 </TableCell>
                 <TableCell>
                   <LeadHealthBadge health={lead.health} reason={lead.healthReason} />

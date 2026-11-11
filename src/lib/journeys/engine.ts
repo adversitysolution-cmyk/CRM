@@ -4,10 +4,11 @@ import { prisma } from "@/lib/db"
 import { sendMail } from "@/lib/mailer"
 import { notifyOrganizationRoles } from "@/lib/notifications"
 import { composeJourneyEmail } from "@/lib/journeys/compose"
-import { isEngagementClick } from "@/lib/journeys/engagement"
-import { evaluateCondition, needsClickHistory, neededSignals } from "@/lib/journeys/conditions"
+import { countEngagementClicks } from "@/lib/journeys/engagement"
+import { evaluateCondition, needsClickCount, needsClickHistory, neededSignals } from "@/lib/journeys/conditions"
 import { executeWhatsApp } from "@/lib/journeys/whatsapp-step"
 import { executeCallTask } from "@/lib/journeys/call-task"
+import { executeMarkInterest, journeyClicks } from "@/lib/journeys/interest"
 import { startNurtureAfter } from "@/lib/journeys/plan-routing"
 import { durationMinutes, emailClickMode, emailConfigSchema, parseStoredGraph, type JourneyGraph, type JourneyNode, type OutputHandle } from "@/lib/journeys/graph"
 
@@ -60,11 +61,16 @@ async function exitReason(enrollment: Enrollment, lead: Lead, startedOnStage: bo
   return null
 }
 
-async function hasEngaged(messageId: string, clickMode: "main" | "any"): Promise<boolean> {
+/** How many real clicks this message has had (scanner clicks excluded; in "main" mode only the chosen link counts). */
+async function engagedClicks(messageId: string, clickMode: "main" | "any"): Promise<number> {
   const message = await prisma.journeyMessage.findUnique({ where: { id: messageId }, select: { sentAt: true, trackedUrl: true } })
-  if (!message) return false
+  if (!message) return 0
   const clicks = await prisma.journeyMessageEvent.findMany({ where: { messageId, type: "CLICKED" }, select: { url: true, occurredAt: true }, take: 200 })
-  return clicks.some((click) => isEngagementClick({ clickMode, trackedUrl: message.trackedUrl, clickedUrl: click.url, sentAt: message.sentAt, clickedAt: click.occurredAt }))
+  return countEngagementClicks({ clickMode, trackedUrl: message.trackedUrl, sentAt: message.sentAt, clicks })
+}
+
+async function hasEngaged(messageId: string, clickMode: "main" | "any"): Promise<boolean> {
+  return (await engagedClicks(messageId, clickMode)) > 0
 }
 
 async function executeEmail(enrollment: Enrollment, lead: Lead, node: JourneyNode): Promise<StepResult> {
@@ -174,29 +180,33 @@ async function executeNode(enrollment: Enrollment, lead: Lead, node: JourneyNode
     case "action.whatsapp": return executeWhatsApp(enrollment, lead, node)
     case "action.call_task": return executeCallTask(enrollment, lead, node)
     case "action.follow_up": return executeFollowUp(enrollment, lead, node)
+    case "action.mark_interest": return executeMarkInterest(enrollment, lead, node)
     case "action.end": return { kind: "complete" }
     case "rule.condition": {
       const need = neededSignals(node.config)
-      const [clicked, linkOpened, visitedSite, replied, interests, purchases] = await Promise.all([
+      const [clicked, linkOpened, visitedSite, replied, interests, purchases, clickUrls] = await Promise.all([
         needsClickHistory(node.config) ? journeyClicked(enrollment.id, graph) : Promise.resolve(false),
         need.linkOpened ? prisma.trackedLink.count({ where: { leadId: lead.id, clickCount: { gt: 0 }, lastClickedAt: { gte: enrollment.enrolledAt } } }).then((n) => n > 0) : Promise.resolve(false),
         need.visitedSite ? prisma.sitePageView.count({ where: { organizationId: enrollment.organizationId, visitor: { leadId: lead.id }, viewedAt: { gte: enrollment.enrolledAt } } }).then((n) => n > 0) : Promise.resolve(false),
         need.replied ? prisma.whatsAppMessage.count({ where: { leadId: lead.id, direction: "INBOUND", createdAt: { gte: enrollment.enrolledAt } } }).then((n) => n > 0) : Promise.resolve(false),
         need.interest ? prisma.leadInterest.findMany({ where: { leadId: lead.id }, select: { productId: true } }) : Promise.resolve([]),
         need.purchased ? prisma.productSale.findMany({ where: { leadId: lead.id }, select: { productId: true } }) : Promise.resolve([]),
+        needsClickCount(node.config) ? journeyClicks(enrollment.id).then((clicks) => clicks.map((click) => click.url)) : Promise.resolve([] as string[]),
       ])
-      const yes = evaluateCondition(node.config, { lead: { stageId: lead.stageId, sourceId: lead.sourceId, pipelineId: lead.pipelineId, barrier: lead.barrier, assignedToId: lead.assignedToId, phone: lead.phone, email: lead.email, value: lead.value ? lead.value.toNumber() : null, data: lead.data }, clicked, linkOpened, visitedSite, replied, interestProductIds: interests.map((row) => row.productId), purchasedProductIds: purchases.map((row) => row.productId) })
+      const yes = evaluateCondition(node.config, { lead: { stageId: lead.stageId, sourceId: lead.sourceId, pipelineId: lead.pipelineId, barrier: lead.barrier, assignedToId: lead.assignedToId, phone: lead.phone, email: lead.email, value: lead.value ? lead.value.toNumber() : null, data: lead.data }, clicked, clickUrls, linkOpened, visitedSite, replied, interestProductIds: interests.map((row) => row.productId), purchasedProductIds: purchases.map((row) => row.productId) })
       return { kind: "advance", handle: yes ? "yes" : "no", outcome: yes ? "yes" : "no" }
     }
     case "rule.wait": return { kind: "advance", handle: "default", delayMinutes: durationMinutes(node.config as { amount: number; unit: "minutes" | "hours" | "days" }) }
     case "rule.wait_click": {
-      const config = node.config as { amount: number; unit: "minutes" | "hours" | "days" }
+      const config = node.config as { amount: number; unit: "minutes" | "hours" | "days"; minClicks?: number }
+      const minClicks = Math.max(1, Math.floor(config.minClicks ?? 1))
       const watched = enrollment.waitingMessageId
         ? await prisma.journeyMessage.findUnique({ where: { id: enrollment.waitingMessageId }, select: { id: true, nodeId: true } })
         : await prisma.journeyMessage.findFirst({ where: { enrollmentId: enrollment.id, status: "SENT" }, orderBy: { sentAt: "desc" }, select: { id: true, nodeId: true } })
       if (!watched) return { kind: "advance", handle: "timeout", outcome: "no_email_to_watch" }
       const clickMode = emailClickMode(graph, watched.nodeId)
-      if (await hasEngaged(watched.id, clickMode)) return { kind: "advance", handle: "clicked", outcome: "clicked" }
+      const clicks = await engagedClicks(watched.id, clickMode)
+      if (clicks >= minClicks) return { kind: "advance", handle: "clicked", outcome: minClicks > 1 ? `clicked_${clicks}x` : "clicked" }
       // Already waiting and nothing qualifying happened: the deadline passed.
       if (enrollment.waitingMessageId) return { kind: "advance", handle: "timeout", outcome: "no_click" }
       return { kind: "wait_click", until: new Date(Date.now() + durationMinutes(config) * 60_000), messageId: watched.id }

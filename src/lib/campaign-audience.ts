@@ -40,6 +40,10 @@ export async function queryCampaignAudience(
       terms.push(
         Prisma.sql`l."stage"::text IN (${Prisma.join(parsed.stages)})`,
       );
+    if (parsed.interest === "very")
+      terms.push(Prisma.sql`l."interestLevel" = 'VERY_INTERESTED'::"InterestLevel"`);
+    else if (parsed.interest === "any")
+      terms.push(Prisma.sql`l."interestLevel" IS NOT NULL`);
     const range = resolveDateRange(parsed.from, parsed.to, timeZone);
     if (range.gte) terms.push(Prisma.sql`l."receivedAt" >= ${range.gte}`);
     if (range.lt) terms.push(Prisma.sql`l."receivedAt" < ${range.lt}`);

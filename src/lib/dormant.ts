@@ -76,11 +76,12 @@ export async function markDormantLeads(options: { only?: string; now?: Date } = 
   return { marked }
 }
 
-export type WakeReason = "wrote_back" | "opened_link" | "visited_site" | "contacted" | "manual"
+export type WakeReason = "wrote_back" | "opened_link" | "visited_site" | "clicked_email" | "contacted" | "manual"
 const WAKE_TEXT: Record<WakeReason, string> = {
   wrote_back: "wrote to us on WhatsApp",
   opened_link: "opened a link we sent",
   visited_site: "visited your website",
+  clicked_email: "clicked links in our emails",
   contacted: "was contacted by the team",
   manual: "was reactivated by hand",
 }

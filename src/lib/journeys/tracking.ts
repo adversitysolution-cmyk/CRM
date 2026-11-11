@@ -1,7 +1,7 @@
 import "server-only"
 import { prisma } from "@/lib/db"
-import { isEngagementClick } from "@/lib/journeys/engagement"
-import { emailClickMode, parseStoredGraph } from "@/lib/journeys/graph"
+import { countEngagementClicks, isEngagementClick } from "@/lib/journeys/engagement"
+import { emailClickMode, parseStoredGraph, type JourneyNode } from "@/lib/journeys/graph"
 
 type EventType = "OPENED" | "CLICKED"
 
@@ -30,11 +30,19 @@ export async function recordJourneyMessageEvent(messageId: string, type: EventTy
 async function wakeOnEngagement(messageId: string, clickedUrl: string | null, clickedAt: Date) {
   const message = await prisma.journeyMessage.findUnique({
     where: { id: messageId },
-    select: { id: true, nodeId: true, sentAt: true, trackedUrl: true, enrollment: { select: { id: true, status: true, waitingMessageId: true, version: { select: { graph: true } } } } },
+    select: { id: true, nodeId: true, sentAt: true, trackedUrl: true, enrollment: { select: { id: true, status: true, waitingMessageId: true, currentNodeId: true, version: { select: { graph: true } } } } },
   })
   if (!message || message.enrollment.status !== "WAITING" || message.enrollment.waitingMessageId !== message.id) return
-  const clickMode = emailClickMode(parseStoredGraph(message.enrollment.version.graph), message.nodeId)
+  const graph = parseStoredGraph(message.enrollment.version.graph)
+  const clickMode = emailClickMode(graph, message.nodeId)
   if (!isEngagementClick({ clickMode, trackedUrl: message.trackedUrl, clickedUrl, sentAt: message.sentAt, clickedAt })) return
+  // A wait that needs several clicks ends only once the count is reached; until then the deadline decides.
+  const waitNode: JourneyNode | undefined = graph.nodes.find((node) => node.id === message.enrollment.currentNodeId)
+  const minClicks = waitNode?.type === "rule.wait_click" ? Math.max(1, Math.floor(Number((waitNode.config as { minClicks?: number }).minClicks ?? 1))) : 1
+  if (minClicks > 1) {
+    const clicks = await prisma.journeyMessageEvent.findMany({ where: { messageId: message.id, type: "CLICKED" }, select: { url: true, occurredAt: true }, take: 200 })
+    if (countEngagementClicks({ clickMode, trackedUrl: message.trackedUrl, sentAt: message.sentAt, clicks }) < minClicks) return
+  }
   await prisma.journeyEnrollment.updateMany({
     where: { id: message.enrollment.id, status: "WAITING", waitingMessageId: message.id },
     data: { nextRunAt: new Date() },

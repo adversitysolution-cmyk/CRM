@@ -8,6 +8,8 @@ export const audienceSchema = z.object({
   mode: z.enum(["ALL", "FILTERED", "MANUAL"]),
   sourceIds: z.array(z.string().min(1)).max(50).default([]),
   stages: z.array(z.enum(["NEW", "ATTEMPTED", "CONTACTED", "FOLLOW_UP", "CONVERTED", "NOT_INTERESTED", "LOST"])).max(7).default([]),
+  /** Only people a journey flagged as keen. "very": Very interested. "any": Interested or Very interested. Left out: everyone. */
+  interest: z.enum(["any", "very"]).optional(),
   from: day,
   to: day,
   leadIds: z.array(z.string().min(1)).max(500).default([]),

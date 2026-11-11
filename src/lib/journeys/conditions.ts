@@ -18,6 +18,8 @@ export const conditionRuleSchema = z.discriminatedUnion("field", [
   z.object({ field: z.literal("email"), op: z.enum(["contains", "not_contains"]), text: z.string().trim().max(100) }).strict(),
   z.object({ field: z.literal("value"), op: z.enum(["gt", "lt", "eq"]), number: z.number().finite().min(-1e12).max(1e12) }).strict(),
   z.object({ field: z.literal("clicked"), op: z.enum(["true", "false"]) }).strict(),
+  /** Real clicks on email links since joining the journey, optionally only links whose address contains some text. */
+  z.object({ field: z.literal("click_count"), op: z.literal("gte"), number: z.number().int().min(1).max(100), contains: z.string().trim().max(200).optional() }).strict(),
   z.object({ field: z.literal("link_opened"), op: z.enum(["true", "false"]) }).strict(),
   z.object({ field: z.literal("visited_site"), op: z.enum(["true", "false"]) }).strict(),
   z.object({ field: z.literal("replied"), op: z.enum(["true", "false"]) }).strict(),
@@ -44,6 +46,7 @@ export const CONDITION_FIELDS: { field: ConditionRule["field"]; label: string }[
   { field: "email", label: "Email address" },
   { field: "value", label: "Deal value" },
   { field: "clicked", label: "Clicked an email in this journey" },
+  { field: "click_count", label: "Clicked links this many times or more (since joining)" },
   { field: "link_opened", label: "Opened a product or file link we sent (since joining)" },
   { field: "visited_site", label: "Visited your website since joining" },
   { field: "replied", label: "Wrote back on WhatsApp since joining" },
@@ -54,6 +57,7 @@ export function defaultRule(field: ConditionRule["field"]): ConditionRule {
   switch (field) {
     case "stage": case "source": case "pipeline": case "interest": case "purchased": case "barrier": return { field, op: "in", values: [] }
     case "assigned": case "phone": return { field, op: "set" }
+    case "click_count": return { field, op: "gte", number: 2 }
     case "email": return { field, op: "contains", text: "" }
     case "value": return { field, op: "gt", number: 0 }
     case "clicked": case "link_opened": case "visited_site": case "replied": return { field, op: "true" }
@@ -83,6 +87,8 @@ export type ConditionContext = {
   lead: { stageId: string | null; sourceId: string | null; pipelineId?: string | null; barrier?: string | null; assignedToId: string | null; phone: string | null; email: string | null; value: number | null; data: unknown }
   /** Has the lead really clicked an email of this journey? Computed only if a rule needs it. */
   clicked: boolean
+  /** The addresses of every real click on this journey's emails, oldest first. Loaded only if a click-count rule needs it. */
+  clickUrls?: string[]
   /** Has the lead opened a product or file link a person sent them? Computed only if a rule needs it. */
   linkOpened?: boolean
   visitedSite?: boolean
@@ -92,6 +98,12 @@ export type ConditionContext = {
   interestProductIds?: string[]
   /** The products this lead has bought. Computed only if a rule needs it. */
   purchasedProductIds?: string[]
+}
+
+/** How many of these clicks were on a link whose address contains the text (every click when no text is given). */
+export function countClicks(urls: string[], contains?: string): number {
+  const wanted = (contains ?? "").trim().toLowerCase()
+  return wanted ? urls.filter((url) => url.toLowerCase().includes(wanted)).length : urls.length
 }
 
 const text = (value: unknown) => (typeof value === "string" ? value : typeof value === "number" || typeof value === "boolean" ? String(value) : "")
@@ -112,6 +124,7 @@ function ruleHolds(rule: ConditionRule, ctx: ConditionContext): boolean {
       if (lead.value === null) return false
       return rule.op === "gt" ? lead.value > rule.number : rule.op === "lt" ? lead.value < rule.number : lead.value === rule.number
     case "clicked": return ctx.clicked === (rule.op === "true")
+    case "click_count": return countClicks(ctx.clickUrls ?? [], rule.contains) >= rule.number
     case "link_opened": return (ctx.linkOpened ?? false) === (rule.op === "true")
     case "visited_site": return (ctx.visitedSite ?? false) === (rule.op === "true")
     case "replied": return (ctx.replied ?? false) === (rule.op === "true")
@@ -139,6 +152,11 @@ export const neededSignals = (config: unknown) => {
   const parsed = conditionConfigSchema.safeParse(config)
   const rules = parsed.success ? parsed.data.rules : []
   return { linkOpened: rules.some((rule) => rule.field === "link_opened"), visitedSite: rules.some((rule) => rule.field === "visited_site"), replied: rules.some((rule) => rule.field === "replied"), interest: rules.some((rule) => rule.field === "interest"), purchased: rules.some((rule) => rule.field === "purchased") }
+}
+
+export const needsClickCount = (config: unknown) => {
+  const parsed = conditionConfigSchema.safeParse(config)
+  return parsed.success && parsed.data.rules.some((rule) => rule.field === "click_count")
 }
 
 export const needsClickHistory = (config: unknown) => {
@@ -177,6 +195,7 @@ export function describePlanMatch(config: unknown, names: { stages?: Map<string,
       case "email": return `email ${rule.op === "contains" ? "contains" : "does not contain"} “${rule.text}”`
       case "value": return `deal value ${rule.op === "gt" ? "above" : rule.op === "lt" ? "below" : "equal to"} ${rule.number.toLocaleString("en-IN")}`
       case "clicked": return rule.op === "true" ? "clicked an email" : "has not clicked an email"
+      case "click_count": return `clicked ${rule.contains ? `links containing “${rule.contains}”` : "links"} ${rule.number} or more times`
       case "link_opened": return rule.op === "true" ? "opened a link we sent" : "has not opened a link we sent"
       case "visited_site": return rule.op === "true" ? "visited your website" : "has not visited your website"
       case "replied": return rule.op === "true" ? "wrote back on WhatsApp" : "has not written back"

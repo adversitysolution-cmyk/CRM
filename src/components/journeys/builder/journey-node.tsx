@@ -16,7 +16,7 @@ function statChips(type: string, stats: NodeStats): { label: string; tone?: "bad
   if (type === "trigger.leads") chips.push({ label: `${stats.done} entered` })
   else if (type === "action.email") { chips.push({ label: `${stats.sent ?? 0} sent` }); if (stats.sent) chips.push({ label: `${stats.clicked ?? 0} clicked` }) }
   else if (type === "action.whatsapp") { chips.push({ label: `${stats.sent ?? 0} sent` }); if (stats.sent) chips.push({ label: `${stats.opened ?? 0} read` }) }
-  else if (type === "action.follow_up" || type === "action.call_task" || type === "action.end") chips.push({ label: `${stats.done} reached` })
+  else if (type === "action.follow_up" || type === "action.call_task" || type === "action.mark_interest" || type === "action.end") chips.push({ label: `${stats.done} reached` })
   else if (type === "rule.wait") chips.push({ label: `${stats.done} passed` })
   if (stats.here > 0) chips.push({ label: `${stats.here} here now`, tone: "live" })
   if (stats.failed > 0) chips.push({ label: `${stats.failed} failed`, tone: "bad" })

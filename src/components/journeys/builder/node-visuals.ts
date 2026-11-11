@@ -1,4 +1,4 @@
-import { Bell, PhoneCall, Clock, Flag, Mail, MessageCircle, MessageSquare, MousePointerClick, Play, FilePlus2, UserPlus, GitBranch, ArrowRightToLine, type LucideIcon } from "lucide-react"
+import { Bell, Flame, PhoneCall, Clock, Flag, Mail, MessageCircle, MessageSquare, MousePointerClick, Play, FilePlus2, UserPlus, GitBranch, ArrowRightToLine, type LucideIcon } from "lucide-react"
 import type { NodeCategory } from "@/lib/journeys/graph"
 import type { BuilderLookups } from "@/components/journeys/builder/lookups"
 import { conditionConfigSchema } from "@/lib/journeys/conditions"
@@ -11,6 +11,7 @@ export const NODE_ICONS: Record<string, LucideIcon> = {
   "action.email": Mail,
   "action.follow_up": Bell,
   "action.call_task": PhoneCall,
+  "action.mark_interest": Flame,
   "action.end": Flag,
   "action.whatsapp": MessageCircle,
   "action.sms": MessageSquare,
@@ -56,9 +57,10 @@ export function summarize(type: string, config: Record<string, unknown>, lookups
     }
     case "action.call_task": return `${typeof config.note === "string" && config.note ? config.note : "Call the lead"} · within ${config.dueInHours ?? 4} h`
     case "action.follow_up": return "Owner is notified, lead flagged"
+    case "action.mark_interest": return `${config.level === "INTERESTED" ? "Interested" : "Very interested"}${config.push === false ? "" : " · to a telecaller"}`
     case "action.end": return "Lead leaves the journey"
     case "rule.wait": return `Wait ${wait()}`
-    case "rule.wait_click": return `Up to ${wait()} for a click`
+    case "rule.wait_click": return `Up to ${wait()} for ${Number(config.minClicks) > 1 ? `${config.minClicks} clicks` : "a click"}`
     default: return ""
   }
 }

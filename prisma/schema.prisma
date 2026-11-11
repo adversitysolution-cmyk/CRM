@@ -61,6 +61,13 @@ enum CallbackRequestStatus {
   DECLINED
 }
 
+/// How keen a lead has shown themselves to be, set by a journey step (for example after several email clicks).
+/// Declared most-keen first so ordering ascending puts the hottest leads on top.
+enum InterestLevel {
+  VERY_INTERESTED
+  INTERESTED
+}
+
 enum Plan {
   BASIC
   PRO
@@ -633,6 +640,11 @@ model Lead {
   /// that went through an automated sequence without responding. Never
   /// changes the stage; cleared by a human when handled.
   needsFollowUpAt        DateTime?
+  /// Set by a journey step. Only ever raised by automation; the reason says how we know ("clicked 3 times in ...").
+  interestLevel          InterestLevel?
+  interestReason         String?
+  interestAt             DateTime?
+  interestJourneyId      String?
   /// When the customer's oldest unanswered message arrived. Cleared the moment a person replies or calls.
   awaitingReplySince     DateTime?
   /// The message arrived while the team was closed, so it is shown first thing in the morning.
@@ -689,6 +701,7 @@ model Lead {
   @@index([organizationId, phone])
   @@index([organizationId, pipelineId, stageId])
   @@index([organizationId, needsFollowUpAt])
+  @@index([organizationId, interestLevel])
   @@index([organizationId, awaitingReplySince])
   @@index([organizationId, lastEngagedAt])
   @@index([organizationId, barrier])

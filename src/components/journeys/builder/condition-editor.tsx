@@ -21,6 +21,7 @@ const OPS: Record<string, { value: string; label: string }[]> = {
   email: [{ value: "contains", label: "contains" }, { value: "not_contains", label: "does not contain" }],
   value: [{ value: "gt", label: "is more than" }, { value: "lt", label: "is less than" }, { value: "eq", label: "equals" }],
   clicked: [{ value: "true", label: "Yes" }, { value: "false", label: "No" }],
+  click_count: [{ value: "gte", label: "at least" }],
   link_opened: [{ value: "true", label: "Yes" }, { value: "false", label: "No" }],
   visited_site: [{ value: "true", label: "Yes" }, { value: "false", label: "No" }],
   replied: [{ value: "true", label: "Yes" }, { value: "false", label: "No" }],
@@ -58,6 +59,10 @@ export function ConditionEditor({ config, onChange, intro = "A lead goes down â€
         {rule.field === "interest" && <MultiPick label="products" options={lookups.products} selected={rule.values} onChange={(values) => update(index, { ...rule, values })} />}
         {rule.field === "email" && <Input value={rule.text} maxLength={100} onChange={(e) => update(index, { ...rule, text: e.target.value })} placeholder="e.g. @gmail.com" className="h-8 rounded-lg bg-white text-xs" aria-label="Email text" />}
         {rule.field === "value" && <Input type="number" value={rule.number} onChange={(e) => update(index, { ...rule, number: Number(e.target.value) || 0 })} className="h-8 rounded-lg bg-white text-xs" aria-label="Deal value" />}
+        {rule.field === "click_count" && <>
+          <div className="flex items-center gap-2"><Input type="number" min={1} max={100} value={rule.number} onChange={(e) => update(index, { ...rule, number: Math.min(100, Math.max(1, Math.floor(Number(e.target.value)) || 1)) })} className="h-8 w-20 rounded-lg bg-white text-xs" aria-label="Number of clicks" /><span className="text-xs text-neutral-600">clicks</span></div>
+          <Input value={rule.contains ?? ""} maxLength={200} onChange={(e) => update(index, { ...rule, contains: e.target.value || undefined })} placeholder="Only links containingâ€¦ (optional, e.g. shop.example.com)" className="h-8 rounded-lg bg-white text-xs" aria-label="Only count links containing" />
+        </>}
         {rule.field === "data" && <>
           <Input value={rule.key} maxLength={60} onChange={(e) => update(index, { ...rule, key: e.target.value })} placeholder="Field name, e.g. budget" className="h-8 rounded-lg bg-white text-xs" aria-label="Field name" />
           {(rule.op === "equals" || rule.op === "contains") && <Input value={rule.text ?? ""} maxLength={200} onChange={(e) => update(index, { ...rule, text: e.target.value })} placeholder="Value" className="h-8 rounded-lg bg-white text-xs" aria-label="Field value" />}

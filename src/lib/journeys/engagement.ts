@@ -21,3 +21,13 @@ export function isEngagementClick(params: {
   if (params.clickMode === "any") return !!params.clickedUrl
   return !!params.trackedUrl && params.clickedUrl === params.trackedUrl
 }
+
+/** How many of a message's clicks were real engagement. Same filter as isEngagementClick, applied to each click. */
+export function countEngagementClicks(params: {
+  clickMode: "main" | "any"
+  trackedUrl: string | null
+  sentAt: Date | null
+  clicks: { url: string | null; occurredAt: Date }[]
+}): number {
+  return params.clicks.filter((click) => isEngagementClick({ clickMode: params.clickMode, trackedUrl: params.trackedUrl, clickedUrl: click.url, sentAt: params.sentAt, clickedAt: click.occurredAt })).length
+}

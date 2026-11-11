@@ -37,6 +37,7 @@ import { EditLeadDialog } from "@/components/calls/edit-lead-dialog"
 import { QuickNoteForm } from "@/components/calls/quick-note-form"
 import { LeadValueEstimateForm } from "@/components/calls/lead-value-estimate-form"
 import { LeadHealthBadge } from "@/components/calls/lead-health-badge"
+import { InterestReason } from "@/components/leads/interest-badge"
 import { QualificationForm } from "@/components/calls/qualification-form"
 import { classifyLeadHealth } from "@/lib/lead-health"
 import { computeLeadScore } from "@/lib/lead-score"
@@ -319,6 +320,8 @@ export default async function CallLeadPage({
         <ChevronLeft className="size-3.5" />
         Back to call queue
       </Link>
+
+      <InterestReason level={lead.interestLevel} reason={lead.interestReason} at={lead.interestAt} />
 
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div>

@@ -48,6 +48,7 @@ export default async function LeadsPage({
     ? params.health as LeadHealth
     : undefined
   const followUp = params.followUp === "1"
+  const interest: "very" | "any" | undefined = params.interest === "very" ? "very" : params.interest === "any" ? "any" : undefined
   const from = typeof params.from === "string" ? params.from : undefined
   const to = typeof params.to === "string" ? params.to : undefined
   const requestedSize = Number(params.size)
@@ -62,8 +63,8 @@ export default async function LeadsPage({
   const customField = customKey && customValue ? fields.find((field) => field.key === customKey) : undefined
   const custom = customField ? { key: customField.key, type: customField.type, value: customValue } : null
 
-  const filters = { q, source, pipeline, health, followUp, from, to, custom, product: productFilter }
-  const hasFilters = !!(q || source || pipeline || health || followUp || from || to || custom || productFilter)
+  const filters = { q, source, pipeline, health, followUp, interest, from, to, custom, product: productFilter }
+  const hasFilters = !!(q || source || pipeline || health || followUp || interest || from || to || custom || productFilter)
 
   const [{ leads, total }, sources, pipelines, assignableMembers, pipelineChoices, waitingCount] = await Promise.all([
     listLeadsPage({ organizationId: organization.id, timeZone: organization.timezone, filters, page, pageSize: PAGE_SIZE }),
@@ -95,6 +96,8 @@ export default async function LeadsPage({
     customValues: lead.customValues as Record<string, unknown>,
     stage: lead.stage,
     needsFollowUp: !!lead.needsFollowUpAt,
+    interestLevel: lead.interestLevel,
+    interestReason: lead.interestReason,
     pipelineName: lead.pipeline?.name ?? null,
     pipelineStage: lead.pipelineStage,
     assignedTo: lead.assignedTo,

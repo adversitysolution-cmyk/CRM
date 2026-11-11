@@ -40,11 +40,12 @@ export const NODE_TYPES: NodeTypeDef[] = [
   { type: "action.email", category: "action", label: "Send email", description: "Send an email to the lead.", outputs: ["default"] },
   { type: "action.follow_up", category: "action", label: "Needs follow-up", description: "Notify the owner and flag the lead for a telecaller. The stage never changes.", outputs: ["default"] },
   { type: "action.call_task", category: "action", label: "Call task", description: "Give the lead's owner a call to make by a set time. It appears on their Today list and they are notified.", outputs: ["default"] },
+  { type: "action.mark_interest", category: "action", label: "Mark as interested", description: "Flag the lead as Interested or Very interested, with the reason, and move them up the telecaller's list. A lead with no telecaller is given to whoever has the fewest open leads.", outputs: ["default"] },
   { type: "action.end", category: "action", label: "End journey", description: "The lead leaves the journey here.", outputs: [] },
   { type: "action.whatsapp", category: "action", label: "Send WhatsApp", description: "Send an approved WhatsApp template to the lead. Waits for your opening hours first.", outputs: ["default"] },
   { type: "action.sms", category: "action", label: "Send SMS", description: "Send a text message.", outputs: ["default"], comingSoon: true },
   { type: "rule.wait", category: "rule", label: "Wait", description: "Pause for a set time before the next step.", outputs: ["default"] },
-  { type: "rule.wait_click", category: "rule", label: "Wait for click", description: "Wait for the lead to click the main link of the previous email. Branches into Clicked and No click.", outputs: ["clicked", "timeout"] },
+  { type: "rule.wait_click", category: "rule", label: "Wait for click", description: "Wait for the lead to click the previous email. Set how many clicks count (for example 2). Branches into Clicked and No click.", outputs: ["clicked", "timeout"] },
   { type: "rule.condition", category: "rule", label: "If / else", description: "Branch on lead data such as stage, source or form answers. Leads go down Yes or No.", outputs: ["yes", "no"] },
 ]
 
@@ -58,6 +59,13 @@ export const durationMinutes = (value: Duration) =>
 const durationSchema = z.object({
   amount: z.number().int().min(1).max(MAX_WAIT_MINUTES),
   unit: z.enum(["minutes", "hours", "days"]),
+}).strict().refine((value) => durationMinutes(value) <= MAX_WAIT_MINUTES, "Waits can be at most 90 days")
+
+const waitClickSchema = z.object({
+  amount: z.number().int().min(1).max(MAX_WAIT_MINUTES),
+  unit: z.enum(["minutes", "hours", "days"]),
+  /** How many real clicks end the wait. Left out means one. */
+  minClicks: z.number().int().min(1).max(20).optional(),
 }).strict().refine((value) => durationMinutes(value) <= MAX_WAIT_MINUTES, "Waits can be at most 90 days")
 
 const trimmed = (max: number) => z.string().trim().max(max)
@@ -93,9 +101,11 @@ export const configSchemas = {
   "action.whatsapp": z.object({ templateId: refId.optional(), values: z.record(z.string().regex(/^\d{1,2}$/), trimmed(200)).optional() }).strict(),
   /** A job for the lead's owner: what to do, and within how many opening hours. */
   "action.call_task": z.object({ note: trimmed(300).optional(), dueInHours: z.number().int().min(1).max(720).optional() }).strict(),
+  /** Marks the lead as keen, with the reason. "push" hands it to a telecaller: a free one if it has no owner, otherwise its owner is told. */
+  "action.mark_interest": z.object({ level: z.enum(["INTERESTED", "VERY_INTERESTED"]).optional(), push: z.boolean().optional(), note: trimmed(300).optional() }).strict(),
   "action.end": z.object({}).strict(),
   "rule.wait": durationSchema,
-  "rule.wait_click": durationSchema,
+  "rule.wait_click": waitClickSchema,
 } as const satisfies Record<string, z.ZodTypeAny>
 
 export const defaultConfig = (type: string): Record<string, unknown> => {
@@ -103,6 +113,7 @@ export const defaultConfig = (type: string): Record<string, unknown> => {
   if (type === "rule.wait_click") return { amount: 3, unit: "days" }
   if (type === "action.email") return { clickMode: "main" }
   if (type === "action.call_task") return { dueInHours: 4 }
+  if (type === "action.mark_interest") return { level: "VERY_INTERESTED", push: true }
   if (type === "trigger.new_lead") return { sourceIds: [] }
   if (type === "rule.condition") return { match: "all", rules: [] }
   return {}

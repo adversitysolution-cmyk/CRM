@@ -1,4 +1,5 @@
 import "server-only"
+import { interestRank } from "@/lib/journeys/interest-rules"
 import type { LeadStage, CallOutcome } from "@prisma/client"
 import { prisma } from "@/lib/db"
 import { CALL_OUTCOMES } from "@/lib/lead-stage"
@@ -46,6 +47,8 @@ export async function getCallQueue(
         source: true,
       },
       orderBy: [
+        // Very interested leads first, then Interested, then the usual order by next follow-up.
+        { interestLevel: { sort: "asc", nulls: "last" } },
         { nextFollowUpAt: { sort: "asc", nulls: "last" } },
         { receivedAt: "desc" },
       ],
@@ -412,7 +415,8 @@ export async function getWorkerStageQueue(
       })
       return { ...lead, health, healthReason: reason, score }
     })
-    .sort((a, b) => HEALTH_PRIORITY[a.health] - HEALTH_PRIORITY[b.health])
+    // Very interested first, then Interested (a journey flagged them), then by health as before.
+    .sort((a, b) => interestRank(b.interestLevel) - interestRank(a.interestLevel) || HEALTH_PRIORITY[a.health] - HEALTH_PRIORITY[b.health])
 
   return { leads, stages }
 }

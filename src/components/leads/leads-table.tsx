@@ -1,5 +1,6 @@
 "use client"
 
+import { InterestBadge } from "@/components/leads/interest-badge"
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -53,6 +54,8 @@ export type LeadRow = {
   customValues: Record<string, unknown>
   stage: string
   needsFollowUp?: boolean
+  interestLevel?: "INTERESTED" | "VERY_INTERESTED" | null
+  interestReason?: string | null
   pipelineName: string | null
   pipelineStage: { name: string; color: string; isWonStage?: boolean; isLostStage?: boolean } | null
   assignedTo: { id: string; name: string } | null
@@ -262,6 +265,7 @@ export function LeadsTable({
                   {lead.name ?? "—"}
                   <ArrowUpRight className="size-3 text-muted-foreground" />
                 </Link>
+                <InterestBadge level={lead.interestLevel} reason={lead.interestReason} className="ml-2" />
                 {lead.needsFollowUp && (
                   <span title="A journey finished without a response. Assign a telecaller." className="ml-2 inline-flex rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
                     Needs follow-up

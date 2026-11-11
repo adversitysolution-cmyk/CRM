@@ -1,17 +1,19 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { Eye, PauseCircle, CalendarClock, MessageCircleWarning, MoonStar, UserX, Sparkles, ListChecks, type LucideIcon } from "lucide-react"
+import { Flame, Eye, PauseCircle, CalendarClock, MessageCircleWarning, MoonStar, UserX, Sparkles, ListChecks, type LucideIcon } from "lucide-react"
 import { requireOrg } from "@/lib/auth"
 import { prisma } from "@/lib/db"
 import { getTodayLists, TODAY_LIMIT, type TodayLead } from "@/lib/queries/today"
 import { formatWait } from "@/lib/lead-reply"
 import { parseBusinessHours, isOpenAt, nextOpeningAt, describeOpening, summariseHours, formatClock } from "@/lib/business-hours"
 import { AutoRefresh } from "@/components/leads/auto-refresh"
+import { InterestBadge } from "@/components/leads/interest-badge"
+import { INTEREST_LABEL } from "@/lib/journeys/interest-rules"
 import { AvailabilityToggle } from "@/components/settings/availability-toggle"
 
 export const metadata: Metadata = { title: "Today" }
 
-type Row = { lead: TodayLead; detail: string; tone?: "urgent" | "late" | "normal" }
+type Row = { lead: TodayLead; detail: string; tone?: "urgent" | "late" | "normal"; note?: string }
 
 const TONE = {
   late: "border-red-200 bg-red-50 text-red-700",
@@ -41,11 +43,12 @@ function Section({ title, hint, icon: Icon, rows, manager, empty }: { title: str
         <p className="px-5 py-4 text-xs text-neutral-500">{empty}</p>
       ) : (
         <ul className="divide-y divide-[#EEF2FC]">
-          {rows.map(({ lead, detail, tone = "normal" }) => (
+          {rows.map(({ lead, detail, tone = "normal", note }) => (
             <li key={lead.id}>
               <Link href={`/dashboard/calls/${lead.id}`} className="flex items-center justify-between gap-4 px-5 py-3 transition-colors hover:bg-[#F5F8FF]">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-foreground">{lead.name ?? "Unnamed lead"}</p>
+                  <p className="truncate text-sm font-semibold text-foreground">{lead.name ?? "Unnamed lead"}<InterestBadge level={lead.interestLevel} reason={lead.interestReason} className="ml-2 align-middle" /></p>
+                  {note && <p className="mt-0.5 truncate text-xs font-medium text-red-700">{note}</p>}
                   <p className="mt-0.5 truncate text-xs text-neutral-500">
                     {lead.sourceName}
                     {lead.pipelineStage ? ` · ${lead.pipelineStage.name}` : " · waiting for a pipeline"}
@@ -86,6 +89,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       tone: late ? "late" : lead.arrivedWhileClosed ? "urgent" : "normal",
     }
   })
+  const keen: Row[] = lists.keen.map((lead) => ({ lead, detail: lead.interestLevel ? INTEREST_LABEL[lead.interestLevel] : "Interested", tone: lead.interestLevel === "VERY_INTERESTED" ? "late" as const : "urgent" as const, note: lead.interestReason ?? undefined }))
   const interested: Row[] = lists.interested.map((lead) => ({ lead, detail: `looked ${formatWait(now.getTime() - lead.lastEngagedAt!.getTime())} ago`, tone: "urgent" as const }))
   const onHold: Row[] = lists.onHold.map((lead) => ({ lead, detail: "automation on hold" }))
   const followUps: Row[] = lists.followUps.map((lead) => {
@@ -95,7 +99,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const untouched: Row[] = lists.untouched.map((lead) => ({ lead, detail: `new · ${formatWait(now.getTime() - lead.receivedAt.getTime())} ago` }))
   const noNextStep: Row[] = lists.noNextStep.map((lead) => ({ lead, detail: `last spoke ${formatWait(now.getTime() - lead.lastContactedAt!.getTime())} ago` }))
   const unowned: Row[] = lists.unowned.map((lead) => ({ lead, detail: `${formatWait(now.getTime() - lead.receivedAt.getTime())} without an owner`, tone: "late" }))
-  const total = waiting.length + interested.length + onHold.length + followUps.length + untouched.length + noNextStep.length + unowned.length
+  const total = keen.length + waiting.length + interested.length + onHold.length + followUps.length + untouched.length + noNextStep.length + unowned.length
 
   return (
     <div className="max-w-4xl space-y-6">
@@ -121,6 +125,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         </div>
       )}
 
+      {keen.length > 0 && <Section title="Very interested — call these first" hint="A journey saw these people click your links again and again. They are the most likely to buy, so they come before everything else." icon={Flame} rows={keen} manager={manager} empty="" />}
       {manager && <Section title="Nobody owns these" hint="New leads should get an owner at once. These had nobody available to take them." icon={UserX} rows={unowned} manager={manager} empty="Every open lead has an owner." />}
       <Section title="Customers waiting for a reply" hint="They wrote to you and nobody has answered. Messages that came in while we were closed are first." icon={manager ? MessageCircleWarning : MoonStar} rows={waiting} manager={manager} empty="Nobody is waiting for a reply." />
       <Section title="Looked at what you sent" hint="They opened a product page or file you sent, or browsed your website, and nobody has spoken to them since. A good moment to call." icon={Eye} rows={interested} manager={manager} empty="Nobody has opened a link lately." />

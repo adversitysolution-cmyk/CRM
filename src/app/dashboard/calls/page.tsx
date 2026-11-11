@@ -27,6 +27,8 @@ function toRow(lead: {
     health: LeadHealth
     healthReason: string
     score: number
+    interestLevel: "INTERESTED" | "VERY_INTERESTED" | null
+    interestReason: string | null
 }): QueueLeadRow {
     return {
         id: lead.id,
@@ -43,6 +45,8 @@ function toRow(lead: {
         health: lead.health,
         healthReason: lead.healthReason,
         score: lead.score,
+        interestLevel: lead.interestLevel,
+        interestReason: lead.interestReason,
     }
 }
 

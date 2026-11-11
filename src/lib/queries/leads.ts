@@ -13,6 +13,8 @@ export type LeadFilters = {
   health?: LeadHealth | null
   /** Only leads a journey flagged as needing a person's follow-up. */
   followUp?: boolean
+  /** "very": only Very interested leads. "any": Interested and Very interested (a journey flagged them, for example after several email clicks). */
+  interest?: "very" | "any" | null
   q?: string | null
   /** Only customers who asked about this product. */
   product?: string | null
@@ -66,6 +68,8 @@ export function buildLeadWhere(
   }
   if (and.length) where.AND = and
   if (filters.followUp) where.needsFollowUpAt = { not: null }
+  if (filters.interest === "very") where.interestLevel = "VERY_INTERESTED"
+  else if (filters.interest === "any") where.interestLevel = { not: null }
   if (filters.q) {
     where.OR = [
       { name: { contains: filters.q, mode: "insensitive" } },
@@ -101,7 +105,8 @@ export async function listLeadsPage({
         pipelineStage: { select: { name: true, color: true, isWonStage: true, isLostStage: true } },
         stageChanges: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
       },
-      orderBy: [{ receivedAt: "desc" }, { id: "desc" }],
+      // Leads a journey flagged as keen come first (Very interested, then Interested), then newest first.
+      orderBy: [{ interestLevel: { sort: "asc", nulls: "last" } }, { receivedAt: "desc" }, { id: "desc" }],
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),
