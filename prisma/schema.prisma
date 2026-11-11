@@ -2269,12 +2269,15 @@ model QrChannel {
   /// When set, scanning opens this form instead of the automatic product finder.
   formId         String?
   form           LeadForm?        @relation(fields: [formId], references: [id], onDelete: SetNull)
+  /// An external HTTPS destination. Empty for existing form and product finder codes.
+  destinationUrl String?
   intro          String           @default("")
   status         QrChannelStatus  @default(ACTIVE)
   createdById    String
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @updatedAt
   scanDays       QrScanDay[]
+  scanEvents     QrScanEvent[]
   enquiries      ProductEnquiry[]
 
   @@index([organizationId, createdAt(sort: Desc)])
@@ -2289,6 +2292,16 @@ model QrScanDay {
   scans     Int       @default(0)
 
   @@id([channelId, day])
+}
+
+/// Individual visits for dynamic QR links. No IP address or personal identity is stored.
+model QrScanEvent {
+  id        String    @id @default(cuid())
+  channelId String
+  channel   QrChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  scannedAt DateTime  @default(now())
+
+  @@index([channelId, scannedAt(sort: Desc)])
 }
 
 /// Someone who said what product they want, from a QR form, an import or by hand. They are not leads: they are not in the Leads list,

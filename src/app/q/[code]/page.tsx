@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/db"
 import { loadCatalogue } from "@/lib/product-finder-service"
 import { FinderForm } from "@/components/qr/finder-form"
+import { validateQrDestination } from "@/lib/qr-destination"
 
 export const dynamic = "force-dynamic"
 export const metadata: Metadata = { title: "Find a product", robots: { index: false, follow: false } }
@@ -13,7 +14,7 @@ export default async function QrPage({ params }: { params: Promise<{ code: strin
   const { code } = await params
   const channel = await prisma.qrChannel.findFirst({
     where: { code, organization: { subscriptionStatus: { not: "SUSPENDED" } } },
-    select: { id: true, status: true, typeId: true, formId: true, intro: true, organizationId: true, organization: { select: { name: true } }, form: { select: { status: true, deletedAt: true, source: { select: { active: true } } } } },
+    select: { id: true, status: true, typeId: true, formId: true, destinationUrl: true, intro: true, organizationId: true, organization: { select: { name: true } }, form: { select: { status: true, deletedAt: true, source: { select: { active: true } } } } },
   })
   if (!channel) notFound()
   if (channel.status !== "ACTIVE") {
@@ -26,8 +27,15 @@ export default async function QrPage({ params }: { params: Promise<{ code: strin
       </main>
     )
   }
+  // Dynamic destinations are checked again at scan time in case an older stored value is invalid.
+  const destination = channel.destinationUrl ? validateQrDestination(channel.destinationUrl) : null
+  if (destination && !destination.ok) notFound()
   const today = new Date().toISOString().slice(0, 10)
   await prisma.$executeRaw(Prisma.sql`INSERT INTO "QrScanDay" ("channelId", "day", "scans") VALUES (${channel.id}, ${today}, 1) ON CONFLICT ("channelId", "day") DO UPDATE SET "scans" = "QrScanDay"."scans" + 1`)
+  if (destination?.ok) {
+    await prisma.qrScanEvent.create({ data: { channelId: channel.id } })
+    redirect(destination.url)
+  }
   // A QR code made for one of your forms opens that form (and remembers which QR code was scanned).
   if (channel.formId) {
     const open = channel.form && !channel.form.deletedAt && channel.form.status === "PUBLISHED" && channel.form.source.active

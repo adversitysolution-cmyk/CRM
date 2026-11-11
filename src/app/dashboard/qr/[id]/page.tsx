@@ -10,6 +10,7 @@ import { listProductTypes } from "@/lib/queries/products"
 import { addDays } from "@/lib/timezone"
 import { CopyButton } from "@/components/copy-button"
 import { ChannelForm } from "@/components/qr/channel-form"
+import { DynamicQrForm } from "@/components/qr/dynamic-form"
 import { TrendChart } from "@/components/dashboard/trend-chart"
 
 export const metadata: Metadata = { title: "QR code" }
@@ -18,9 +19,9 @@ export default async function QrChannelPage({ params }: { params: Promise<{ id: 
   const { organization, membership } = await requireOrg()
   if (membership.role !== "OWNER" && membership.role !== "ADMIN") redirect("/dashboard")
   const { id } = await params
-  const channel = await prisma.qrChannel.findFirst({ where: { id, organizationId: organization.id }, include: { scanDays: { orderBy: { day: "desc" }, take: 60 }, form: { select: { id: true, name: true, status: true } } } })
+  const channel = await prisma.qrChannel.findFirst({ where: { id, organizationId: organization.id }, include: { scanDays: { orderBy: { day: "desc" } }, scanEvents: { orderBy: { scannedAt: "desc" }, take: 25 }, form: { select: { id: true, name: true, status: true } } } })
   if (!channel) notFound()
-  const [types, outcomes] = await Promise.all([
+  const [types, outcomes] = channel.destinationUrl ? [[], []] : await Promise.all([
     listProductTypes(organization.id),
     prisma.productEnquiry.groupBy({ by: ["outcome"], where: { organizationId: organization.id, channelId: channel.id }, _count: { _all: true } }),
   ])
@@ -54,7 +55,7 @@ export default async function QrChannelPage({ params }: { params: Promise<{ id: 
           <p className="break-all text-center text-[11px] text-neutral-500">{link}</p>
           <div className="flex justify-center gap-2">
             <CopyButton value={link} label="Copy link" className="rounded-lg border-[#C7D1EE] bg-white text-[11px] font-semibold" />
-            <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center rounded-lg border border-[#C7D1EE] bg-white px-3 py-1.5 text-[11px] font-semibold hover:bg-[#ECF1FF]">Try the form</a>
+            <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center rounded-lg border border-[#C7D1EE] bg-white px-3 py-1.5 text-[11px] font-semibold hover:bg-[#ECF1FF]">{channel.destinationUrl ? "Try the link" : "Try the form"}</a>
           </div>
           <p className="text-[11px] leading-relaxed text-neutral-500">The address never changes, so a printed poster keeps working even if you rename this or change the questions.</p>
         </section>
@@ -63,14 +64,15 @@ export default async function QrChannelPage({ params }: { params: Promise<{ id: 
           <section className="space-y-3 rounded-2xl border border-[#DCE3F5] bg-white p-5 shadow-2xs">
             <h2 className="text-sm font-bold text-foreground">How it is doing</h2>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {[["Scans", total], ["Asked for something", enquiries], ["We had it", count("IN_STOCK")], ["Waiting or not stocked", count("OUT_OF_STOCK") + count("NOT_IN_CATALOGUE")]].map(([label, value]) => (
+              {(channel.destinationUrl ? [["Scans", total], ["Last 7 days", channel.scanDays.filter((day) => day.day >= addDays(today, -6)).reduce((sum, day) => sum + day.scans, 0)]] : [["Scans", total], ["Asked for something", enquiries], ["We had it", count("IN_STOCK")], ["Waiting or not stocked", count("OUT_OF_STOCK") + count("NOT_IN_CATALOGUE")]]).map(([label, value]) => (
                 <div key={label as string} className="rounded-xl border border-[#E5EBFA] bg-[#F8FAFF] px-3 py-2.5"><p className="text-xl font-extrabold tabular-nums">{value}</p><p className="text-[11px] font-semibold text-neutral-500">{label}</p></div>
               ))}
             </div>
             <TrendChart id="scans" labelEvery={3} series={[{ name: "scans", color: "#1212C8", area: true, points: days.map((day) => ({ label: day.slice(5), value: byDay.get(day) ?? 0 })) }]} />
-            <p className="text-[11px] text-neutral-500">Scans in the last 14 days. Only counts are kept, never who scanned.</p>
-            <Link href={`/dashboard/interested?channel=${channel.id}`} className="text-xs font-semibold text-brand hover:underline">See the people who asked through this QR code</Link>
+            <p className="text-[11px] text-neutral-500">Scans in the last 14 days. {channel.destinationUrl ? "Scan times are anonymous; a scan alone cannot identify a person." : "Only counts are kept, never who scanned."}</p>
+            {!channel.destinationUrl && <Link href={`/dashboard/interested?channel=${channel.id}`} className="text-xs font-semibold text-brand hover:underline">See the people who asked through this QR code</Link>}
           </section>
+          {channel.destinationUrl && <section className="space-y-2 rounded-2xl border border-[#DCE3F5] bg-white p-5 shadow-2xs"><h2 className="text-sm font-bold">Recent scans</h2><p className="text-xs text-neutral-500">Latest 25 scan times in your organization’s time zone. Visitors are anonymous.</p>{channel.scanEvents.length ? <ul className="divide-y text-xs">{channel.scanEvents.map((scan) => <li key={scan.id} className="py-2"><time dateTime={scan.scannedAt.toISOString()}>{scan.scannedAt.toLocaleString("en-IN", { timeZone: organization.timezone })}</time></li>)}</ul> : <p className="text-xs text-neutral-500">No scans yet.</p>}</section>}
           {channel.form && (
             <section className="space-y-1 rounded-2xl border border-[#DCE3F5] bg-white p-5 shadow-2xs">
               <h2 className="text-sm font-bold text-foreground">Opens your form: {channel.form.name}</h2>
@@ -78,7 +80,7 @@ export default async function QrChannelPage({ params }: { params: Promise<{ id: 
               <Link href={`/dashboard/forms/${channel.form.id}`} className="inline-block text-xs font-semibold text-brand hover:underline">Edit the form</Link>
             </section>
           )}
-          <ChannelForm formLinked={!!channel.form} initial={{ id: channel.id, name: channel.name, typeId: channel.typeId, intro: channel.intro, status: channel.status }} types={types} />
+          {channel.destinationUrl ? <DynamicQrForm initial={{ id: channel.id, name: channel.name, destinationUrl: channel.destinationUrl, status: channel.status }} /> : <ChannelForm formLinked={!!channel.form} initial={{ id: channel.id, name: channel.name, typeId: channel.typeId, intro: channel.intro, status: channel.status }} types={types} />}
         </div>
       </div>
     </div>
