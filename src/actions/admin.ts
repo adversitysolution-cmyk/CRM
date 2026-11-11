@@ -123,6 +123,12 @@ export async function adminDeleteOrganization(
 
   const ownerEmail = org.memberships[0]?.user.email ?? null;
 
+  // Logins that belong only to this client. Deleting the workspace must free their emails too,
+  // otherwise the same address can never be used to onboard the client again.
+  const memberUserIds = (
+    await prisma.membership.findMany({ where: { organizationId }, select: { userId: true } })
+  ).map((member) => member.userId);
+
   if (ownerEmail) {
     await sendAccountDeletedEmail(ownerEmail, org.name);
   }
@@ -138,6 +144,9 @@ export async function adminDeleteOrganization(
       },
     }),
     prisma.organization.delete({ where: { id: organizationId } }),
+    prisma.user.deleteMany({
+      where: { id: { in: memberUserIds }, isSuperAdmin: false, memberships: { none: {} } },
+    }),
   ]);
 
   revalidatePath("/admin/clients");
