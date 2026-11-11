@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@/lib/mailer", () => ({ sendMail: vi.fn() }))
+vi.mock("@/lib/mailer", () => ({ sendMail: vi.fn(), emailSendingConfigured: () => true }))
 vi.mock("@/lib/auth", () => ({ requireOrg: vi.fn() }))
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 
