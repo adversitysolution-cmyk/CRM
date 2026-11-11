@@ -7,6 +7,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
+// Rendered per request, never prerendered: a prerendered copy ships with the build's server-action id and
+// a proxy that caches it (s-maxage) keeps serving a stale id after the next deploy, so Sign in returns 404.
+export const dynamic = "force-dynamic"
+
 export default function AdminLoginPage() {
   return (
     <div className="flex min-h-svh flex-col items-center justify-center bg-[#F5F8FF] px-4 py-12">
