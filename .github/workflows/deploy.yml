@@ -1,28 +1,60 @@
 name: Deploy
+# Runs after CI passes on main. Builds the images on GitHub (the shared VPS is too small to
+# build on), streams them to the server over SSH, runs migrations, then restarts the app.
 on:
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
 jobs:
   deploy:
-    if: github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      APP_DOMAIN: ${{ secrets.APP_DOMAIN }}
+      SSH_TARGET: ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}
+      SSH_PORT: ${{ secrets.VPS_PORT || '22' }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-      - uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          script: |
-            set -e
-            cd /opt/leadhub
-            git fetch origin main
-            git reset --hard ${{ github.event.workflow_run.head_sha }}
-            docker compose up -d --build
-            docker image prune -f
+          ref: ${{ env.SHA }}
+      - name: Build images
+        run: |
+          TAG="${SHA::12}"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          docker build --target runner --build-arg APP_URL="https://${APP_DOMAIN}" \
+            -t leadhub-app:latest -t "leadhub-app:$TAG" .
+          docker build --target migrator -t leadhub-migrate:latest -t "leadhub-migrate:$TAG" .
+      - name: Prepare SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$SSH_PORT" "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts
+          printf 'Host vps\n  HostName %s\n  User %s\n  Port %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n' \
+            "${{ secrets.VPS_HOST }}" "${{ secrets.VPS_USER }}" "$SSH_PORT" > ~/.ssh/config
+      - name: Check server is ready
+        run: ssh vps 'test -f /opt/leadhub/.env || { echo "Missing /opt/leadhub/.env on the server"; exit 1; }'
+      - name: Ship compose file and images
+        run: |
+          scp docker-compose.prod.yml vps:/opt/leadhub/docker-compose.prod.yml
+          docker save leadhub-app:latest "leadhub-app:$TAG" leadhub-migrate:latest "leadhub-migrate:$TAG" \
+            | gzip | ssh vps 'gunzip | docker load'
+      - name: Migrate and restart
+        run: |
+          ssh vps "set -e; cd /opt/leadhub; export IMAGE_TAG=$TAG; \
+            docker compose -f docker-compose.prod.yml up -d --remove-orphans; \
+            docker image prune -f; \
+            docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^leadhub-(app|migrate):' | grep -vE ':(latest|$TAG)$' | sort -r | tail -n +5 | xargs -r docker rmi || true"
       - name: Smoke test
-        run: bash scripts/smoke.sh https://${{ secrets.APP_DOMAIN }}
+        run: |
+          for i in 1 2 3 4 5 6; do
+            bash scripts/smoke.sh "https://${APP_DOMAIN}" && exit 0
+            sleep 10
+          done
+          bash scripts/smoke.sh "https://${APP_DOMAIN}"
