@@ -37,7 +37,7 @@ async function journey(key: string, graph: JourneyGraph, status: "ACTIVE" | "PAU
 }
 const enrolled = async (key: string) => (await prisma.journeyEnrollment.findMany({ where: { journeyId: ctx.journeys[key] }, select: { leadId: true } })).map((r) => r.leadId)
 const reload = (id: string) => prisma.journeyEnrollment.findUniqueOrThrow({ where: { id } })
-const as = (role = "OWNER", orgId = ctx.orgId) => auth.mockResolvedValue({ user: { id: ctx.userId }, organization: { id: orgId, timezone: "UTC" }, membership: { role } } as never)
+const as = (role = "OWNER", orgId = ctx.orgId) => auth.mockResolvedValue({ user: { id: ctx.userId }, organization: { id: orgId, timezone: "UTC", plan: "PRO", businessHours: null, autoAssignLeads: false }, membership: { role } } as never)
 
 describe("journey triggers, conditions and replies", () => {
   afterAll(async () => {

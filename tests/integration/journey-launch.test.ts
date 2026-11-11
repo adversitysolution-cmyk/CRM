@@ -13,7 +13,7 @@ const auth = vi.mocked(requireOrg)
 const LINK = "https://example.com/book"
 type Ctx = { orgId: string; otherOrgId: string; userId: string; senderId: string; journeyId: string; leads: string[]; foreignLead: string }
 let ctx: Ctx
-const as = (role: string, orgId = ctx.orgId) => auth.mockResolvedValue({ user: { id: ctx.userId }, organization: { id: orgId, timezone: "UTC" }, membership: { role } } as never)
+const as = (role: string, orgId = ctx.orgId) => auth.mockResolvedValue({ user: { id: ctx.userId }, organization: { id: orgId, timezone: "UTC", plan: "PRO", businessHours: null, autoAssignLeads: false }, membership: { role } } as never)
 
 const node = (id: string, type: string, config: Record<string, unknown> = {}) => ({ id, type, position: { x: 0, y: 0 }, config })
 const goodGraph = (senderId: string, subject = "Hello") => ({
