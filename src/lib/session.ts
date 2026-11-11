@@ -3,10 +3,10 @@ import { cache } from "react"
 import { prisma } from "@/lib/db"
 import { randomToken, sha256Hex } from "@/lib/crypto"
 import { SESSION_COOKIE } from "@/lib/session-cookie"
+import { env } from "@/lib/env"
 
 export { SESSION_COOKIE }
 const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000
-const EXTEND_THRESHOLD_MS = 15 * 24 * 60 * 60 * 1000
 
 export async function createSession(userId: string) {
   const token = randomToken(32)
@@ -20,7 +20,7 @@ export async function createSession(userId: string) {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
-    secure: process.env.NODE_ENV === "production",
+    secure: new URL(env.APP_URL).protocol === "https:",
     expires: expiresAt,
   })
   return token
@@ -51,23 +51,7 @@ export const getSession = cache(async () => {
     where: { tokenHash },
     include: { user: true },
   })
-  if (!session || session.expiresAt < new Date()) return null
-
-  if (session.expiresAt.getTime() - Date.now() < EXTEND_THRESHOLD_MS) {
-    const expiresAt = new Date(Date.now() + SESSION_LIFETIME_MS)
-    await prisma.session.update({
-      where: { id: session.id },
-      data: { expiresAt },
-    })
-    const store2 = await cookies()
-    store2.set(SESSION_COOKIE, token, {
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
-      secure: process.env.NODE_ENV === "production",
-      expires: expiresAt,
-    })
-  }
+  if (!session || !session.user.active || session.expiresAt < new Date()) return null
 
   return session
 })

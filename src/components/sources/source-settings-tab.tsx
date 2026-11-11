@@ -10,6 +10,13 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -20,24 +27,52 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { updateSource, toggleSource, deleteSource } from "@/actions/sources"
+import { updateSource, toggleSource, deleteSource, setSourcePipeline, setSourceDefaultAssignee } from "@/actions/sources"
 import type { ActionResult } from "@/actions/auth"
 
 const initialState: ActionResult = { ok: false }
+
+const HOLD = "hold"
 
 export function SourceSettingsTab({
   sourceId,
   name,
   active,
+  pipelines,
+  currentPipelineId,
+  members,
+  currentDefaultAssigneeId,
 }: {
   sourceId: string
   name: string
   active: boolean
+  pipelines: { id: string; name: string; isDefault: boolean }[]
+  currentPipelineId: string | null
+  members: { id: string; name: string }[]
+  currentDefaultAssigneeId: string | null
 }) {
   const router = useRouter()
   const [state, formAction, pending] = useActionState(updateSource, initialState)
   const [confirmText, setConfirmText] = React.useState("")
   const [isPaused, setIsPaused] = React.useState(!active)
+  const [pipelineId, setPipelineId] = React.useState(currentPipelineId ?? HOLD)
+  const [pipelinePending, setPipelinePending] = React.useState(false)
+  const [assigneeId, setAssigneeId] = React.useState(currentDefaultAssigneeId ?? "unassigned")
+  const [assigneePending, setAssigneePending] = React.useState(false)
+
+  async function handleAssigneeChange(value: string) {
+    setAssigneeId(value)
+    setAssigneePending(true)
+    const result = await setSourceDefaultAssignee(sourceId, value === "unassigned" ? null : value)
+    setAssigneePending(false)
+    if (!result.ok) {
+      setAssigneeId(currentDefaultAssigneeId ?? "unassigned")
+      toast.error(result.message ?? "Could not update default assignee")
+    } else {
+      toast.success("Default assignee updated")
+      router.refresh()
+    }
+  }
 
   async function handleToggle(checked: boolean) {
     setIsPaused(!checked)
@@ -46,6 +81,20 @@ export function SourceSettingsTab({
       setIsPaused(active)
       toast.error(result.message ?? "Could not update source")
     } else {
+      router.refresh()
+    }
+  }
+
+  async function handlePipelineChange(value: string) {
+    setPipelineId(value)
+    setPipelinePending(true)
+    const result = await setSourcePipeline(sourceId, value === HOLD ? null : value)
+    setPipelinePending(false)
+    if (!result.ok) {
+      setPipelineId(currentPipelineId ?? HOLD)
+      toast.error(result.message ?? "Could not update pipeline")
+    } else {
+      toast.success("Pipeline updated")
       router.refresh()
     }
   }
@@ -70,6 +119,56 @@ export function SourceSettingsTab({
               Save
             </Button>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Pipeline</CardTitle>
+          <CardDescription>
+            Choose whether new leads from this source join a pipeline by themselves, or wait in your
+            Leads list until you add them. Leads already received are not moved.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Select value={pipelineId} onValueChange={handlePipelineChange} disabled={pipelinePending}>
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Choose a pipeline" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={HOLD}>Don&apos;t add to a pipeline yet (recommended)</SelectItem>
+              {pipelines.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  Add to {p.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Default assignee</CardTitle>
+          <CardDescription>
+            Every new lead from this source is assigned to this person immediately, instead of landing
+            unassigned. Leads already received are untouched.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Select value={assigneeId} onValueChange={handleAssigneeChange} disabled={assigneePending}>
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Unassigned" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="unassigned">Unassigned</SelectItem>
+              {members.map((m) => (
+                <SelectItem key={m.id} value={m.id}>
+                  {m.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </CardContent>
       </Card>
 

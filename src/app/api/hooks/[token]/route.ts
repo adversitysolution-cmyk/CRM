@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db"
 import { decrypt } from "@/lib/crypto"
 import { ingestLeads } from "@/lib/ingest"
 import { rateLimit, RATE_LIMITS } from "@/lib/rate-limit"
+import { PayloadTooLargeError, readRequestText } from "@/lib/request-security"
 
 const MAX_BODY_BYTES = 256 * 1024
 
@@ -32,19 +33,13 @@ export async function GET(
   const { token } = await params
   const source = await prisma.leadSource.findUnique({ where: { token } })
   if (!source) return json({ ok: false, error: "not_found" }, 404)
+  if (source.type === "FORM") return json({ ok: false, error: "not_found" }, 404)
   return json({ status: "ready" }, 200)
 }
 
 async function parseBody(request: Request): Promise<unknown | null> {
   const contentType = request.headers.get("content-type") ?? ""
-  const text = await request.text()
-
-  if (Buffer.byteLength(text, "utf8") > MAX_BODY_BYTES) {
-    throw new Response(JSON.stringify({ ok: false, error: "payload_too_large" }), {
-      status: 413,
-      headers: { "content-type": "application/json", ...corsHeaders() },
-    })
-  }
+  const text = await readRequestText(request, MAX_BODY_BYTES)
 
   if (contentType.includes("application/json")) {
     try {
@@ -89,6 +84,7 @@ export async function POST(
 
   const source = await prisma.leadSource.findUnique({ where: { token } })
   if (!source) return json({ ok: false, error: "not_found" }, 404)
+  if (source.type === "FORM") return json({ ok: false, error: "not_found" }, 404)
   if (!source.active) return json({ ok: false, error: "source_paused" }, 403)
 
   const limited = rateLimit(`webhook:${token}`, RATE_LIMITS.webhook.limit, RATE_LIMITS.webhook.windowMs)
@@ -107,7 +103,7 @@ export async function POST(
   try {
     payload = await parseBody(request)
   } catch (early) {
-    if (early instanceof Response) return early
+    if (early instanceof PayloadTooLargeError) return json({ ok: false, error: "payload_too_large" }, 413)
     return json({ ok: false, error: "invalid_body" }, 400)
   }
 

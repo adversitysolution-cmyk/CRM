@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { copyText } from "@/lib/copy-text"
 import { Check, Copy } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "cn"
@@ -18,11 +19,12 @@ export function CopyButton({
 
   async function handleCopy() {
     try {
-      await navigator.clipboard.writeText(value)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
+      if (await copyText(value)) {
+        setCopied(true)
+        setTimeout(() => setCopied(false), 1500)
+      }
     } catch {
-      // Clipboard API unavailable; nothing else to do.
+      // Nothing else to do.
     }
   }
 

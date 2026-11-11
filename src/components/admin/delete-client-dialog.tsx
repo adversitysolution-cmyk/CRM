@@ -47,19 +47,19 @@ export function DeleteClientDialog({
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="rounded-2xl border border-[#E2DFD8] bg-white text-neutral-900 sm:max-w-md shadow-xl">
+        <DialogContent className="rounded-2xl border border-[#DCE3F5] bg-white text-foreground sm:max-w-md shadow-xl">
           <DialogHeader>
             <div className="flex size-10 items-center justify-center rounded-xl bg-red-50 text-red-600 mb-2 border border-red-100">
               <AlertTriangle className="size-5" />
             </div>
-            <DialogTitle className="text-neutral-900 text-lg font-bold">Delete {organizationName}?</DialogTitle>
+            <DialogTitle className="text-foreground text-lg font-bold">Delete {organizationName}?</DialogTitle>
             <DialogDescription className="text-neutral-600 text-xs sm:text-sm">
               This permanently deletes the workspace, its leads, sources, and API keys. This action cannot be
               undone.
               {ownerEmail && (
                 <>
                   {" "}
-                  An automated email will be dispatched to <span className="font-mono text-neutral-900 font-semibold">{ownerEmail}</span>{" "}
+                  An automated email will be dispatched to <span className="font-mono text-foreground font-semibold">{ownerEmail}</span>{" "}
                   confirming their workspace deletion.
                 </>
               )}
@@ -85,7 +85,7 @@ export function DeleteClientDialog({
                 value={confirmText}
                 onChange={(e) => setConfirmText(e.target.value)}
                 autoComplete="off"
-                className="h-10 rounded-xl border-[#D8D5CD] bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-red-600 focus:ring-1 focus:ring-red-600 shadow-2xs"
+                className="h-10 rounded-xl border-[#C7D1EE] bg-white px-3 text-sm text-foreground placeholder:text-neutral-400 focus:border-red-600 focus:ring-1 focus:ring-red-600 shadow-2xs"
               />
             </div>
 
@@ -94,7 +94,7 @@ export function DeleteClientDialog({
                 type="button"
                 variant="outline"
                 onClick={() => setOpen(false)}
-                className="rounded-xl border-[#D8D5CD] bg-white text-neutral-700 hover:bg-[#F4F1EA] shadow-2xs text-xs font-semibold"
+                className="rounded-xl border-[#C7D1EE] bg-white text-neutral-700 hover:bg-[#ECF1FF] shadow-2xs text-xs font-semibold"
               >
                 Cancel
               </Button>

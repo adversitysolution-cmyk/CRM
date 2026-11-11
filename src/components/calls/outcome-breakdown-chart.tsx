@@ -5,7 +5,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { OUTCOME_LABEL } from "@/lib/lead-stage"
 
 const chartConfig = {
-  count: { label: "Calls", color: "#171717" },
+  count: { label: "Calls", color: "#1212C8" },
 } satisfies ChartConfig
 
 export function OutcomeBreakdownChart({ data }: { data: { outcome: string; count: number }[] }) {

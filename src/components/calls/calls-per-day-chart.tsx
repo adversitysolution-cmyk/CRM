@@ -4,7 +4,7 @@ import { Bar, BarChart, CartesianGrid, XAxis } from "recharts"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 
 const chartConfig = {
-  count: { label: "Calls", color: "#171717" },
+  count: { label: "Calls", color: "#1212C8" },
 } satisfies ChartConfig
 
 export function CallsPerDayChart({ data }: { data: { date: string; count: number }[] }) {

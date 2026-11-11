@@ -1,0 +1,99 @@
+# Production stack for the shared aaPanel VPS.
+# - Images are built on GitHub and loaded onto the server (see .github/workflows/deploy.yml);
+#   nothing is built on the server.
+# - No Caddy: aaPanel's nginx owns ports 80/443 and reverse-proxies the domain to 127.0.0.1:3210.
+name: leadhub-prod
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+x-worker: &worker
+  image: curlimages/curl:8.11.1
+  restart: unless-stopped
+  environment:
+    CRON_SECRET: ${CRON_SECRET}
+  depends_on: [app]
+  networks: [internal]
+  logging: *logging
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: leadhub
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: leadhub
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]
+    logging: *logging
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U leadhub -d leadhub"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  migrate:
+    image: leadhub-migrate:${IMAGE_TAG:-latest}
+    environment:
+      DATABASE_URL: postgresql://leadhub:${POSTGRES_PASSWORD}@db:5432/leadhub
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+    restart: "no"
+  app:
+    image: leadhub-app:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://leadhub:${POSTGRES_PASSWORD}@db:5432/leadhub
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:3210:3000"
+    volumes:
+      - uploads:/data/uploads
+    networks: [internal, web]
+    logging: *logging
+  campaign-worker:
+    <<: *worker
+    command: ["sh", "-c", "while :; do if [ -n \"$$CRON_SECRET\" ]; then curl -fsS -X POST http://app:3000/api/cron/campaign-send -H \"Authorization: Bearer $$CRON_SECRET\" >/dev/null || true; fi; sleep 30; done"]
+  journey-worker:
+    <<: *worker
+    command: ["sh", "-c", "while :; do if [ -n \"$$CRON_SECRET\" ]; then curl -fsS -X POST http://app:3000/api/cron/journeys -H \"Authorization: Bearer $$CRON_SECRET\" >/dev/null || true; fi; sleep 30; done"]
+  meeting-reminder-worker:
+    <<: *worker
+    command: ["sh", "-c", "while :; do if [ -n \"$$CRON_SECRET\" ]; then curl -fsS -X POST http://app:3000/api/cron/meeting-reminders -H \"Authorization: Bearer $$CRON_SECRET\" >/dev/null || true; fi; sleep 60; done"]
+  waiting-leads-digest-worker:
+    <<: *worker
+    command: ["sh", "-c", "while :; do if [ -n \"$$CRON_SECRET\" ]; then curl -fsS -X POST http://app:3000/api/cron/waiting-leads-digest -H \"Authorization: Bearer $$CRON_SECRET\" >/dev/null || true; fi; sleep 3600; done"]
+  backup:
+    image: prodrigestivill/postgres-backup-local:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: leadhub
+      POSTGRES_USER: leadhub
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      SCHEDULE: "@daily"
+      BACKUP_KEEP_DAYS: "7"
+      BACKUP_KEEP_WEEKS: "4"
+      BACKUP_KEEP_MONTHS: "3"
+    volumes:
+      - ./backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+    logging: *logging
+volumes:
+  pgdata:
+  uploads:
+networks:
+  internal:
+    internal: true
+  web:

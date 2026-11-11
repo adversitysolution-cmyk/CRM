@@ -1,5 +1,6 @@
 "use server"
 
+import { cleanReviewUrl } from "@/lib/after-sales-rules"
 import { z } from "zod"
 import { revalidatePath } from "next/cache"
 import { prisma } from "@/lib/db"
@@ -100,5 +101,79 @@ export async function changePassword(
   await prisma.user.update({ where: { id: user.id }, data: { passwordHash } })
   await destroyAllSessions(user.id)
 
+  return { ok: true }
+}
+
+const quotationSettingsSchema = z.object({
+  quotationTermsText: z.string().trim().max(2000).optional(),
+  quotationValidityDays: z.coerce.number().int().min(1).max(365),
+})
+
+/** Printed on every quotation PDF footer / used to compute its "Valid until" date — see src/lib/pdf/quotation-pdf.tsx. */
+export async function updateQuotationSettings(
+  _prev: unknown,
+  formData: FormData
+): Promise<ActionResult> {
+  const { organization, membership } = await requireOrg()
+  if (membership.role !== "OWNER" && membership.role !== "ADMIN") {
+    return { ok: false, message: "Only owners and admins can edit quotation settings" }
+  }
+
+  const parsed = quotationSettingsSchema.safeParse({
+    quotationTermsText: formData.get("quotationTermsText") || undefined,
+    quotationValidityDays: formData.get("quotationValidityDays") || 15,
+  })
+  if (!parsed.success) return { ok: false, fieldErrors: parsed.error.flatten().fieldErrors }
+
+  await prisma.organization.update({
+    where: { id: organization.id },
+    data: {
+      quotationTermsText: parsed.data.quotationTermsText ?? null,
+      quotationValidityDays: parsed.data.quotationValidityDays,
+    },
+  })
+
+  revalidatePath("/dashboard/settings")
+  return { ok: true }
+}
+
+const reconnectSettingsSchema = z.object({
+  reconnectIntervalDays: z.coerce.number().int().min(1).max(730),
+  recycleIntervalDays: z.coerce.number().int().min(1).max(730),
+  dormantAfterDays: z.coerce.number().int().min(0).max(730),
+  reviewUrl: z.string().trim().max(500).default(""),
+})
+
+/** How long a won/lost lead sits before the reconnect/recycle-leads crons re-enter it into the pipeline — see src/lib/move-lead-stage.ts. */
+export async function updateReconnectSettings(
+  _prev: unknown,
+  formData: FormData
+): Promise<ActionResult> {
+  const { organization, membership } = await requireOrg()
+  if (membership.role !== "OWNER" && membership.role !== "ADMIN") {
+    return { ok: false, message: "Only owners and admins can edit retention settings" }
+  }
+
+  const parsed = reconnectSettingsSchema.safeParse({
+    reconnectIntervalDays: formData.get("reconnectIntervalDays") || 90,
+    recycleIntervalDays: formData.get("recycleIntervalDays") || 30,
+    dormantAfterDays: formData.get("dormantAfterDays") ?? 90,
+    reviewUrl: formData.get("reviewUrl") ?? "",
+  })
+  if (!parsed.success) return { ok: false, fieldErrors: parsed.error.flatten().fieldErrors }
+  const reviewUrl = cleanReviewUrl(parsed.data.reviewUrl)
+  if (parsed.data.reviewUrl.trim() && !reviewUrl) return { ok: false, fieldErrors: { reviewUrl: ["Enter a web address starting with https://"] } }
+
+  await prisma.organization.update({
+    where: { id: organization.id },
+    data: {
+      reconnectIntervalDays: parsed.data.reconnectIntervalDays,
+      recycleIntervalDays: parsed.data.recycleIntervalDays,
+      dormantAfterDays: parsed.data.dormantAfterDays,
+      reviewUrl,
+    },
+  })
+
+  revalidatePath("/dashboard/settings")
   return { ok: true }
 }

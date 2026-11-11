@@ -5,10 +5,14 @@ import { getOrganizationForAdmin } from "@/lib/queries/admin"
 import { AdminStatCard } from "@/components/admin/admin-stat-card"
 import { AdminApiCallsChart } from "@/components/admin/admin-api-calls-chart"
 import { DeleteClientDialog } from "@/components/admin/delete-client-dialog"
+import { SubscriptionStatusControl } from "@/components/admin/subscription-status-control"
+import { PlanControl } from "@/components/admin/plan-control"
+import { prisma } from "@/lib/db"
+import { loadPlans } from "@/lib/plan-service"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { format, formatDistanceToNow } from "date-fns"
 
-export const metadata: Metadata = { title: "Client Detail — LeadHub Admin" }
+export const metadata: Metadata = { title: "Client Detail" }
 
 export default async function AdminClientDetailPage({
   params,
@@ -18,6 +22,12 @@ export default async function AdminClientDetailPage({
   const { id } = await params
   const org = await getOrganizationForAdmin(id)
   if (!org) notFound()
+  const [planRow, planOptions] = await Promise.all([
+    prisma.organization.findUnique({ where: { id }, select: { plan: true, planDefinition: { select: { key: true, name: true, versions: { orderBy: { version: "desc" }, take: 1, select: { version: true } } } }, planVersion: { select: { version: true } } } }),
+    loadPlans({ includeCustom: true }),
+  ])
+  const planKey = planRow?.planDefinition?.key ?? org.plan
+  const planName = planRow?.planDefinition?.name ?? org.plan
 
   const owner = org.members.find((m) => m.role === "OWNER") ?? org.members[0] ?? null
 
@@ -25,16 +35,32 @@ export default async function AdminClientDetailPage({
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-900">{org.name}</h1>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">{org.name}</h1>
           <p className="text-xs sm:text-sm text-neutral-600 mt-1">
             {org.companyType} • Created {format(org.createdAt, "MMM d, yyyy")} • {org.timezone}
           </p>
         </div>
-        <DeleteClientDialog
-          organizationId={org.id}
-          organizationName={org.name}
-          ownerEmail={owner?.email ?? null}
-        />
+        <div className="flex items-center gap-2">
+          <PlanControl
+            organizationId={org.id}
+            organizationName={org.name}
+            planKey={planKey}
+            planName={planName}
+            planVersion={planRow?.planVersion?.version ?? 0}
+            latestVersion={planRow?.planDefinition?.versions[0]?.version ?? 0}
+            options={planOptions.map((plan) => ({ key: plan.key, name: plan.name, isCustom: plan.isCustom }))}
+          />
+          <SubscriptionStatusControl
+            organizationId={org.id}
+            organizationName={org.name}
+            subscriptionStatus={org.subscriptionStatus}
+          />
+          <DeleteClientDialog
+            organizationId={org.id}
+            organizationName={org.name}
+            ownerEmail={owner?.email ?? null}
+          />
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -44,21 +70,21 @@ export default async function AdminClientDetailPage({
         <AdminStatCard label="API calls (30d)" value={org.apiCallsLast30} icon={Activity} hint={`${org.apiCallCountAllTime} all-time`} />
       </div>
 
-      <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
+      <div className="rounded-2xl border border-[#DCE3F5] bg-white p-6 shadow-2xs">
         <div className="mb-4">
-          <h3 className="text-base font-bold text-neutral-900">API Calls Per Day</h3>
+          <h3 className="text-base font-bold text-foreground">API Calls Per Day</h3>
           <p className="text-xs text-neutral-500">Trailing 14-day request volume for this client</p>
         </div>
         <AdminApiCallsChart data={org.requestsPerDay} />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
-          <h3 className="text-base font-bold text-neutral-900 mb-4">Members</h3>
-          <div className="overflow-hidden rounded-xl border border-[#ECE9E2]">
+        <div className="rounded-2xl border border-[#DCE3F5] bg-white p-6 shadow-2xs">
+          <h3 className="text-base font-bold text-foreground mb-4">Members</h3>
+          <div className="overflow-hidden rounded-xl border border-[#E5EBFA]">
             <Table>
               <TableHeader>
-                <TableRow className="border-b border-[#ECE9E2] bg-[#FAF8F5] hover:bg-transparent">
+                <TableRow className="border-b border-[#E5EBFA] bg-[#F5F8FF] hover:bg-transparent">
                   <TableHead className="text-xs font-semibold text-neutral-600">Name</TableHead>
                   <TableHead className="text-xs font-semibold text-neutral-600">Email</TableHead>
                   <TableHead className="text-xs font-semibold text-neutral-600">Role</TableHead>
@@ -66,11 +92,11 @@ export default async function AdminClientDetailPage({
               </TableHeader>
               <TableBody>
                 {org.members.map((m) => (
-                  <TableRow key={m.id} className="border-b border-[#F0EDE6] hover:bg-[#FAF8F5]">
-                    <TableCell className="text-xs font-semibold text-neutral-900">{m.name}</TableCell>
+                  <TableRow key={m.id} className="border-b border-[#E9EEFC] hover:bg-[#F5F8FF]">
+                    <TableCell className="text-xs font-semibold text-foreground">{m.name}</TableCell>
                     <TableCell className="text-[11px] font-mono text-neutral-600">{m.email}</TableCell>
                     <TableCell>
-                      <span className="rounded-md border border-[#E2DFD8] bg-[#F4F1EB] px-2 py-0.5 text-[10px] font-semibold text-neutral-700">
+                      <span className="rounded-md border border-[#DCE3F5] bg-[#ECF1FF] px-2 py-0.5 text-[10px] font-semibold text-neutral-700">
                         {m.role}
                       </span>
                     </TableCell>
@@ -81,10 +107,10 @@ export default async function AdminClientDetailPage({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
+        <div className="rounded-2xl border border-[#DCE3F5] bg-white p-6 shadow-2xs">
           <div className="flex items-center gap-2 mb-4">
             <LogIn className="size-4 text-neutral-700" />
-            <h3 className="text-base font-bold text-neutral-900">Recent Login Activity</h3>
+            <h3 className="text-base font-bold text-foreground">Recent Login Activity</h3>
           </div>
           <div className="space-y-2">
             {org.recentLogins.length === 0 && (
@@ -93,7 +119,7 @@ export default async function AdminClientDetailPage({
             {org.recentLogins.map((login) => (
               <div
                 key={login.id}
-                className="flex items-center justify-between rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] px-4 py-2.5"
+                className="flex items-center justify-between rounded-xl border border-[#E5EBFA] bg-[#F5F8FF] px-4 py-2.5"
               >
                 <div className="flex items-center gap-2">
                   <span
@@ -111,12 +137,12 @@ export default async function AdminClientDetailPage({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
-          <h3 className="text-base font-bold text-neutral-900 mb-4">Lead Sources</h3>
-          <div className="overflow-hidden rounded-xl border border-[#ECE9E2]">
+        <div className="rounded-2xl border border-[#DCE3F5] bg-white p-6 shadow-2xs">
+          <h3 className="text-base font-bold text-foreground mb-4">Lead Sources</h3>
+          <div className="overflow-hidden rounded-xl border border-[#E5EBFA]">
             <Table>
               <TableHeader>
-                <TableRow className="border-b border-[#ECE9E2] bg-[#FAF8F5] hover:bg-transparent">
+                <TableRow className="border-b border-[#E5EBFA] bg-[#F5F8FF] hover:bg-transparent">
                   <TableHead className="text-xs font-semibold text-neutral-600">Name</TableHead>
                   <TableHead className="text-xs font-semibold text-neutral-600">Type</TableHead>
                   <TableHead className="text-xs font-semibold text-neutral-600">Status</TableHead>
@@ -125,10 +151,10 @@ export default async function AdminClientDetailPage({
               </TableHeader>
               <TableBody>
                 {org.sources.map((s) => (
-                  <TableRow key={s.id} className="border-b border-[#F0EDE6] hover:bg-[#FAF8F5]">
-                    <TableCell className="text-xs font-semibold text-neutral-900">{s.name}</TableCell>
+                  <TableRow key={s.id} className="border-b border-[#E9EEFC] hover:bg-[#F5F8FF]">
+                    <TableCell className="text-xs font-semibold text-foreground">{s.name}</TableCell>
                     <TableCell>
-                      <span className="rounded-md border border-[#E2DFD8] bg-[#F4F1EB] px-2 py-0.5 text-[10px] font-semibold text-neutral-700">
+                      <span className="rounded-md border border-[#DCE3F5] bg-[#ECF1FF] px-2 py-0.5 text-[10px] font-semibold text-neutral-700">
                         {s.type.replace(/_/g, " ")}
                       </span>
                     </TableCell>
@@ -152,12 +178,12 @@ export default async function AdminClientDetailPage({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-[#E2DFD8] bg-white p-6 shadow-2xs">
-          <h3 className="text-base font-bold text-neutral-900 mb-4">API Keys</h3>
-          <div className="overflow-hidden rounded-xl border border-[#ECE9E2]">
+        <div className="rounded-2xl border border-[#DCE3F5] bg-white p-6 shadow-2xs">
+          <h3 className="text-base font-bold text-foreground mb-4">API Keys</h3>
+          <div className="overflow-hidden rounded-xl border border-[#E5EBFA]">
             <Table>
               <TableHeader>
-                <TableRow className="border-b border-[#ECE9E2] bg-[#FAF8F5] hover:bg-transparent">
+                <TableRow className="border-b border-[#E5EBFA] bg-[#F5F8FF] hover:bg-transparent">
                   <TableHead className="text-xs font-semibold text-neutral-600">Name</TableHead>
                   <TableHead className="text-xs font-semibold text-neutral-600">Prefix</TableHead>
                   <TableHead className="text-xs font-semibold text-neutral-600">Status</TableHead>
@@ -166,8 +192,8 @@ export default async function AdminClientDetailPage({
               </TableHeader>
               <TableBody>
                 {org.apiKeys.map((k) => (
-                  <TableRow key={k.id} className="border-b border-[#F0EDE6] hover:bg-[#FAF8F5]">
-                    <TableCell className="text-xs font-semibold text-neutral-900">{k.name}</TableCell>
+                  <TableRow key={k.id} className="border-b border-[#E9EEFC] hover:bg-[#F5F8FF]">
+                    <TableCell className="text-xs font-semibold text-foreground">{k.name}</TableCell>
                     <TableCell className="text-[11px] font-mono text-neutral-600">{k.prefix}…</TableCell>
                     <TableCell className="text-[11px] text-neutral-600 font-medium">
                       {k.revokedAt ? "Revoked" : "Active"}

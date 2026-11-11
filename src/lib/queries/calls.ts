@@ -2,6 +2,9 @@ import "server-only"
 import type { LeadStage, CallOutcome } from "@prisma/client"
 import { prisma } from "@/lib/db"
 import { CALL_OUTCOMES } from "@/lib/lead-stage"
+import { classifyLeadHealth, HEALTH_PRIORITY } from "@/lib/lead-health"
+import { computeLeadScore } from "@/lib/lead-score"
+import { isLeadQualified } from "@/lib/qualification"
 
 const OPEN_STAGES: LeadStage[] = ["NEW", "ATTEMPTED", "CONTACTED", "FOLLOW_UP"]
 const ALL_STAGES: LeadStage[] = ["NEW", "ATTEMPTED", "CONTACTED", "FOLLOW_UP", "CONVERTED", "NOT_INTERESTED", "LOST"]
@@ -65,7 +68,21 @@ export async function getLeadCallDetail(
     include: {
       source: true,
       assignedTo: { select: { id: true, name: true, email: true } },
-      campaign: { select: { id: true, name: true } },
+      possibleDuplicateOf: { select: { id: true, name: true, receivedAt: true } },
+      pipelineStage: {
+        select: {
+          id: true, name: true, color: true, isWonStage: true, isLostStage: true,
+          allowWhatsApp: true, allowEmail: true, allowMeeting: true, allowQuotation: true, allowPayment: true, allowWebhook: true,
+        },
+      },
+      pipeline: {
+        include: {
+          stages: {
+            orderBy: { position: "asc" },
+            select: { id: true, name: true, color: true, position: true, handlerType: true, handlerTeamId: true, isWonStage: true, isLostStage: true },
+          },
+        },
+      },
       callLogs: {
         orderBy: { createdAt: "desc" },
         include: { calledBy: { select: { id: true, name: true } } },
@@ -78,6 +95,52 @@ export async function getLeadCallDetail(
         orderBy: { createdAt: "desc" },
         include: { author: { select: { id: true, name: true } } },
       },
+      stageChanges: {
+        orderBy: { createdAt: "desc" },
+        include: { changedBy: { select: { id: true, name: true } } },
+      },
+      journeyEnrollments: {
+        where: { status: { in: ["ACTIVE", "WAITING", "ON_HOLD"] } },
+        orderBy: { enrolledAt: "desc" },
+        take: 10,
+        select: { id: true, status: true, heldAt: true, heldReason: true, enrolledAt: true, nextRunAt: true, currentNodeId: true, journeyId: true, journey: { select: { name: true, isPlan: true, planPurpose: true } }, version: { select: { graph: true } } },
+      },
+      trackedLinks: {
+        orderBy: { createdAt: "desc" },
+        take: 20,
+        select: { id: true, kind: true, createdAt: true, clickCount: true, lastClickedAt: true, product: { select: { name: true } }, file: { select: { title: true } } },
+      },
+      events: {
+        orderBy: { createdAt: "desc" },
+        take: 60,
+        select: { id: true, createdAt: true, type: true, summary: true, actor: { select: { name: true } } },
+      },
+      whatsappMessages: {
+        where: { OR: [{ direction: "INBOUND" }, { sentById: null }] },
+        orderBy: { createdAt: "desc" },
+        take: 40,
+        select: { id: true, createdAt: true, direction: true, kind: true, body: true, templateName: true },
+      },
+      quotations: {
+        orderBy: { createdAt: "desc" },
+        include: {
+          lines: { orderBy: { position: "asc" } },
+          statusChanges: { orderBy: { createdAt: "asc" }, include: { changedBy: { select: { name: true } } } },
+        },
+      },
+      meetings: {
+        orderBy: { scheduledAt: "desc" },
+        include: {
+          createdBy: { select: { id: true, name: true } },
+          booking: {
+            select: { id: true, hostId: true, status: true, locationType: true },
+          },
+        },
+      },
+      payments: {
+        orderBy: { receivedAt: "desc" },
+        include: { recordedBy: { select: { id: true, name: true } } },
+      },
     },
   })
 }
@@ -89,22 +152,47 @@ export async function getTelecallerById(organizationId: string, telecallerId: st
   })
 }
 
-export async function getTelecallersForOrg(organizationId: string) {
+/**
+ * Everyone a lead can actually be handed to — Telecallers and Members, not
+ * Owner/Admin (they manage the workspace, they don't sit in a personal
+ * queue). Used for the Leads page's assign-to dropdowns and the pipeline
+ * stage's "default owner" picker; includes `title` (the free-text function
+ * label, e.g. "Business Developer") so those pickers can show it. Active
+ * members only — a deactivated person shouldn't be pickable for new work.
+ */
+export async function getAssignableMembersForOrg(organizationId: string, roles: ("TELECALLER" | "MEMBER")[] = ["TELECALLER"]) {
   return prisma.membership.findMany({
     relationLoadStrategy: "join",
-    where: { organizationId, role: "TELECALLER" },
+    where: { organizationId, role: { in: roles }, user: { active: true } },
     include: {
-      user: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          active: true,
-          createdAt: true,
-        },
-      },
+      user: { select: { id: true, name: true, email: true, active: true } },
     },
     orderBy: { createdAt: "asc" },
+  })
+}
+
+/** Same Telecaller+Member set as getAssignableMembersForOrg, but including inactive ones — for the team management page, which needs to show/reactivate them. */
+export async function getTeamForOrg(organizationId: string) {
+  return prisma.membership.findMany({
+    relationLoadStrategy: "join",
+    where: { organizationId, role: { in: ["TELECALLER", "MEMBER"] } },
+    include: {
+      user: { select: { id: true, name: true, email: true, active: true, createdAt: true } },
+      teamMemberships: { include: { team: { select: { id: true, name: true, active: true } } } },
+    },
+    orderBy: { createdAt: "asc" },
+  })
+}
+
+/** Workspace owner and administrators, kept separate from operational workers. */
+export async function getWorkspaceManagersForOrg(organizationId: string) {
+  return prisma.membership.findMany({
+    relationLoadStrategy: "join",
+    where: { organizationId, role: { in: ["OWNER", "ADMIN"] } },
+    include: {
+      user: { select: { id: true, name: true, email: true, active: true, createdAt: true } },
+    },
+    orderBy: [{ role: "asc" }, { createdAt: "asc" }],
   })
 }
 
@@ -184,10 +272,6 @@ export async function getFunnelCounts(organizationId: string) {
   return stages.map((stage) => ({ stage, count: byStage.get(stage) ?? 0 }))
 }
 
-export async function getUnassignedLeadCount(organizationId: string) {
-  return prisma.lead.count({ where: { organizationId, assignedToId: null } })
-}
-
 const CLOSED_STAGES: LeadStage[] = ["CONVERTED", "NOT_INTERESTED", "LOST"]
 
 /**
@@ -195,6 +279,11 @@ const CLOSED_STAGES: LeadStage[] = ["CONVERTED", "NOT_INTERESTED", "LOST"]
  * overdue/due follow-ups first, then untouched new leads, then everything
  * else still open, with closed leads set aside. One query, grouped in
  * memory, so opening "My Calls" costs a single round trip.
+ *
+ * "New" and "closed" are read off the lead's own PipelineStage
+ * (isEntryStage/isWonStage/isLostStage) when it has one, so a custom
+ * pipeline's stages classify correctly — falling back to the legacy `stage`
+ * enum only for a lead that predates pipelines (stageId null).
  */
 export async function getTelecallerDashboard(
   organizationId: string,
@@ -203,7 +292,7 @@ export async function getTelecallerDashboard(
   const leads = await prisma.lead.findMany({
     relationLoadStrategy: "join",
     where: { organizationId, assignedToId: telecallerId },
-    include: { source: true },
+    include: { source: true, pipeline: { select: { id: true, name: true } }, pipelineStage: true },
     orderBy: [
       { nextFollowUpAt: { sort: "asc", nulls: "last" } },
       { receivedAt: "desc" },
@@ -220,22 +309,115 @@ export async function getTelecallerDashboard(
   const closed: QueueLead[] = []
 
   for (const lead of leads) {
-    if (CLOSED_STAGES.includes(lead.stage)) {
+    const isClosed = lead.pipelineStage
+      ? lead.pipelineStage.isWonStage || lead.pipelineStage.isLostStage
+      : CLOSED_STAGES.includes(lead.stage)
+    const isNew = lead.pipelineStage ? lead.pipelineStage.isEntryStage : lead.stage === "NEW"
+
+    if (isClosed) {
       closed.push(lead)
     } else if (lead.nextFollowUpAt) {
       if (lead.nextFollowUpAt <= now) overdue.push(lead)
       else upcoming.push(lead)
-    } else if (lead.stage === "NEW") {
+    } else if (isNew) {
       newLeads.push(lead)
     } else {
       inProgress.push(lead)
     }
   }
 
-  return { overdue, upcoming, newLeads, inProgress, closed }
+  return { overdue, upcoming, newLeads, inProgress, closed, all: leads }
 }
 
-/** Overdue-or-due-now follow-up count for a telecaller's sidebar badge. Cheap single count query. */
+/**
+ * Personal queue tabs come from the configured stages this worker can own.
+ * Telecallers see TELECALLER stages; Members see stages assigned to one of
+ * their business teams. The lead query remains assignment-scoped, so only
+ * the selected owner sees and operates a handed-off lead.
+ */
+export async function getWorkerStageQueue(
+  organizationId: string,
+  userId: string,
+  membershipId: string,
+  role: "TELECALLER" | "MEMBER",
+) {
+  const [rawLeads, stages] = await Promise.all([
+    prisma.lead.findMany({
+      relationLoadStrategy: "join",
+      where: {
+        organizationId,
+        assignedToId: userId,
+        dormantAt: null,
+        OR: [
+          {
+            pipelineStage: {
+              is: { isWonStage: false, isLostStage: false },
+            },
+          },
+          {
+            stageId: null,
+            stage: { notIn: CLOSED_STAGES },
+          },
+        ],
+      },
+      include: {
+        source: true,
+        pipeline: { select: { id: true, name: true } },
+        pipelineStage: true,
+        stageChanges: { orderBy: { createdAt: "desc" }, take: 1, select: { createdAt: true } },
+      },
+      // Fetched unpaginated (capped at 300, a telecaller's queue is never
+      // anywhere near that) and re-sorted by health in JS below — health
+      // depends on "now" so it can't be a plain DB column/ORDER BY without
+      // a cron keeping it fresh, and this queue is small enough that
+      // computing it on every read is cheap and always accurate.
+      orderBy: [
+        { nextFollowUpAt: { sort: "asc", nulls: "last" } },
+        { receivedAt: "desc" },
+      ],
+      take: 300,
+    }),
+    prisma.pipelineStage.findMany({
+      where: {
+        pipeline: { organizationId },
+        ...(role === "TELECALLER"
+          ? { handlerType: "TELECALLER" as const }
+          : {
+              handlerType: "TEAM" as const,
+              handlerTeam: { memberships: { some: { membershipId } } },
+            }),
+      },
+      select: { id: true, name: true, color: true, position: true, pipeline: { select: { id: true, name: true } } },
+      orderBy: [{ pipeline: { createdAt: "asc" } }, { position: "asc" }],
+    }),
+  ])
+
+  const now = new Date()
+  const leads = rawLeads
+    .map((lead) => {
+      const { health, reason } = classifyLeadHealth(
+        {
+          receivedAt: lead.receivedAt,
+          lastContactedAt: lead.lastContactedAt,
+          nextFollowUpAt: lead.nextFollowUpAt,
+          stageEnteredAt: lead.stageChanges[0]?.createdAt ?? lead.receivedAt,
+        },
+        now
+      )
+      const score = computeLeadScore({
+        value: lead.value !== null ? Number(lead.value) : null,
+        sourceType: lead.sourceType,
+        isQualified: isLeadQualified(lead),
+        health,
+      })
+      return { ...lead, health, healthReason: reason, score }
+    })
+    .sort((a, b) => HEALTH_PRIORITY[a.health] - HEALTH_PRIORITY[b.health])
+
+  return { leads, stages }
+}
+
+/** What needs a worker's attention now: follow-ups that are due, plus customers who wrote and are waiting for a reply. Cheap single count query. */
 export async function getDueFollowUpCount(
   organizationId: string,
   telecallerId: string,
@@ -244,7 +426,8 @@ export async function getDueFollowUpCount(
     where: {
       organizationId,
       assignedToId: telecallerId,
-      nextFollowUpAt: { lte: new Date() },
+      dormantAt: null,
+      OR: [{ nextFollowUpAt: { lte: new Date() } }, { awaitingReplySince: { not: null } }],
     },
   })
 }

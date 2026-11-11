@@ -58,7 +58,7 @@ export function getClientIp(request: Request): string {
 
 export const RATE_LIMITS = {
   login: { limit: 10, windowMs: 15 * 60_000 },
-  signup: { limit: 5, windowMs: 60 * 60_000 },
+  callbackRequest: { limit: 5, windowMs: 60 * 60_000 },
   webhook: { limit: 120, windowMs: 60_000 },
   api: { limit: 300, windowMs: 60_000 },
   meta: { limit: 600, windowMs: 60_000 },

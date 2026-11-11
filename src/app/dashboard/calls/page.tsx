@@ -1,105 +1,120 @@
 import type { Metadata } from "next"
 import { redirect } from "next/navigation"
-import { AlertCircle, CalendarClock, Sparkles, ListChecks, CheckCircle2, PhoneCall } from "lucide-react"
+import { PhoneCall } from "lucide-react"
 import { requireOrg } from "@/lib/auth"
-import { getTelecallerDashboard } from "@/lib/queries/calls"
-import { QueueSection } from "@/components/calls/queue-section"
+import { getWorkerStageQueue } from "@/lib/queries/calls"
+import type { QueueLeadRow } from "@/components/calls/lead-queue-table"
+import { QueueView, type QueueRow } from "@/components/calls/queue-view"
 import { EmptyState } from "@/components/empty-state"
-import { StatCard } from "@/components/stat-card"
+import type { LeadHealth } from "@/lib/lead-health"
+import { AutoRefresh } from "@/components/leads/auto-refresh"
 
-export const metadata: Metadata = { title: "My Calls" }
+import { maskEmail, maskPhone } from "@/lib/mask"
 
-/** This is the telecaller's own workspace — everyone else manages leads (stage, assignment) from /dashboard/leads. */
-export default async function CallsQueuePage() {
+export const metadata: Metadata = { title: "My Leads" }
+
+function toRow(lead: {
+    id: string
+    name: string | null
+    email: string | null
+    phone: string | null
+    sourceName: string
+    stage: string
+    receivedAt: Date
+    nextFollowUpAt: Date | null
+    pipeline: { name: string } | null
+    pipelineStage: { name: string; color: string } | null
+    health: LeadHealth
+    healthReason: string
+    score: number
+}): QueueLeadRow {
+    return {
+        id: lead.id,
+        name: lead.name,
+        // The queue is only for telecallers and members, who never see full contact details.
+        email: lead.email ? maskEmail(lead.email) : null,
+        phone: lead.phone ? maskPhone(lead.phone) : null,
+        sourceName: lead.sourceName,
+        stage: lead.stage,
+        pipelineName: lead.pipeline?.name ?? null,
+        pipelineStage: lead.pipelineStage,
+        receivedAt: lead.receivedAt,
+        nextFollowUpAt: lead.nextFollowUpAt,
+        health: lead.health,
+        healthReason: lead.healthReason,
+        score: lead.score,
+    }
+}
+
+/**
+ * This is an individual worker's own workspace — Telecaller or Member, both
+ * of whom can be the assignedToId on a lead now (a Member typically via a
+ * stage's auto-handoff, see moveLeadStage). Everyone else manages leads
+ * (stage, assignment) from /dashboard/leads.
+ */
+export default async function CallsQueuePage({
+    searchParams,
+}: {
+    searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
     const { organization, user, membership } = await requireOrg()
-    if (membership.role !== "TELECALLER") redirect("/dashboard/leads")
+    const isTelecaller = membership.role === "TELECALLER"
+    if (!isTelecaller && membership.role !== "MEMBER") redirect("/dashboard/leads")
+    const workerRole: "TELECALLER" | "MEMBER" = membership.role === "TELECALLER" ? "TELECALLER" : "MEMBER"
 
-    const { overdue, upcoming, newLeads, inProgress, closed } = await getTelecallerDashboard(
+    const params = await searchParams
+    const { leads, stages } = await getWorkerStageQueue(
         organization.id,
-        user.id
+        user.id,
+        membership.id,
+        workerRole,
     )
-
-    const totalOpen = overdue.length + upcoming.length + newLeads.length + inProgress.length
+    const requestedStage = typeof params.stage === "string" ? params.stage : null
+    const firstStageWithLead = stages.find((stage) => leads.some((lead) => lead.stageId === stage.id))
+    const activeStageId = requestedStage === "all"
+        ? "all"
+        : stages.some((stage) => stage.id === requestedStage)
+            ? requestedStage!
+            : firstStageWithLead?.id ?? (leads.length ? "all" : stages[0]?.id ?? "all")
+    const rows: QueueRow[] = leads.map((lead) => ({ ...toRow(lead), stageId: lead.stageId ?? null }))
+    const stageTabs = stages.map((stage) => {
+        const sameNameCount = stages.filter((item) => item.name === stage.name).length
+        return { id: stage.id, label: sameNameCount > 1 ? `${stage.pipeline.name} · ${stage.name}` : stage.name }
+    })
+    const moved = params.moved === "1"
+    const movedStage = typeof params.to === "string" ? params.to : null
+    const movedOwner = typeof params.owner === "string" ? params.owner : null
 
     return (
-        <div className="space-y-8">
+        <div className="space-y-6">
+            <AutoRefresh intervalMs={10_000} />
             <div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-900">My Call Queue</h1>
+                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
+                    {isTelecaller ? "My Call Queue" : "My Leads"}
+                </h1>
                 <p className="mt-1 text-xs sm:text-sm text-neutral-600">
-                    Work through this top to bottom — overdue follow-ups first, then new leads, then everything else open.
+                    {isTelecaller
+                        ? "New leads first, then follow-ups due — an admin assigns leads to you from the Leads page."
+                        : "Leads handed to you automatically when a pipeline enters a stage handled by your business team."}
                 </p>
             </div>
 
-            {totalOpen === 0 && closed.length === 0 ? (
+            {moved && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+                    Call logged. Lead moved to {movedStage ?? "the next stage"}{movedOwner ? ` and handed to ${movedOwner}` : ""}.
+                </div>
+            )}
+
+            {leads.length === 0 ? (
                 <EmptyState
                     icon={PhoneCall}
                     title="No leads in your queue"
-                    description="You're all caught up. New leads are assigned to you automatically as they come in."
+                    description={isTelecaller
+                        ? "An admin assigns leads to telecallers from the Leads page — check back once you've been assigned some."
+                        : "A lead will appear here when it enters a pipeline stage handled by your business team."}
                 />
             ) : (
-                <>
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                        <StatCard label="Overdue" value={overdue.length} icon={AlertCircle} />
-                        <StatCard label="Upcoming follow-ups" value={upcoming.length} icon={CalendarClock} />
-                        <StatCard label="New, uncontacted" value={newLeads.length} icon={Sparkles} />
-                        <StatCard label="In progress" value={inProgress.length} icon={ListChecks} />
-                    </div>
-
-                    <QueueSection
-                        title="Overdue"
-                        description="These were due already — call these first."
-                        icon={AlertCircle}
-                        accent="red"
-                        leads={overdue}
-                        overdue
-                    />
-
-                    <QueueSection
-                        title="Upcoming follow-ups"
-                        description="Scheduled for later — nothing to do yet."
-                        icon={CalendarClock}
-                        accent="violet"
-                        leads={upcoming}
-                    />
-
-                    <QueueSection
-                        title="New leads"
-                        description="Not contacted yet."
-                        icon={Sparkles}
-                        leads={newLeads}
-                    />
-
-                    <QueueSection
-                        title="In progress"
-                        description="Attempted or contacted, no follow-up scheduled yet — decide the next step."
-                        icon={ListChecks}
-                        leads={inProgress}
-                    />
-
-                    {closed.length > 0 && (
-                        <details className="group">
-                            <summary className="flex cursor-pointer list-none items-center gap-2.5 text-sm font-bold text-neutral-500 hover:text-neutral-700">
-                                <div className="flex size-7 items-center justify-center rounded-lg border border-[#ECE9E2] bg-[#FAF8F5] text-neutral-500">
-                                    <CheckCircle2 className="size-3.5" />
-                                </div>
-                                Closed ({closed.length})
-                                <span className="text-[11px] font-normal text-neutral-400 group-open:hidden">— click to show</span>
-                            </summary>
-                            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                                {closed.map((lead) => (
-                                    <a
-                                        key={lead.id}
-                                        href={`/dashboard/calls/${lead.id}`}
-                                        className="flex flex-col gap-2 rounded-xl border border-[#ECE9E2] bg-[#FAF8F5] p-4 opacity-70 transition-opacity hover:opacity-100"
-                                    >
-                                        <p className="truncate text-sm font-semibold text-neutral-700">{lead.name ?? "Unnamed lead"}</p>
-                                        <p className="text-[11px] text-neutral-500">{lead.sourceName}</p>
-                                    </a>
-                                ))}
-                            </div>
-                        </details>
-                    )}
-                </>
+                <QueueView stages={stageTabs} rows={rows} initialStage={activeStageId} />
             )}
         </div>
     )

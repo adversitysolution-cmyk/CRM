@@ -1,3 +1,4 @@
+import { displayCustomValue, type CustomFieldDef } from "@/lib/custom-fields"
 import { formatDateInZone, formatTimeInZone } from "@/lib/timezone"
 
 export type LeadForExport = {
@@ -9,6 +10,7 @@ export type LeadForExport = {
   sourceName: string
   sourceType: string
   data: unknown
+  customValues?: unknown
 }
 
 function asRecord(data: unknown): Record<string, unknown> {
@@ -34,7 +36,7 @@ function humanize(key: string): string {
 }
 
 /** Fixed columns plus one column per distinct data key, in order of first appearance. */
-export function buildExportColumns(leads: LeadForExport[]): ExportColumn[] {
+export function buildExportColumns(leads: LeadForExport[], fields: CustomFieldDef[] = []): ExportColumn[] {
   const fixed: ExportColumn[] = [
     { key: "date", header: "Date", isExtra: false },
     { key: "time", header: "Time", isExtra: false },
@@ -63,13 +65,17 @@ export function buildExportColumns(leads: LeadForExport[]): ExportColumn[] {
     isExtra: true,
   }))
 
-  return [...fixed, ...extra, { key: "leadId", header: "Lead ID", isExtra: false }]
+  // The company's own extra details come right after the standard columns.
+  const custom: ExportColumn[] = fields.map((field) => ({ key: `cf:${field.key}`, header: field.label, isExtra: false }))
+
+  return [...fixed, ...custom, ...extra, { key: "leadId", header: "Lead ID", isExtra: false }]
 }
 
 export function leadRowValues(
   lead: LeadForExport,
   columns: ExportColumn[],
-  timeZone: string
+  timeZone: string,
+  fields: CustomFieldDef[] = []
 ): string[] {
   return columns.map((col) => {
     switch (col.key) {
@@ -89,8 +95,14 @@ export function leadRowValues(
         return lead.sourceType
       case "leadId":
         return lead.id
-      default:
+      default: {
+        if (col.key.startsWith("cf:")) {
+          const key = col.key.slice(3)
+          const field = fields.find((item) => item.key === key)
+          return field ? displayCustomValue(field, asRecord(lead.customValues)[key]) : ""
+        }
         return col.isExtra ? String(asRecord(lead.data)[col.key] ?? "") : ""
+      }
     }
   })
 }

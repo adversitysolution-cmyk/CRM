@@ -22,7 +22,7 @@ export function PasswordSettingsForm() {
   }, [state])
 
   return (
-    <form ref={formRef} action={formAction} className="overflow-hidden rounded-2xl border border-[#E2DFD8] bg-white shadow-2xs">
+    <form ref={formRef} action={formAction} className="overflow-hidden rounded-2xl border border-[#DCE3F5] bg-white shadow-2xs">
       <div className="p-6 sm:p-7 space-y-5">
         {!state.ok && state.message && (
           <div className="rounded-xl border border-red-200 bg-red-50/70 p-3.5 text-xs text-red-700">
@@ -38,7 +38,7 @@ export function PasswordSettingsForm() {
             type="password"
             required
             placeholder="Enter your current password"
-            className="h-10 rounded-xl border-[#D8D5CD] bg-white text-sm text-neutral-900 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+            className="h-10 rounded-xl border-[#C7D1EE] bg-white text-sm text-foreground focus:border-brand focus:ring-1 focus:ring-brand"
           />
           {!state.ok && state.fieldErrors?.currentPassword && (
             <p className="text-xs text-red-600">{state.fieldErrors.currentPassword[0]}</p>
@@ -55,7 +55,7 @@ export function PasswordSettingsForm() {
               minLength={10}
               required
               placeholder="Min 10 characters"
-              className="h-10 rounded-xl border-[#D8D5CD] bg-white text-sm text-neutral-900 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+              className="h-10 rounded-xl border-[#C7D1EE] bg-white text-sm text-foreground focus:border-brand focus:ring-1 focus:ring-brand"
             />
             {!state.ok && state.fieldErrors?.newPassword && (
               <p className="text-xs text-red-600">{state.fieldErrors.newPassword[0]}</p>
@@ -70,7 +70,7 @@ export function PasswordSettingsForm() {
               type="password"
               required
               placeholder="Re-enter new password"
-              className="h-10 rounded-xl border-[#D8D5CD] bg-white text-sm text-neutral-900 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900"
+              className="h-10 rounded-xl border-[#C7D1EE] bg-white text-sm text-foreground focus:border-brand focus:ring-1 focus:ring-brand"
             />
             {!state.ok && state.fieldErrors?.confirmPassword && (
               <p className="text-xs text-red-600">{state.fieldErrors.confirmPassword[0]}</p>
@@ -79,14 +79,14 @@ export function PasswordSettingsForm() {
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-[#F0EDE6] bg-[#FCFBF9] px-6 py-3.5">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-[#E9EEFC] bg-[#F8FAFF] px-6 py-3.5">
         <p className="text-xs text-neutral-500">
           Must be at least 10 characters. Changing logs out other devices.
         </p>
         <Button
           type="submit"
           disabled={pending}
-          className="w-full sm:w-auto h-9 px-4 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-medium text-xs shadow-2xs transition-colors"
+          className="w-full sm:w-auto h-9 px-4 rounded-xl bg-brand hover:bg-brand-700 text-white font-medium text-xs shadow-2xs transition-colors"
         >
           {pending ? "Updating…" : "Update password"}
         </Button>

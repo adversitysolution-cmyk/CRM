@@ -1,23 +1,28 @@
-import "server-only"
-import { prisma } from "@/lib/db"
+import "server-only";
+import { prisma } from "@/lib/db";
 
-const DAY_MS = 24 * 60 * 60 * 1000
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 type PlatformStatsRow = {
-  total_clients: number
-  total_users: number
-  total_leads: number
-  total_sources: number
-  total_api_keys: number
-  api_calls_today: number
-  api_calls_last7: number
-  api_calls_last30: number
-  api_calls_all_time: number
-  avg_latency_ms: number | null
-  logins_today: number
-  failed_logins_today: number
-  signups_today: number
-}
+  total_clients: number;
+  total_users: number;
+  total_leads: number;
+  total_sources: number;
+  total_api_keys: number;
+  api_calls_today: number;
+  api_calls_last7: number;
+  api_calls_last30: number;
+  api_calls_all_time: number;
+  avg_latency_ms: number | null;
+  logins_today: number;
+  failed_logins_today: number;
+  signups_today: number;
+  pending_requests: number;
+  active_subscriptions: number;
+  past_due_subscriptions: number;
+  renewals_next10: number;
+  verified_revenue: number;
+};
 
 /**
  * The DB for this project sits behind an SSH tunnel, so every round trip
@@ -27,10 +32,10 @@ type PlatformStatsRow = {
  * round trip instead of fourteen — plus one more for the audit log rows.
  */
 export async function getPlatformStats() {
-  const now = new Date()
-  const todayStart = new Date(now.getTime() - DAY_MS)
-  const last7Start = new Date(now.getTime() - 7 * DAY_MS)
-  const last30Start = new Date(now.getTime() - 30 * DAY_MS)
+  const now = new Date();
+  const todayStart = new Date(now.getTime() - DAY_MS);
+  const last7Start = new Date(now.getTime() - 7 * DAY_MS);
+  const last30Start = new Date(now.getTime() - 30 * DAY_MS);
 
   const [[row], recentDeletions] = await Promise.all([
     prisma.$queryRaw<PlatformStatsRow[]>`
@@ -47,10 +52,15 @@ export async function getPlatformStats() {
         (SELECT avg("latencyMs")::float FROM "ApiRequestLog" WHERE "createdAt" >= ${last7Start}) AS avg_latency_ms,
         (SELECT count(*)::int FROM "LoginEvent" WHERE "createdAt" >= ${todayStart} AND success = true) AS logins_today,
         (SELECT count(*)::int FROM "LoginEvent" WHERE "createdAt" >= ${todayStart} AND success = false) AS failed_logins_today,
-        (SELECT count(*)::int FROM "User" WHERE "createdAt" >= ${todayStart}) AS signups_today
+        (SELECT count(*)::int FROM "User" WHERE "createdAt" >= ${todayStart}) AS signups_today,
+        (SELECT count(*)::int FROM "CallbackRequest" WHERE status = 'NEW') AS pending_requests
+        ,(SELECT count(*)::int FROM "Organization" WHERE "subscriptionStatus" = 'ACTIVE') AS active_subscriptions
+        ,(SELECT count(*)::int FROM "Organization" WHERE "subscriptionStatus" = 'PAST_DUE') AS past_due_subscriptions
+        ,(SELECT count(*)::int FROM "Organization" WHERE "subscriptionEndsAt" BETWEEN now() AND now() + interval '10 days') AS renewals_next10
+        ,(SELECT COALESCE(sum(amount),0)::float FROM "SubscriptionInvoice" WHERE status = 'PAID') AS verified_revenue
     `,
     prisma.adminAuditLog.findMany({ orderBy: { createdAt: "desc" }, take: 5 }),
-  ])
+  ]);
 
   return {
     totalClients: row.total_clients,
@@ -68,34 +78,41 @@ export async function getPlatformStats() {
     loginsToday: row.logins_today,
     failedLoginsToday: row.failed_logins_today,
     signupsToday: row.signups_today,
+    pendingRequests: row.pending_requests,
+    activeSubscriptions: row.active_subscriptions,
+    pastDueSubscriptions: row.past_due_subscriptions,
+    renewalsNext10: row.renewals_next10,
+    verifiedRevenue: row.verified_revenue,
     recentDeletions,
-  }
+  };
 }
 
 export async function getApiCallsPerDay(days = 14) {
-  const now = new Date()
-  const start = new Date(now.getTime() - (days - 1) * DAY_MS)
-  start.setUTCHours(0, 0, 0, 0)
+  const now = new Date();
+  const start = new Date(now.getTime() - (days - 1) * DAY_MS);
+  start.setUTCHours(0, 0, 0, 0);
 
   const logs = await prisma.apiRequestLog.findMany({
     where: { createdAt: { gte: start } },
     select: { createdAt: true },
-  })
+  });
 
-  const counts = new Map<string, number>()
+  const counts = new Map<string, number>();
   for (let i = 0; i < days; i++) {
-    const d = new Date(start.getTime() + i * DAY_MS)
-    counts.set(d.toISOString().slice(0, 10), 0)
+    const d = new Date(start.getTime() + i * DAY_MS);
+    counts.set(d.toISOString().slice(0, 10), 0);
   }
   for (const log of logs) {
-    const key = log.createdAt.toISOString().slice(0, 10)
-    if (counts.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1)
+    const key = log.createdAt.toISOString().slice(0, 10);
+    if (counts.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1);
   }
 
-  return [...counts.entries()].map(([date, count]) => ({ date, count }))
+  return [...counts.entries()].map(([date, count]) => ({ date, count }));
 }
 
-export type AdminOrgListItem = Awaited<ReturnType<typeof listOrganizationsForAdmin>>[number]
+export type AdminOrgListItem = Awaited<
+  ReturnType<typeof listOrganizationsForAdmin>
+>[number];
 
 export async function listOrganizationsForAdmin(search?: string) {
   const orgs = await prisma.organization.findMany({
@@ -104,7 +121,13 @@ export async function listOrganizationsForAdmin(search?: string) {
       ? {
           OR: [
             { name: { contains: search, mode: "insensitive" } },
-            { memberships: { some: { user: { email: { contains: search, mode: "insensitive" } } } } },
+            {
+              memberships: {
+                some: {
+                  user: { email: { contains: search, mode: "insensitive" } },
+                },
+              },
+            },
           ],
         }
       : undefined,
@@ -115,21 +138,25 @@ export async function listOrganizationsForAdmin(search?: string) {
         take: 1,
         include: { user: { select: { id: true, name: true, email: true } } },
       },
-      _count: { select: { leads: true, sources: true, apiKeys: true, requests: true } },
+      _count: {
+        select: { leads: true, sources: true, apiKeys: true, requests: true },
+      },
     },
-  })
+  });
 
   return orgs.map((org) => ({
     id: org.id,
     name: org.name,
     companyType: org.companyType,
     createdAt: org.createdAt,
+    plan: org.plan,
+    subscriptionStatus: org.subscriptionStatus,
     owner: org.memberships[0]?.user ?? null,
     leadCount: org._count.leads,
     sourceCount: org._count.sources,
     apiKeyCount: org._count.apiKeys,
     apiCallCount: org._count.requests,
-  }))
+  }));
 }
 
 export async function getOrganizationForAdmin(orgId: string) {
@@ -140,15 +167,20 @@ export async function getOrganizationForAdmin(orgId: string) {
       memberships: { include: { user: true }, orderBy: { createdAt: "asc" } },
       sources: { orderBy: { createdAt: "desc" } },
       apiKeys: { orderBy: { createdAt: "desc" } },
-      _count: { select: { leads: true, sources: true, apiKeys: true, requests: true } },
+      _count: {
+        select: { leads: true, sources: true, apiKeys: true, requests: true },
+      },
     },
-  })
-  if (!org) return null
+  });
+  if (!org) return null;
 
-  const userIds = org.memberships.map((m) => m.userId)
+  const userIds = org.memberships.map((m) => m.userId);
   const [apiCallsLast30, recentLogins, requestsPerDay] = await Promise.all([
     prisma.apiRequestLog.count({
-      where: { organizationId: orgId, createdAt: { gte: new Date(Date.now() - 30 * DAY_MS) } },
+      where: {
+        organizationId: orgId,
+        createdAt: { gte: new Date(Date.now() - 30 * DAY_MS) },
+      },
     }),
     prisma.loginEvent.findMany({
       where: { userId: { in: userIds } },
@@ -156,7 +188,7 @@ export async function getOrganizationForAdmin(orgId: string) {
       take: 10,
     }),
     getOrgApiCallsPerDay(orgId, 14),
-  ])
+  ]);
 
   return {
     id: org.id,
@@ -164,6 +196,8 @@ export async function getOrganizationForAdmin(orgId: string) {
     companyType: org.companyType,
     timezone: org.timezone,
     createdAt: org.createdAt,
+    plan: org.plan,
+    subscriptionStatus: org.subscriptionStatus,
     members: org.memberships.map((m) => ({
       id: m.user.id,
       name: m.user.name,
@@ -194,28 +228,35 @@ export async function getOrganizationForAdmin(orgId: string) {
     apiCallsLast30,
     recentLogins,
     requestsPerDay,
-  }
+  };
 }
 
 async function getOrgApiCallsPerDay(organizationId: string, days: number) {
-  const now = new Date()
-  const start = new Date(now.getTime() - (days - 1) * DAY_MS)
-  start.setUTCHours(0, 0, 0, 0)
+  const now = new Date();
+  const start = new Date(now.getTime() - (days - 1) * DAY_MS);
+  start.setUTCHours(0, 0, 0, 0);
 
   const logs = await prisma.apiRequestLog.findMany({
     where: { organizationId, createdAt: { gte: start } },
     select: { createdAt: true },
-  })
+  });
 
-  const counts = new Map<string, number>()
+  const counts = new Map<string, number>();
   for (let i = 0; i < days; i++) {
-    const d = new Date(start.getTime() + i * DAY_MS)
-    counts.set(d.toISOString().slice(0, 10), 0)
+    const d = new Date(start.getTime() + i * DAY_MS);
+    counts.set(d.toISOString().slice(0, 10), 0);
   }
   for (const log of logs) {
-    const key = log.createdAt.toISOString().slice(0, 10)
-    if (counts.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1)
+    const key = log.createdAt.toISOString().slice(0, 10);
+    if (counts.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1);
   }
 
-  return [...counts.entries()].map(([date, count]) => ({ date, count }))
+  return [...counts.entries()].map(([date, count]) => ({ date, count }));
+}
+
+export async function listCallbackRequests() {
+  return prisma.callbackRequest.findMany({
+    orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+    include: { convertedOrg: { select: { id: true, name: true } } },
+  });
 }

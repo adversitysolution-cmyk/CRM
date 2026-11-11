@@ -1,4 +1,4 @@
-import { randomBytes, createCipheriv, createDecipheriv, createHash } from "node:crypto"
+import { randomBytes, createCipheriv, createDecipheriv, createHash, createHmac } from "node:crypto"
 import { env } from "@/lib/env"
 
 const ALGORITHM = "aes-256-gcm"
@@ -53,4 +53,9 @@ export function randomToken(bytes = 32): string {
 
 export function sha256Hex(input: string): string {
   return createHash("sha256").update(input).digest("hex")
+}
+
+/** HMAC-SHA256 signature over a webhook payload, hex-encoded — verified by the receiver against the secret shown to the admin at webhook creation. */
+export function hmacSha256Hex(payload: string, secret: string): string {
+  return createHmac("sha256", secret).update(payload).digest("hex")
 }

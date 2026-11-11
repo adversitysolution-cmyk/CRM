@@ -1,12 +1,19 @@
 import Link from "next/link"
 import type { Metadata } from "next"
-import { Search, ArrowRight } from "lucide-react"
+import { Search, ArrowRight, UserPlus } from "lucide-react"
 import { listOrganizationsForAdmin } from "@/lib/queries/admin"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
 import { format } from "date-fns"
 
-export const metadata: Metadata = { title: "Clients — LeadHub Admin" }
+const STATUS_STYLES: Record<string, string> = {
+  ACTIVE: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  PAST_DUE: "border-amber-200 bg-amber-50 text-amber-700",
+  SUSPENDED: "border-red-200 bg-red-50 text-red-700",
+}
+
+export const metadata: Metadata = { title: "Clients" }
 
 export default async function AdminClientsPage({
   searchParams,
@@ -18,11 +25,19 @@ export default async function AdminClientsPage({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-neutral-900">Clients</h1>
-        <p className="text-xs sm:text-sm text-neutral-600 mt-1">
-          {orgs.length} workspace{orgs.length === 1 ? "" : "s"} currently registered on the platform.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">Clients</h1>
+          <p className="text-xs sm:text-sm text-neutral-600 mt-1">
+            {orgs.length} workspace{orgs.length === 1 ? "" : "s"} currently registered on the platform.
+          </p>
+        </div>
+        <Button asChild className="rounded-xl bg-brand hover:bg-brand-700 text-white text-xs font-semibold h-10 px-4 shadow-2xs">
+          <Link href="/admin/clients/new">
+            <UserPlus className="size-3.5 mr-1.5" />
+            New client
+          </Link>
+        </Button>
       </div>
 
       <form className="relative max-w-sm">
@@ -31,15 +46,16 @@ export default async function AdminClientsPage({
           name="q"
           defaultValue={q ?? ""}
           placeholder="Search by client name or owner email…"
-          className="h-10 rounded-xl border-[#D8D5CD] bg-white pl-9 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:ring-1 focus:ring-neutral-900 shadow-2xs"
+          className="h-10 rounded-xl border-[#C7D1EE] bg-white pl-9 text-sm text-foreground placeholder:text-neutral-400 focus:border-brand focus:ring-1 focus:ring-brand shadow-2xs"
         />
       </form>
 
-      <div className="rounded-2xl border border-[#E2DFD8] bg-white shadow-2xs overflow-hidden">
+      <div className="rounded-2xl border border-[#DCE3F5] bg-white shadow-2xs overflow-hidden">
         <Table>
           <TableHeader>
-            <TableRow className="border-b border-[#ECE9E2] bg-[#FAF8F5] hover:bg-transparent">
+            <TableRow className="border-b border-[#E5EBFA] bg-[#F5F8FF] hover:bg-transparent">
               <TableHead className="text-xs font-semibold text-neutral-600">Client</TableHead>
+              <TableHead className="text-xs font-semibold text-neutral-600">Status</TableHead>
               <TableHead className="text-xs font-semibold text-neutral-600">Owner</TableHead>
               <TableHead className="text-right text-xs font-semibold text-neutral-600">Sources</TableHead>
               <TableHead className="text-right text-xs font-semibold text-neutral-600">Leads</TableHead>
@@ -51,8 +67,13 @@ export default async function AdminClientsPage({
           </TableHeader>
           <TableBody>
             {orgs.map((org) => (
-              <TableRow key={org.id} className="border-b border-[#F0EDE6] hover:bg-[#FAF8F5]">
-                <TableCell className="font-semibold text-neutral-900 text-xs">{org.name}</TableCell>
+              <TableRow key={org.id} className="border-b border-[#E9EEFC] hover:bg-[#F5F8FF]">
+                <TableCell className="font-semibold text-foreground text-xs"><Link href={`/admin/clients/${org.id}`} className="hover:text-brand hover:underline">{org.name}</Link></TableCell>
+                <TableCell>
+                  <span className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold ${STATUS_STYLES[org.subscriptionStatus] ?? STATUS_STYLES.ACTIVE}`}>
+                    {org.subscriptionStatus.replace(/_/g, " ")}
+                  </span>
+                </TableCell>
                 <TableCell className="text-neutral-600 font-mono text-[11px]">
                   {org.owner?.email ?? "—"}
                 </TableCell>
@@ -74,7 +95,7 @@ export default async function AdminClientsPage({
                 <TableCell className="text-right">
                   <Link
                     href={`/admin/clients/${org.id}`}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-900 hover:text-neutral-600 hover:underline"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-foreground hover:text-neutral-600 hover:underline"
                   >
                     View
                     <ArrowRight className="size-3" />
@@ -84,7 +105,7 @@ export default async function AdminClientsPage({
             ))}
             {orgs.length === 0 && (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={8} className="text-center text-xs text-neutral-500 py-8">
+                <TableCell colSpan={9} className="text-center text-xs text-neutral-500 py-8">
                   No clients match your search.
                 </TableCell>
               </TableRow>

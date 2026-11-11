@@ -8,15 +8,30 @@ import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { createSource } from "@/actions/sources"
 import type { ActionResult } from "@/actions/auth"
 import { SELECTABLE_SOURCE_TYPES, SOURCE_TYPE_META } from "@/components/sources/source-types"
 
 const initialState: ActionResult = { ok: false }
 
-export function NewSourceWizard() {
+const HOLD = "hold"
+
+export function NewSourceWizard({
+  pipelines,
+}: {
+  pipelines: { id: string; name: string; isDefault: boolean }[]
+}) {
   const [type, setType] = React.useState<(typeof SELECTABLE_SOURCE_TYPES)[number] | null>(null)
   const [state, formAction, pending] = useActionState(createSource, initialState)
+  // New leads wait in the Leads list until someone adds them to a pipeline, unless a pipeline is chosen here.
+  const [pipelineId, setPipelineId] = React.useState(HOLD)
 
   if (!type) {
     return (
@@ -68,6 +83,28 @@ export function NewSourceWizard() {
             {!state.ok && state.fieldErrors?.name && (
               <p className="text-destructive text-sm">{state.fieldErrors.name[0]}</p>
             )}
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="pipelineId">Pipeline</Label>
+            <Select value={pipelineId} onValueChange={setPipelineId}>
+              <SelectTrigger id="pipelineId" className="w-full">
+                <SelectValue placeholder="Choose a pipeline" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={HOLD}>Don&apos;t add to a pipeline yet (recommended)</SelectItem>
+                {pipelines.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    Add to {p.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <input type="hidden" name="pipelineId" value={pipelineId === HOLD ? "" : pipelineId} />
+            <p className="text-muted-foreground text-xs">
+              {pipelineId === HOLD
+                ? "New leads wait in your Leads list. You choose when to add them to a pipeline."
+                : "Every lead this source brings in is added straight to this pipeline's first stage."}
+            </p>
           </div>
           {type === "META_LEAD_ADS" && (
             <>

@@ -85,6 +85,136 @@ npm run test:e2e           # builds and boots the app on :3100, needs a database
 
 ## Deployment
 
+### Run develop on a VPS with plain HTTP
+
+Use the standalone `docker-compose.develop.yml` for migrations and the app
+on port 3002, using `leadhub_test` in your existing `leadhub-db` container.
+No new Postgres, Caddy, backups, or monitoring containers are created.
+
+```bash
+cd ~/leadhub
+git fetch origin
+git switch develop
+git pull --ff-only origin develop
+test -f .env || cp .env.example .env
+nano .env
+```
+
+Set `APP_URL=http://YOUR_VPS_IP:3002`, `POSTGRES_PASSWORD` to the existing
+Postgres password, and preserve your existing `ENCRYPTION_KEY`. If no key
+exists, generate it with `openssl rand -base64 32`. Database passwords embedded
+in the URL must be URL-encoded if they contain reserved characters.
+
+Attach the existing database to a shared network once (its other network
+connections remain intact):
+
+```bash
+docker network create leadhub-dev-net
+docker network connect leadhub-dev-net leadhub-db
+```
+
+Ensure `leadhub-db` is running and contains `leadhub_test`, then:
+
+```bash
+docker compose -f docker-compose.develop.yml up -d --build
+docker compose -f docker-compose.develop.yml ps -a
+docker compose -f docker-compose.develop.yml logs --tail=100 migrate app
+curl -f http://localhost:3002/api/health
+```
+
+Open `http://YOUR_VPS_IP:3002` (allow TCP 3002 in the VPS firewall if needed).
+The migration container should exit with code 0; the app stays running.
+Session cookies follow `APP_URL`'s scheme to support HTTP login for development.
+Use HTTPS for a public production deployment.
+
+### Email campaigns
+
+Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `SMTP_FROM` for
+campaign delivery. Set `CAMPAIGN_PUBLIC_URL` to the public HTTPS address of
+the app (or leave it empty to use `APP_URL`); email links for opens, clicks,
+browser preview, and unsubscribe must reach that address. Generate a strong
+`CRON_SECRET` and set it in `.env` before launching campaigns. The Compose
+`campaign-worker` calls `/api/cron/campaign-send` every 30 seconds to start
+scheduled campaigns and continue larger sends. If deploying without Compose,
+run the same authenticated POST on a scheduler at least once per minute.
+Journeys use the same secret: the Compose `journey-worker` calls
+`/api/cron/journeys` every 30 seconds to send journey emails, end waits, and
+follow Clicked / No click branches.
+
+Only verified senders can be selected. The report counts recipients accepted
+by SMTP and unique opens, clicks, and unsubscribes; inbox delivery and opens
+can only be estimated. Test sender verification and public links after changing
+SMTP or the public URL. Campaigns do not assign leads or start automation.
+
+### Meetings
+
+Enable meeting hosting for a member, then set availability and publish a
+meeting type from Conversations → Meetings. Guests book from the public link;
+confirmed bookings appear in Planned meetings and the host's calendar. Each
+booking creates an assigned lead with a Meeting source. The guest receives a
+private link to reschedule or cancel, and the host can cancel from Planned
+meetings. Canceled slots become available again.
+
+Set `APP_URL` to the public HTTPS origin and configure SMTP so guests receive
+their confirmation, management link, changes, and reminders. With
+`CRON_SECRET`, the Compose `meeting-reminder-worker` checks for reminders every
+minute. If deploying without Compose, call the authenticated
+`POST /api/cron/meeting-reminders` endpoint once a minute. It sends guest
+reminders within 24 hours and within one hour of the meeting, plus a
+10-minute reminder to both guest and host; the host also gets an in-app alert.
+Built-in video meetings
+use the existing Jitsi deployment when `JITSI_PUBLIC_URL`,
+`JITSI_JWT_APP_ID`, `JITSI_JWT_SUB`, and `JITSI_JWT_SECRET` are configured on
+the LeadHub server. `JITSI_JWT_SECRET` must equal Jitsi's `JWT_APP_SECRET` and
+must never be exposed to the browser or committed. For the current shared
+deployment, the public URL is `https://meet.dotspeaks.com`, the app ID is
+`dotspeaks`, and the default Jitsi XMPP domain is `meet.jitsi`; verify the
+effective `XMPP_DOMAIN` before setting `JITSI_JWT_SUB`. LeadHub creates a
+separate room for each booking and issues room-specific, time-limited JWTs to
+the host when they join. Guests use Jitsi's anonymous guest domain, so the
+shared Jitsi deployment must also have `ENABLE_AUTH=1`, `AUTH_TYPE=jwt`,
+`ENABLE_GUESTS=1`, and `JWT_ALLOW_EMPTY=0`. This lets Jitsi keep a guest
+waiting until an authenticated host starts the room, and prevents the guest
+from becoming moderator just because they arrived first. `ENABLE_LOBBY=1`
+enables Jitsi's own lobby. LeadHub also holds its booking guest on a private
+waiting page, shows the host an admission request, and opens the embedded
+call only after the host admits that guest. This application gate does not
+replace Jitsi's server-side lobby for anyone who obtains a room URL directly;
+configure a server-side persistent lobby policy if admission must be enforced
+for all possible room links. On the shared deployment, changing guest access
+affects the other application too, so verify its behavior after recreation.
+Changing the Jitsi `.env` requires recreating its containers. Test the guest
+before the host and verify the guest remains waiting and never gets moderator
+controls. Video meeting types remain unpublished until the LeadHub server
+configuration is complete.
+
+### Public forms
+
+Owners and admins can build and publish lead-capture, email sign-up, and
+unsubscribe forms from Reach → Forms. Each published form has a public `/f/`
+link and an iframe embed snippet. Lead-capture submissions create leads under
+the form's own filterable source. Email sign-up sends a 48-hour confirmation
+link; only confirmation creates the source-linked lead and activates marketing
+consent. Unsubscribe also requires email confirmation, then suppresses future
+campaign sends without creating a sales lead. Repeated requests do not create
+duplicate leads. Sign-up and unsubscribe confirmation emails require SMTP and
+a reachable public `CAMPAIGN_PUBLIC_URL` (or `APP_URL`).
+
+The builder supports a logo, cover and in-form image, multiline text, and
+alignment controls. New lead-capture and sign-up forms ask visitors to
+acknowledge a linked privacy notice; add its HTTPS URL before publishing.
+This acknowledgement is separate from the sign-up marketing consent checkbox.
+Existing published forms keep their saved behavior. Every form has a honeypot
+and rate limit. To offer Cloudflare Turnstile, set `TURNSTILE_SITE_KEY` and
+`TURNSTILE_SECRET_KEY` for the `APP_URL` hostname and choose it under Privacy
+in the builder. Turnstile tokens are verified on the server.
+
+If migration fails, inspect `docker compose -f docker-compose.develop.yml logs migrate`.
+Do not delete database volumes to fix authentication errors. For subsequent
+updates, pull `develop` and rerun the same `up -d --build` command.
+
+### Full deployment with HTTPS
+
 One VPS, one `docker-compose.yml`: `app` (Next.js), `db` (Postgres, internal
 network only), `migrate` (runs once), `caddy` (automatic HTTPS), `backup`
 (nightly `pg_dump`), `uptime-kuma` (monitoring).

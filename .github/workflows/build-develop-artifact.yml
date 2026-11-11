@@ -1,0 +1,47 @@
+name: Build develop testing artifact
+
+on:
+  push:
+    branches: [develop]
+    paths: [.github/workflows/build-develop-artifact.yml]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      SKIP_ENV_VALIDATION: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+      NODE_OPTIONS: --max-old-space-size=4096
+      DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
+      ENCRYPTION_KEY: 0000000000000000000000000000000000000000000000000000000000000000
+      APP_URL: https://testing.crm.dotspeaks.com
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - run: npx prisma generate
+      - run: npm run build
+      - run: tar -czf leadhub-linux-build.tar.gz .next/standalone .next/static public
+      - name: Store runtime in temporary private branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir artifact-out
+          split -b 45m -d -a 3 leadhub-linux-build.tar.gz artifact-out/part-
+          printf '%s\n' "$GITHUB_SHA" > artifact-out/commit-sha
+          cd artifact-out
+          sha256sum part-* > SHA256SUMS
+          git init
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -m "Build runtime for $GITHUB_SHA"
+          git branch -M codex/testing-build-artifact
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push --force origin codex/testing-build-artifact

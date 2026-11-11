@@ -11,13 +11,13 @@ import {
 const chartConfig = {
   count: {
     label: "API calls",
-    color: "#171717",
+    color: "#1212C8",
   },
 } satisfies ChartConfig
 
 export function AdminApiCallsChart({ data }: { data: { date: string; count: number }[] }) {
   return (
-    <ChartContainer config={chartConfig} className="h-[240px] w-full [&_.recharts-cartesian-grid-horizontal_line]:stroke-[#ECE9E2] [&_.recharts-cartesian-grid-vertical_line]:stroke-[#ECE9E2] [&_.recharts-text]:fill-neutral-500">
+    <ChartContainer config={chartConfig} className="h-[240px] w-full [&_.recharts-cartesian-grid-horizontal_line]:stroke-[#E5EBFA] [&_.recharts-cartesian-grid-vertical_line]:stroke-[#E5EBFA] [&_.recharts-text]:fill-neutral-500">
       <BarChart data={data}>
         <CartesianGrid vertical={false} />
         <XAxis

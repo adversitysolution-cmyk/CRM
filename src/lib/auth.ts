@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 import { getSession } from "@/lib/session"
 import { prisma } from "@/lib/db"
 import { sha256Hex } from "@/lib/crypto"
+import { cache } from "react"
 
 export async function requireUser() {
   const session = await getSession()
@@ -13,32 +14,47 @@ export async function requireUser() {
 /**
  * Resolves the logged-in user's organization (first membership) or redirects.
  * MUST be called at the top of every dashboard page, Server Action and Route Handler.
+ *
+ * Also enforces the two account-level gates that apply before any dashboard
+ * data should be reachable: a platform-admin-issued temp password must be
+ * changed first, and a suspended (unpaid) org's dashboard is replaced with a
+ * paused notice for every member, immediately.
  */
-export async function requireOrg() {
+const getRequiredOrg = cache(async () => {
   const session = await getSession()
   if (!session) redirect("/login")
+  // The platform team works in the admin console, never inside a client workspace.
+  if (session.user.isSuperAdmin) redirect("/admin")
+  if (session.user.mustChangePassword) redirect("/set-password")
 
   const membership = await prisma.membership.findFirst({
     where: { userId: session.user.id },
-    include: { organization: true },
+    include: { organization: { include: { planVersion: { include: { plan: true } } } } },
     orderBy: { createdAt: "asc" },
   })
 
   if (!membership) redirect("/onboarding")
+  if (membership.organization.subscriptionStatus === "SUSPENDED") redirect("/suspended")
 
   return {
     user: session.user,
     organization: membership.organization,
     membership,
   }
+})
+
+/** Cached per server render so a dashboard layout and its page share one
+ * membership lookup instead of paying for the same remote DB round-trip twice. */
+export async function requireOrg() {
+  return getRequiredOrg()
 }
 
 /**
- * Telecallers only get the call-center workspace, not the full dashboard.
+ * Individual workers only get their personal dashboard and assigned-leads queue.
  * Call this at the top of every dashboard page that isn't under /dashboard/calls.
  */
 export function requireNonTelecaller(membership: { role: string }) {
-  if (membership.role === "TELECALLER") redirect("/dashboard/calls")
+  if (membership.role === "TELECALLER" || membership.role === "MEMBER") redirect("/dashboard")
 }
 
 /** Same as requireOrg but returns null instead of redirecting (for API routes). */
@@ -47,7 +63,7 @@ export async function getOrgOrNull() {
   if (!session) return null
   const membership = await prisma.membership.findFirst({
     where: { userId: session.user.id },
-    include: { organization: true },
+    include: { organization: { include: { planVersion: { include: { plan: true } } } } },
     orderBy: { createdAt: "asc" },
   })
   if (!membership) return null

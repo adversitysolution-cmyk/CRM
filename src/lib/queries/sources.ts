@@ -6,7 +6,7 @@ export async function listSourcesForOrg(organizationId: string) {
   const sources = await prisma.leadSource.findMany({
     where: { organizationId },
     orderBy: { createdAt: "desc" },
-    include: { _count: { select: { leads: true } } },
+    include: { _count: { select: { leads: true } }, leadForm: { select: { id: true, deletedAt: true } } },
   })
   return sources
 }

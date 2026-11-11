@@ -36,6 +36,8 @@ services:
     build:
       context: .
       target: runner
+      args:
+        APP_URL: ${APP_URL:-https://crm.dotspeaks.com}
     restart: unless-stopped
     env_file: .env
     environment:
@@ -45,7 +47,45 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
+    volumes:
+      - uploads:/data/uploads
     networks: [internal, web]
+    logging: *logging
+  campaign-worker:
+    image: curlimages/curl:8.11.1
+    restart: unless-stopped
+    environment:
+      CRON_SECRET: ${CRON_SECRET}
+    command: ["sh", "-c", "while :; do if [ -n \"$$CRON_SECRET\" ]; then curl -fsS -X POST http://app:3000/api/cron/campaign-send -H \"Authorization: Bearer $$CRON_SECRET\" >/dev/null || true; fi; sleep 30; done"]
+    depends_on: [app]
+    networks: [internal]
+    logging: *logging
+  journey-worker:
+    image: curlimages/curl:8.11.1
+    restart: unless-stopped
+    environment:
+      CRON_SECRET: ${CRON_SECRET}
+    command: ["sh", "-c", "while :; do if [ -n \"$$CRON_SECRET\" ]; then curl -fsS -X POST http://app:3000/api/cron/journeys -H \"Authorization: Bearer $$CRON_SECRET\" >/dev/null || true; fi; sleep 30; done"]
+    depends_on: [app]
+    networks: [internal]
+    logging: *logging
+  meeting-reminder-worker:
+    image: curlimages/curl:8.11.1
+    restart: unless-stopped
+    environment:
+      CRON_SECRET: ${CRON_SECRET}
+    command: ["sh", "-c", "while :; do if [ -n \"$$CRON_SECRET\" ]; then curl -fsS -X POST http://app:3000/api/cron/meeting-reminders -H \"Authorization: Bearer $$CRON_SECRET\" >/dev/null || true; fi; sleep 60; done"]
+    depends_on: [app]
+    networks: [internal]
+    logging: *logging
+  waiting-leads-digest-worker:
+    image: curlimages/curl:8.11.1
+    restart: unless-stopped
+    environment:
+      CRON_SECRET: ${CRON_SECRET}
+    command: ["sh", "-c", "while :; do if [ -n \"$$CRON_SECRET\" ]; then curl -fsS -X POST http://app:3000/api/cron/waiting-leads-digest -H \"Authorization: Bearer $$CRON_SECRET\" >/dev/null || true; fi; sleep 3600; done"]
+    depends_on: [app]
+    networks: [internal]
     logging: *logging
   caddy:
     image: caddy:2
@@ -91,6 +131,7 @@ services:
     networks: [web]
 volumes:
   pgdata:
+  uploads:
   caddy_data:
   caddy_config:
   kuma:

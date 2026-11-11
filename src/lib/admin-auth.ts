@@ -9,13 +9,13 @@ import { getSession } from "@/lib/session"
  */
 export async function requireSuperAdmin() {
   const session = await getSession()
-  if (!session || !session.user.isSuperAdmin) redirect("/admin/login")
+  if (!session || !session.user.isSuperAdmin || !session.user.active) redirect("/admin/login")
   return session.user
 }
 
 /** Same as requireSuperAdmin but returns null instead of redirecting (for API routes). */
 export async function getSuperAdminOrNull() {
   const session = await getSession()
-  if (!session || !session.user.isSuperAdmin) return null
+  if (!session || !session.user.isSuperAdmin || !session.user.active) return null
   return session.user
 }

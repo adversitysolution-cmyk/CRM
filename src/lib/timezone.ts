@@ -113,3 +113,15 @@ export function resolveDateRange(
   }
   return range
 }
+
+/** "Oct 11, 2026 · 3:43 PM" in the given time zone. Used on the lead page so every time agrees with the workspace clock. */
+export function formatStamp(date: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(date)
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? ""
+  return `${get("month")} ${get("day")}, ${get("year")} · ${get("hour")}:${get("minute")} ${get("dayPeriod")}`
+}
+
+/** "Oct 13" in the given time zone. */
+export function formatDayShort(date: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric" }).format(date)
+}

@@ -6,6 +6,9 @@ import { buildLeadsWorkbook, leadsFileName } from "@/lib/export/xlsx"
 import { buildLeadsCsv } from "@/lib/export/csv"
 import { ingestLeads } from "@/lib/ingest"
 import { logApiRequest } from "@/lib/api-log"
+import { PayloadTooLargeError, readRequestText } from "@/lib/request-security"
+
+const MAX_BODY_BYTES = 1024 * 1024
 
 function errorResponse(status: number, error: string, message: string) {
   return Response.json({ ok: false, error, message }, { status })
@@ -140,7 +143,7 @@ export async function GET(request: Request) {
 }
 
 const leadSchema = z.record(z.string(), z.unknown())
-const postSchema = z.union([leadSchema, z.array(leadSchema)])
+const postSchema = z.union([leadSchema, z.array(leadSchema).max(500, "At most 500 leads may be submitted at once")])
 
 export async function POST(request: Request) {
   const startedAt = Date.now()
@@ -165,8 +168,13 @@ export async function POST(request: Request) {
 
   let body: unknown
   try {
-    body = await request.json()
-  } catch {
+    const text = await readRequestText(request, MAX_BODY_BYTES)
+    body = JSON.parse(text)
+  } catch (error) {
+    if (error instanceof PayloadTooLargeError) {
+      finish(413)
+      return errorResponse(413, "payload_too_large", "Request body must be 1 MB or smaller")
+    }
     finish(400)
     return errorResponse(400, "invalid_body", "Body must be valid JSON")
   }

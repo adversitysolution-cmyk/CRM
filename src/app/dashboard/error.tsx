@@ -1,26 +1,7 @@
 "use client"
 
-import { AlertTriangle } from "lucide-react"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
+import { ErrorView } from "@/components/errors/error-view"
 
-export default function DashboardError({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string }
-  reset: () => void
-}) {
-  return (
-    <Alert variant="destructive">
-      <AlertTriangle className="size-4" />
-      <AlertTitle>Something went wrong</AlertTitle>
-      <AlertDescription className="space-y-3">
-        <p>{error.message || "An unexpected error occurred."}</p>
-        <Button size="sm" variant="outline" onClick={reset}>
-          Try again
-        </Button>
-      </AlertDescription>
-    </Alert>
-  )
+export default function DashboardError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  return <ErrorView digest={error.digest} reset={reset} home="/dashboard" homeLabel="Back to dashboard" />
 }

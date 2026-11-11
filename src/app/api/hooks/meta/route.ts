@@ -4,6 +4,9 @@ import { decrypt } from "@/lib/crypto"
 import { verifyMetaSignature, parseMetaLeadgenEvents, fetchMetaLead } from "@/lib/meta"
 import { ingestLeads } from "@/lib/ingest"
 import { rateLimit, RATE_LIMITS, getClientIp } from "@/lib/rate-limit"
+import { PayloadTooLargeError, readRequestText } from "@/lib/request-security"
+
+const MAX_BODY_BYTES = 256 * 1024
 
 export async function GET(request: Request) {
   const url = new URL(request.url)
@@ -30,7 +33,15 @@ export async function POST(request: Request) {
     )
   }
 
-  const rawBody = await request.text()
+  let rawBody: string
+  try {
+    rawBody = await readRequestText(request, MAX_BODY_BYTES)
+  } catch (error) {
+    if (error instanceof PayloadTooLargeError) {
+      return Response.json({ ok: false, error: "payload_too_large" }, { status: 413 })
+    }
+    return Response.json({ ok: false, error: "invalid_body" }, { status: 400 })
+  }
   const signature = request.headers.get("x-hub-signature-256")
 
   if (!verifyMetaSignature(rawBody, signature)) {
