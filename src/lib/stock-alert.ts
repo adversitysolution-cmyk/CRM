@@ -11,6 +11,10 @@ export type WaitingPerson = {
   leadId: string
   name: string
   email: string | null
+  /** Their number as +country digits, when it can be read as one. */
+  phone: string | null
+  /** They can be told on WhatsApp: it is set up for this company, and they agreed to it or wrote to us. */
+  whatsapp: boolean
   /** Versions they asked for, in words. */
   wants: string
   askedAt: Date

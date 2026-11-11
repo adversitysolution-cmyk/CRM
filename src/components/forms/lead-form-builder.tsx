@@ -173,14 +173,16 @@ export function LeadFormBuilder({
     }
     change({ ...draft, fields });
   }
-  function addField(type: LeadFormField["type"], preset?: "YESNO") {
+  function addField(type: LeadFormField["type"], preset?: "YESNO" | "WHATSAPP_OPTIN") {
     if (draft.fields.length >= 20)
       return toast.error("A form can have up to 20 fields");
+    if (preset === "WHATSAPP_OPTIN" && draft.fields.some((item) => item.key === "whatsapp_optin"))
+      return toast.error("This form already asks for WhatsApp permission");
     const id = `field_${newId()}`;
-    const label = preset === "YESNO" ? "Yes / No question" : (addable.find((item) => item.type === type && !item.preset)?.label ?? "Field");
+    const label = preset === "YESNO" ? "Yes / No question" : preset === "WHATSAPP_OPTIN" ? "I agree to be messaged on WhatsApp about my enquiry" : (addable.find((item) => item.type === type && !item.preset)?.label ?? "Field");
     const next: LeadFormField = {
       id,
-      key: `custom_${id.slice(6, 18).replaceAll("-", "")}`,
+      key: preset === "WHATSAPP_OPTIN" ? "whatsapp_optin" : `custom_${id.slice(6, 18).replaceAll("-", "")}`,
       type,
       label,
       placeholder: "",

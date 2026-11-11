@@ -2,6 +2,7 @@ import "server-only"
 import type { LeadStage, MemberRole, Plan } from "@prisma/client"
 import { prisma } from "@/lib/db"
 import { planAllows, type StageFeature } from "@/lib/plan"
+import type { Entitlements } from "@/lib/entitlements"
 
 /** The stage new leads land in on an org's default pipeline. */
 export async function getDefaultEntryStage(
@@ -72,7 +73,7 @@ type StageFlags = {
  * switched on back when the org's plan allowed it — no migration or bulk
  * update needed to "turn off" what a downgraded org can no longer use.
  */
-export function stageAllows(stage: StageFlags | null, feature: StageFeature, plan: Plan): boolean {
+export function stageAllows(stage: StageFlags | null, feature: StageFeature, plan: Plan | Entitlements): boolean {
   if (!planAllows(plan, feature)) return false
   if (!stage) return true
   switch (feature) {

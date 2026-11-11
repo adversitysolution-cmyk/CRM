@@ -5,7 +5,10 @@ import { sendMail } from "@/lib/mailer"
 import { notifyOrganizationRoles } from "@/lib/notifications"
 import { composeJourneyEmail } from "@/lib/journeys/compose"
 import { isEngagementClick } from "@/lib/journeys/engagement"
-import { evaluateCondition, needsClickHistory } from "@/lib/journeys/conditions"
+import { evaluateCondition, needsClickHistory, neededSignals } from "@/lib/journeys/conditions"
+import { executeWhatsApp } from "@/lib/journeys/whatsapp-step"
+import { executeCallTask } from "@/lib/journeys/call-task"
+import { startNurtureAfter } from "@/lib/journeys/plan-routing"
 import { durationMinutes, emailClickMode, emailConfigSchema, parseStoredGraph, type JourneyGraph, type JourneyNode, type OutputHandle } from "@/lib/journeys/graph"
 
 const BATCH = 50
@@ -17,13 +20,13 @@ const DAILY_EMAIL_LIMIT = () => Math.max(1, Number(process.env.JOURNEY_DAILY_EMA
 const MIN_GAP_BETWEEN_EMAILS_MS = 6 * 3600_000
 const CLOSED_STAGES = ["CONVERTED", "NOT_INTERESTED", "LOST"] as const
 
-type Lead = { id: string; name: string | null; email: string | null; stage: string; stageId: string | null; sourceId: string | null; assignedToId: string | null; phone: string | null; value: { toNumber(): number } | null; data: unknown }
-type Enrollment = {
-  id: string; organizationId: string; journeyId: string; leadId: string; enrolledAt: Date; attempts: number
+export type Lead = { id: string; name: string | null; email: string | null; stage: string; stageId: string | null; pipelineId: string | null; barrier: string | null; sourceId: string | null; assignedToId: string | null; phone: string | null; value: { toNumber(): number } | null; data: unknown }
+export type Enrollment = {
+  id: string; organizationId: string; journeyId: string; leadId: string; enrolledAt: Date; resumedAt: Date | null; attempts: number
   currentNodeId: string | null; waitingMessageId: string | null; nextRunAt: Date | null
   journey: { name: string }
 }
-type StepResult =
+export type StepResult =
   | { kind: "advance"; handle: OutputHandle; delayMinutes?: number; outcome?: string }
   | { kind: "wait_click"; until: Date; messageId: string }
   | { kind: "complete" }
@@ -46,9 +49,11 @@ async function exitReason(enrollment: Enrollment, lead: Lead, startedOnStage: bo
     const moved = await prisma.leadStageChange.findFirst({ where: { leadId: lead.id, createdAt: { gt: enrollment.enrolledAt } }, select: { id: true } })
     if (moved) return "lead_closed"
   }
+  // Someone who resumed a journey on hold has already seen those calls and meetings; only later ones count.
+  const since = enrollment.resumedAt && enrollment.resumedAt > enrollment.enrolledAt ? enrollment.resumedAt : enrollment.enrolledAt
   const [call, booking] = await Promise.all([
-    prisma.callLog.findFirst({ where: { leadId: lead.id, createdAt: { gte: enrollment.enrolledAt } }, select: { id: true } }),
-    prisma.meetingBooking.findFirst({ where: { leadId: lead.id, status: { not: "CANCELLED" }, createdAt: { gte: enrollment.enrolledAt } }, select: { id: true } }),
+    prisma.callLog.findFirst({ where: { leadId: lead.id, createdAt: { gte: since } }, select: { id: true } }),
+    prisma.meetingBooking.findFirst({ where: { leadId: lead.id, status: { not: "CANCELLED" }, createdAt: { gte: since } }, select: { id: true } }),
   ])
   if (call) return "call_logged"
   if (booking) return "meeting_booked"
@@ -166,11 +171,21 @@ async function executeFollowUp(enrollment: Enrollment, lead: Lead, node: Journey
 async function executeNode(enrollment: Enrollment, lead: Lead, node: JourneyNode, graph: JourneyGraph): Promise<StepResult> {
   switch (node.type) {
     case "action.email": return executeEmail(enrollment, lead, node)
+    case "action.whatsapp": return executeWhatsApp(enrollment, lead, node)
+    case "action.call_task": return executeCallTask(enrollment, lead, node)
     case "action.follow_up": return executeFollowUp(enrollment, lead, node)
     case "action.end": return { kind: "complete" }
     case "rule.condition": {
-      const clicked = needsClickHistory(node.config) ? await journeyClicked(enrollment.id, graph) : false
-      const yes = evaluateCondition(node.config, { lead: { stageId: lead.stageId, sourceId: lead.sourceId, assignedToId: lead.assignedToId, phone: lead.phone, email: lead.email, value: lead.value ? lead.value.toNumber() : null, data: lead.data }, clicked })
+      const need = neededSignals(node.config)
+      const [clicked, linkOpened, visitedSite, replied, interests, purchases] = await Promise.all([
+        needsClickHistory(node.config) ? journeyClicked(enrollment.id, graph) : Promise.resolve(false),
+        need.linkOpened ? prisma.trackedLink.count({ where: { leadId: lead.id, clickCount: { gt: 0 }, lastClickedAt: { gte: enrollment.enrolledAt } } }).then((n) => n > 0) : Promise.resolve(false),
+        need.visitedSite ? prisma.sitePageView.count({ where: { organizationId: enrollment.organizationId, visitor: { leadId: lead.id }, viewedAt: { gte: enrollment.enrolledAt } } }).then((n) => n > 0) : Promise.resolve(false),
+        need.replied ? prisma.whatsAppMessage.count({ where: { leadId: lead.id, direction: "INBOUND", createdAt: { gte: enrollment.enrolledAt } } }).then((n) => n > 0) : Promise.resolve(false),
+        need.interest ? prisma.leadInterest.findMany({ where: { leadId: lead.id }, select: { productId: true } }) : Promise.resolve([]),
+        need.purchased ? prisma.productSale.findMany({ where: { leadId: lead.id }, select: { productId: true } }) : Promise.resolve([]),
+      ])
+      const yes = evaluateCondition(node.config, { lead: { stageId: lead.stageId, sourceId: lead.sourceId, pipelineId: lead.pipelineId, barrier: lead.barrier, assignedToId: lead.assignedToId, phone: lead.phone, email: lead.email, value: lead.value ? lead.value.toNumber() : null, data: lead.data }, clicked, linkOpened, visitedSite, replied, interestProductIds: interests.map((row) => row.productId), purchasedProductIds: purchases.map((row) => row.productId) })
       return { kind: "advance", handle: yes ? "yes" : "no", outcome: yes ? "yes" : "no" }
     }
     case "rule.wait": return { kind: "advance", handle: "default", delayMinutes: durationMinutes(node.config as { amount: number; unit: "minutes" | "hours" | "days" }) }
@@ -207,7 +222,7 @@ async function logStep(enrollmentId: string, node: JourneyNode, status: "SUCCESS
 async function processEnrollment(id: string) {
   const row = await prisma.journeyEnrollment.findUnique({
     where: { id },
-    include: { lead: { select: { id: true, name: true, email: true, stage: true, stageId: true, sourceId: true, assignedToId: true, phone: true, value: true, data: true } }, version: { select: { graph: true } }, journey: { select: { name: true } } },
+    include: { lead: { select: { id: true, name: true, email: true, stage: true, stageId: true, pipelineId: true, barrier: true, sourceId: true, assignedToId: true, phone: true, value: true, data: true } }, version: { select: { graph: true } }, journey: { select: { name: true } } },
   })
   if (!row || !["ACTIVE", "WAITING"].includes(row.status)) return
   const graph = parseStoredGraph(row.version.graph)
@@ -271,12 +286,13 @@ async function processEnrollment(id: string) {
 }
 
 /** Called by the cron: claims due enrollments of ACTIVE journeys and advances each. */
-export async function runDueEnrollments(max = BATCH) {
+export async function runDueEnrollments(max = BATCH, options: { onlyOrganizationId?: string } = {}) {
   const now = new Date()
   const staleClaim = new Date(now.getTime() - CLAIM_TTL_MS)
   const due = await prisma.journeyEnrollment.findMany({
     where: {
       status: { in: ["ACTIVE", "WAITING"] }, nextRunAt: { lte: now }, journey: { status: "ACTIVE" },
+      ...(options.onlyOrganizationId ? { organizationId: options.onlyOrganizationId } : {}),
       OR: [{ claimedAt: null }, { claimedAt: { lt: staleClaim } }],
     },
     orderBy: { nextRunAt: "asc" }, take: Math.min(Math.max(max, 1), 200), select: { id: true },
@@ -291,6 +307,8 @@ export async function runDueEnrollments(max = BATCH) {
     if (!claimed.count) continue
     try {
       await processEnrollment(id)
+      // A follow-up plan that ran to its end without a purchase hands the lead on to a nurture plan.
+      await startNurtureAfter(id)
       processed++
     } catch (error) {
       failed++

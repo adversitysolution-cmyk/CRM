@@ -1,5 +1,7 @@
 "use server"
 
+import { onPurchase } from "@/lib/after-sales"
+import { warrantyEnd } from "@/lib/after-sales-rules"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { prisma } from "@/lib/db"
@@ -42,7 +44,7 @@ export async function recordSale(input: unknown): Promise<ActionResult<{ after: 
 
   const variant = await prisma.productVariant.findFirst({
     where: { id: variantId, archivedAt: null, product: { organizationId: organization.id, deletedAt: null } },
-    select: { id: true, label: true, costPrice: true, product: { select: { id: true, name: true } } },
+    select: { id: true, label: true, costPrice: true, product: { select: { id: true, name: true, warrantyMonths: true } } },
   })
   if (!variant) return { ok: false, message: "That version was not found" }
   const lead = leadId ? await prisma.lead.findFirst({ where: { id: leadId, organizationId: organization.id }, select: { id: true, name: true, email: true, phone: true } }) : null
@@ -70,6 +72,7 @@ export async function recordSale(input: unknown): Promise<ActionResult<{ after: 
           quantity,
           unitPrice: price.price,
           unitCost: variant.costPrice,
+          warrantyUntil: warrantyEnd(new Date(), variant.product.warrantyMonths),
           note: note || null,
           stockMovementId: movement.id,
           createdById: user.id,
@@ -81,7 +84,10 @@ export async function recordSale(input: unknown): Promise<ActionResult<{ after: 
   if (!result.ok) return { ok: false, message: result.message }
   revalidatePath("/dashboard/products")
   revalidatePath(`/dashboard/products/${variant.product.id}`)
-  if (lead) revalidatePath(`/dashboard/calls/${lead.id}`)
+  if (lead) {
+    await onPurchase({ organizationId: organization.id, leadId: lead.id, actorId: user.id })
+    revalidatePath(`/dashboard/calls/${lead.id}`)
+  }
   return { ok: true, data: { after: result.after, status: result.status, total: price.price === null ? null : price.price * quantity } }
 }
 

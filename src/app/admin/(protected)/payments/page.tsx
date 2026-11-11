@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 export const metadata: Metadata = { title: "Payments" };
 export default async function PaymentsPage() {
   const [orgs, invoices] = await Promise.all([
-    prisma.organization.findMany({ orderBy: { name: "asc" } }),
+    prisma.organization.findMany({ orderBy: { name: "asc" }, include: { planDefinition: { select: { name: true } }, planVersion: { select: { priceMonthly: true } } } }),
     prisma.subscriptionInvoice.findMany({
       include: { organization: true },
       orderBy: { createdAt: "desc" },
@@ -62,7 +62,9 @@ export default async function PaymentsPage() {
           <option value="">Select client</option>
           {orgs.map((o) => (
             <option key={o.id} value={o.id}>
-              {o.name} · {o.plan}
+              {o.name} · {o.planDefinition?.name ?? o.plan}
+              {o.planVersion?.priceMonthly ? ` · plan list price ${formatINR(Number(o.planVersion.priceMonthly), { maximumFractionDigits: 0 })} a month` : ""}
+              {o.subscriptionAmount ? ` · currently ${formatINR(Number(o.subscriptionAmount), { maximumFractionDigits: 0 })}` : ""}
             </option>
           ))}
         </select>

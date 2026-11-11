@@ -20,6 +20,8 @@ import { displayCustomValue } from "@/lib/custom-fields"
 import { listCustomFields } from "@/lib/queries/custom-fields"
 import { getLeadCallDetail, getAssignableMembersForOrg } from "@/lib/queries/calls"
 import { stageAllows } from "@/lib/stage"
+import { entitlementsOf } from "@/lib/plan-service"
+import { loadLeadChat } from "@/lib/whatsapp/lead-chat"
 import { memberStageIds, telecallerStageIds } from "@/lib/stage-access"
 import { PipelineStageBadge } from "@/components/calls/pipeline-stage-badge"
 import { LogCallForm } from "@/components/calls/log-call-form"
@@ -41,6 +43,16 @@ import { computeLeadScore } from "@/lib/lead-score"
 import { isLeadQualified } from "@/lib/qualification"
 import { maskContactValue, maskEmail, maskPhone } from "@/lib/mask"
 import { formatDistanceToNow } from "date-fns"
+import { checkPhone, countryForTimeZone } from "@/lib/phone"
+import { WhatsAppConsentControl } from "@/components/calls/whatsapp-consent-control"
+import { describeConsent, lifecycleOf, LIFECYCLE_HINT, LIFECYCLE_LABEL } from "@/lib/lifecycle"
+import { formatWait } from "@/lib/lead-reply"
+import { formatClock } from "@/lib/business-hours"
+import { AutomationCard } from "@/components/calls/automation-card"
+import { BarrierCard } from "@/components/calls/barrier-card"
+import { loadLivePlans } from "@/lib/journeys/plan-routing"
+import { dayOfPlan, planSchedule } from "@/lib/journeys/plan-schedule"
+import { nodeTypeDef, parseStoredGraph } from "@/lib/journeys/graph"
 
 export const metadata: Metadata = { title: "Lead" }
 
@@ -84,6 +96,95 @@ export default async function CallLeadPage({
     isQualified: isLeadQualified(lead),
     health,
   })
+  const lifecycle = lifecycleOf({
+    stageId: lead.stageId,
+    isWonStage: lead.pipelineStage?.isWonStage ?? false,
+    isLostStage: lead.pipelineStage?.isLostStage ?? false,
+    lastContactedAt: lead.lastContactedAt,
+    dormant: !!lead.dormantAt,
+    nurturing: lead.journeyEnrollments.some((row) => row.journey.planPurpose === "NURTURE" && row.status !== "ON_HOLD"),
+  })
+  // What this person has agreed to on each channel. Email and WhatsApp are separate: a yes to one is not a yes to the other.
+  const phoneCheck = lead.phone ? checkPhone(lead.phone, countryForTimeZone(organization.timezone)) : null
+  const [emailConsent, waContact] = await Promise.all([
+    lead.email ? prisma.emailConsent.findUnique({ where: { organizationId_emailNormalized: { organizationId: organization.id, emailNormalized: lead.email.toLowerCase() } }, select: { status: true, confirmedAt: true } }) : Promise.resolve(null),
+    phoneCheck?.ok ? prisma.whatsAppContact.findUnique({ where: { organizationId_phone: { organizationId: organization.id, phone: phoneCheck.e164 } }, select: { optInAt: true, optInSource: true, optOutAt: true, notOnWhatsAppAt: true, blockedAt: true, lastInboundAt: true } }) : Promise.resolve(null),
+  ])
+  const consentRows = describeConsent({
+    email: lead.email,
+    emailStatus: emailConsent?.status ?? null,
+    emailConfirmedAt: emailConsent?.confirmedAt ?? null,
+    phone: lead.phone,
+    contact: waContact,
+    now: new Date(),
+    dateLabel: (date) => formatSince(date, organization.timezone).split(",").slice(0, 2).join(","),
+  })
+  const consentCard = consentRows.length ? (
+    <div className="rounded-2xl border border-[#DCE3F5] bg-white p-6 shadow-2xs">
+      <h3 className="mb-3 text-base font-bold text-foreground">Permission to contact</h3>
+      <ul className="space-y-2.5 text-xs">
+        {consentRows.map((row) => (
+          <li key={row.channel} className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-semibold text-foreground">{row.channel}</p>
+              <p className="text-neutral-500">{row.text}</p>
+            </div>
+            <span className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-semibold ${row.status === "yes" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : row.status === "no" ? "border-red-200 bg-red-50 text-red-700" : "border-neutral-200 bg-neutral-50 text-neutral-600"}`}>
+              {row.status === "yes" ? "Allowed" : row.status === "no" ? "Not allowed" : "Not given"}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {phoneCheck?.ok && !waContact?.blockedAt && !waContact?.notOnWhatsAppAt ? <WhatsAppConsentControl leadId={lead.id} optedOut={!!waContact?.optOutAt} canRestore={canManageAll} /> : null}
+    </div>
+  ) : null
+  const livePlans = lead.journeyEnrollments.some((row) => row.journey.isPlan) || canManageAll || isOwnLead ? await loadLivePlans(organization.id) : []
+  const automationRows = lead.journeyEnrollments.map((row) => {
+    let plan: { day: number; days: number; nextText: string } | undefined
+    if (row.journey.isPlan) {
+      const graph = parseStoredGraph(row.version.graph)
+      const node = graph.nodes.find((item) => item.id === row.currentNodeId)
+      const label = node ? (nodeTypeDef(node.type)?.label ?? "the next step") : "the next step"
+      const when = row.status === "ON_HOLD" ? "once you resume" : row.nextRunAt ? `on ${formatSince(row.nextRunAt, organization.timezone).split(",").slice(0, 2).join(",")}` : "soon"
+      const nextText = !node || node.type.startsWith("trigger.") ? "The first step runs shortly." : node.type === "rule.wait" ? `Waiting until ${when.replace(/^on /, "")}, then the next step.` : `Next: ${label.toLowerCase()} ${when}.`
+      plan = { day: dayOfPlan(row.enrolledAt, new Date()), days: planSchedule(graph).days, nextText }
+    }
+    return { id: row.id, journeyId: row.journeyId, journeyName: row.journey.name, status: row.status as "ACTIVE" | "WAITING" | "ON_HOLD", heldAt: row.heldAt?.toISOString() ?? null, heldReason: row.heldReason, plan }
+  })
+  const automationCard = automationRows.length || livePlans.length ? (
+    <AutomationCard leadId={lead.id} rows={automationRows} plans={livePlans.map((plan) => ({ id: plan.id, name: plan.name }))} />
+  ) : null
+  const linksCard = lead.trackedLinks.length ? (
+    <div className="rounded-2xl border border-[#DCE3F5] bg-white p-6 shadow-2xs">
+      <h3 className="mb-3 text-base font-bold text-foreground">Sent to this person</h3>
+      <ul className="space-y-2.5 text-xs">
+        {lead.trackedLinks.map((link) => (
+          <li key={link.id} className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate font-semibold text-foreground">{link.product?.name ?? link.file?.title ?? "Link"}</p>
+              <p className="text-neutral-500">{link.kind === "FILE" ? "File" : "Product page"} · sent {formatDistanceToNow(link.createdAt, { addSuffix: true })}</p>
+            </div>
+            <span className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-semibold ${link.clickCount > 0 ? "border-sky-200 bg-sky-50 text-sky-700" : "border-neutral-200 bg-neutral-50 text-neutral-600"}`}>
+              {link.clickCount > 0 ? `Opened ${link.clickCount}×${link.lastClickedAt ? `, ${formatDistanceToNow(link.lastClickedAt, { addSuffix: true })}` : ""}` : "Not opened yet"}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  ) : null
+  const waitingBanner = lead.awaitingReplySince ? (
+    <div className={`flex items-start gap-3 rounded-2xl border px-5 py-4 ${lead.replyDueAt && lead.replyDueAt < new Date() ? "border-red-200 bg-red-50" : lead.arrivedWhileClosed ? "border-amber-200 bg-amber-50" : "border-blue-200 bg-blue-50"}`}>
+      <div className="min-w-0">
+        <p className="text-sm font-bold text-foreground">
+          {lead.arrivedWhileClosed ? "Wrote overnight and is waiting for a reply" : "Wrote and is waiting for a reply"}
+        </p>
+        <p className="mt-0.5 text-xs text-neutral-700">
+          Waiting {formatWait(Date.now() - lead.awaitingReplySince.getTime())}
+          {lead.replyDueAt ? (lead.replyDueAt < new Date() ? ". The reply is overdue." : `. Reply by ${formatClock(lead.replyDueAt, organization.timezone)}.`) : "."} Reply on WhatsApp, send an email or log a call and this notice clears.
+        </p>
+      </div>
+    </div>
+  ) : null
   const assignableMembers = canManageAll
     ? await getAssignableMembersForOrg(organization.id, ["TELECALLER", "MEMBER"])
     : []
@@ -154,9 +255,10 @@ export default async function CallLeadPage({
   )
     .filter(([, v]) => typeof v === "string" || typeof v === "number")
     .map(([key, v]): [string, unknown] => [key, canManageAll ? v : maskContactValue(v)])
-  const allowWhatsApp = stageAllows(lead.pipelineStage, "WHATSAPP", organization.plan)
-  const allowEmail = stageAllows(lead.pipelineStage, "EMAIL", organization.plan)
-  const allowQuotation = stageAllows(lead.pipelineStage, "QUOTATION", organization.plan)
+  const allowWhatsApp = stageAllows(lead.pipelineStage, "WHATSAPP", entitlementsOf(organization))
+  const whatsappChat = allowWhatsApp ? await loadLeadChat({ organization, entitlements: entitlementsOf(organization), lead }).then(({ e164: _e, accountId: _a, ...payload }) => { void _e; void _a; return payload }) : null
+  const allowEmail = stageAllows(lead.pipelineStage, "EMAIL", entitlementsOf(organization))
+  const allowQuotation = stageAllows(lead.pipelineStage, "QUOTATION", entitlementsOf(organization))
   const quotations = lead.quotations.map((q) => ({
     id: q.id,
     number: q.number,
@@ -185,7 +287,7 @@ export default async function CallLeadPage({
       ? memberStageIds(pipelineStages, memberTeamIds, lead.stageId)
       : null
   const callStages = telecallerAllowed ? pipelineStages.filter((stage) => telecallerAllowed.has(stage.id)) : pipelineStages
-  const allowMeeting = stageAllows(lead.pipelineStage, "MEETING", organization.plan)
+  const allowMeeting = stageAllows(lead.pipelineStage, "MEETING", entitlementsOf(organization))
   // Booking links come from the sender's own meeting types; owners and admins can use any active one.
   // Only people who may host meetings (turned on in My team) schedule them from a lead.
   const canSchedule = membership.canHostMeetings || canManageAll
@@ -196,7 +298,7 @@ export default async function CallLeadPage({
         orderBy: { name: "asc" },
       })
     : []
-  const allowPayment = stageAllows(lead.pipelineStage, "PAYMENT", organization.plan)
+  const allowPayment = stageAllows(lead.pipelineStage, "PAYMENT", entitlementsOf(organization))
   const payments = lead.payments.map((p) => ({
     id: p.id,
     amount: Number(p.amount),
@@ -226,6 +328,12 @@ export default async function CallLeadPage({
             </h1>
             <PipelineStageBadge stage={lead.pipelineStage} legacyStage={lead.stage} />
             <LeadHealthBadge health={health} reason={healthReason} />
+            {/* The stage badge already says "New" or where an open lead is; the lifecycle adds something only when it differs. */}
+            {(lifecycle === "customer" || lifecycle === "waiting" || lifecycle === "lost" || lifecycle === "inactive" || lifecycle === "nurturing") && (
+              <span title={LIFECYCLE_HINT[lifecycle]} className="inline-flex items-center rounded-md border border-[#DCE3F5] bg-white px-2 py-0.5 text-[10px] font-semibold text-neutral-700">
+                {LIFECYCLE_LABEL[lifecycle]}
+              </span>
+            )}
             <span
               title="Score: 0–100, from source quality, value, qualification, and health — see src/lib/lead-score.ts"
               className="inline-flex items-center rounded-md border border-[#DCE3F5] bg-[#ECF1FF] px-2 py-0.5 text-[10px] font-semibold text-neutral-700"
@@ -291,18 +399,21 @@ export default async function CallLeadPage({
         )}
       </div>
 
+      {waitingBanner}
+
       {canOperate ? (
         <div className="grid gap-6 lg:grid-cols-5">
           <div className="lg:col-span-3 space-y-6">
-            <div className="rounded-2xl border border-[#DCE3F5] bg-white p-6 shadow-2xs">
+            <div id="log-call" className="scroll-mt-4 rounded-2xl border border-[#DCE3F5] bg-white p-6 shadow-2xs">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-base font-bold text-foreground">
                   Log a call
                 </h3>
-                <div className="w-40">
+                <div className="w-48">
                   <CallLeadButton
                     leadId={lead.id}
                     hasPhone={Boolean(lead.phone)}
+                    simNumber={isWorker ? (membership.callNumber ?? "") : undefined}
                   />
                 </div>
               </div>
@@ -319,6 +430,8 @@ export default async function CallLeadPage({
                 stageChanges={lead.stageChanges}
                 meetings={lead.meetings}
                 payments={payments}
+                events={lead.events}
+                whatsapp={lead.whatsappMessages}
                 meetingHostId={membership.canHostMeetings ? user.id : undefined}
                 timezone={organization.timezone}
               />
@@ -347,6 +460,7 @@ export default async function CallLeadPage({
               hasEmail={Boolean(lead.email)}
               allowWhatsApp={allowWhatsApp}
               allowEmail={allowEmail}
+              whatsappChat={whatsappChat}
               messages={lead.messages.map((m) => ({
                 id: m.id,
                 channel: m.channel,
@@ -364,6 +478,10 @@ export default async function CallLeadPage({
 
             <PaymentPanel leadId={lead.id} payments={payments} allowPayment={allowPayment} />
 
+            {lead.pipelineStage?.isWonStage ? null : <BarrierCard leadId={lead.id} current={lead.barrier} />}
+            {automationCard}
+            {linksCard}
+            {consentCard}
             {interestCard}
             {purchasesCard}
             {offersCard}
@@ -383,6 +501,8 @@ export default async function CallLeadPage({
                 stageChanges={lead.stageChanges}
                 meetings={lead.meetings}
                 payments={payments}
+                events={lead.events}
+                whatsapp={lead.whatsappMessages}
                 meetingHostId={membership.canHostMeetings ? user.id : undefined}
                 timezone={organization.timezone}
               />
@@ -393,6 +513,10 @@ export default async function CallLeadPage({
             {canSchedule && (
               <MeetingPanel leadId={lead.id} meetings={lead.meetings} allowMeeting={allowMeeting} timezone={organization.timezone} meetingTypes={meetingTypes} leadEmail={canSeeRawPhone ? lead.email : lead.email ? maskEmail(lead.email) : null} />
             )}
+            {lead.pipelineStage?.isWonStage ? null : <BarrierCard leadId={lead.id} current={lead.barrier} />}
+            {automationCard}
+            {linksCard}
+            {consentCard}
             {interestCard}
             {purchasesCard}
             {offersCard}

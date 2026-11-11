@@ -9,6 +9,8 @@ import type { ActionResult } from "@/actions/auth"
 import { MAX_EMAIL_DESIGN_BYTES, MAX_GRAPH_BYTES, validateJourneyGraph, type GraphIssue, type JourneyGraph } from "@/lib/journeys/graph"
 import { compileJourneyEmails, stripCompiled } from "@/lib/journeys/email-compile"
 import { verifyJourneyReferences } from "@/lib/journeys/references"
+import { verifyWhatsAppSteps } from "@/lib/journeys/whatsapp-references"
+import { entitlementsOf } from "@/lib/plan-service"
 import { compileEmailDesign } from "@/lib/campaign-design-compile"
 import { designSchema } from "@/lib/campaign-design"
 import { sendMail } from "@/lib/mailer"
@@ -59,6 +61,7 @@ export async function createJourney(_prev: unknown, formData: FormData): Promise
     select: { id: true },
   })
   revalidatePath("/dashboard/journeys")
+  revalidatePath("/dashboard/plans")
   return { ok: true, data: { id: journey.id } }
 }
 
@@ -74,6 +77,7 @@ export async function updateJourneyDetails(journeyId: string, data: { name: stri
     data: { name: parsed.data.name, description: parsed.data.description || null },
   })
   revalidatePath("/dashboard/journeys")
+  revalidatePath("/dashboard/plans")
   revalidatePath(`/dashboard/journeys/${journey.id}`)
   return { ok: true }
 }
@@ -100,6 +104,7 @@ export async function duplicateJourney(journeyId: string): Promise<ActionResult<
     select: { id: true },
   })
   revalidatePath("/dashboard/journeys")
+  revalidatePath("/dashboard/plans")
   return { ok: true, data: { id: copy.id } }
 }
 
@@ -117,6 +122,7 @@ export async function archiveJourney(journeyId: string): Promise<ActionResult> {
   })
   if (!changed.count) return { ok: false, message: "This journey changed. Refresh and try again" }
   revalidatePath("/dashboard/journeys")
+  revalidatePath("/dashboard/plans")
   return { ok: true }
 }
 
@@ -139,7 +145,8 @@ export async function saveJourneyGraph(journeyId: string, graph: unknown): Promi
   if (!final.ok) return { ok: false, message: final.issues[0]?.message ?? "The journey design is not valid" }
   const saved = await prisma.journey.update({ where: { id: journey.id }, data: { draftGraph: final.graph as Prisma.InputJsonValue }, select: { updatedAt: true } })
   revalidatePath(`/dashboard/journeys/${journey.id}`)
-  const references = await verifyJourneyReferences(organization.id, final.graph)
+  revalidatePath("/dashboard/plans")
+  const references = [...(await verifyJourneyReferences(organization.id, final.graph)), ...(await verifyWhatsAppSteps(organization.id, entitlementsOf(organization), final.graph))]
   return { ok: true, data: { issues: [...final.issues, ...compiled.issues, ...references], savedAt: saved.updatedAt.toISOString(), graph: stripCompiled(final.graph) } }
 }
 
@@ -172,4 +179,19 @@ export async function sendJourneyTestEmail(journeyId: string, input: unknown, to
     text: compiled.text,
   })
   return result.ok ? { ok: true } : { ok: false, message: result.message }
+}
+
+/**
+ * Whether this journey steps aside when a person gets in touch with a lead (they reply, call, or the lead writes back).
+ * On by default. Turn it off for a journey that should keep going whatever the team does, such as after-sales care.
+ */
+export async function setJourneyHoldSetting(journeyId: string, holdOnHumanContact: boolean): Promise<ActionResult> {
+  const { organization, membership } = await requireOrg()
+  requireJourneyManager(membership.role)
+  const journey = await ownJourney(organization.id, journeyId)
+  if (!journey) return { ok: false, message: "Journey not found" }
+  const current = typeof journey.settings === "object" && journey.settings !== null && !Array.isArray(journey.settings) ? (journey.settings as Record<string, unknown>) : {}
+  await prisma.journey.update({ where: { id: journey.id }, data: { settings: { ...current, holdOnHumanContact: !!holdOnHumanContact } as Prisma.InputJsonValue } })
+  revalidatePath(`/dashboard/journeys/${journey.id}`)
+  return { ok: true }
 }

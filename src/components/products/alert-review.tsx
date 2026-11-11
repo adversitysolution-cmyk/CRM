@@ -10,9 +10,9 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
 
-export type ReviewPerson = { leadId: string; name: string; contact: string; wants: string; since: string; state: "ready" | "notified" | "blocked"; reason: string | null; couldBuyElsewhere: boolean }
+export type ReviewPerson = { leadId: string; name: string; contact: string; wants: string; since: string; state: "ready" | "notified" | "blocked"; reason: string | null; couldBuyElsewhere: boolean; channel: "WhatsApp" | "Email" | null }
 
-export function AlertReview({ alertId, stock, people, suggested, replyTo, closed }: { alertId: string; stock: number; people: ReviewPerson[]; suggested: string[]; replyTo: string; closed: boolean }) {
+export function AlertReview({ alertId, stock, people, suggested, replyTo, closed, whatsappPreview = null, priceDrop = false }: { alertId: string; stock: number; people: ReviewPerson[]; suggested: string[]; replyTo: string; closed: boolean; whatsappPreview?: string | null; priceDrop?: boolean }) {
   const router = useRouter()
   const [selected, setSelected] = React.useState<Set<string>>(new Set(suggested))
   const [note, setNote] = React.useState("")
@@ -76,7 +76,7 @@ export function AlertReview({ alertId, stock, people, suggested, replyTo, closed
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-bold text-foreground">Who should be told?</h2>
-            <p className="text-[11px] text-neutral-500">In the order they asked. People already emailed automatically show as told.</p>
+            <p className="text-[11px] text-neutral-500">In the order they asked. People already told automatically show as told. Whoever can be reached on WhatsApp gets a WhatsApp message; everyone else gets an email.</p>
           </div>
           {!closed && ready.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
@@ -106,7 +106,7 @@ export function AlertReview({ alertId, stock, people, suggested, replyTo, closed
                     <span className="block text-neutral-500">Wants: {person.wants} · asked {person.since}</span>
                   </span>
                   <span className="shrink-0 text-right text-[10px] font-semibold">
-                    {person.state === "ready" && <span className="rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-emerald-700">Not told yet</span>}
+                    {person.state === "ready" && <span className="rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-emerald-700">Not told yet{person.channel ? ` · by ${person.channel}` : ""}</span>}
                     {person.state === "notified" && <span className="rounded-md border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-sky-700">{person.reason}</span>}
                     {person.state === "blocked" && <span className="rounded-md border border-neutral-200 bg-neutral-50 px-1.5 py-0.5 text-neutral-500">{person.reason}</span>}
                     {person.couldBuyElsewhere && person.state === "ready" && <span className="mt-1 block text-[10px] font-medium text-amber-700">Another version is in stock</span>}
@@ -121,11 +121,17 @@ export function AlertReview({ alertId, stock, people, suggested, replyTo, closed
       {!closed && (
         <section className="space-y-4 rounded-2xl border border-[#DCE3F5] bg-white p-5 shadow-2xs">
           <div>
-            <h2 className="text-sm font-bold text-foreground">The email</h2>
-            <p className="text-[11px] text-neutral-500">This is what they will receive. It says plainly that items cannot be held and go to whoever acts first. Replies come to <strong>{replyTo}</strong>.</p>
+            <h2 className="text-sm font-bold text-foreground">The message</h2>
+            <p className="text-[11px] text-neutral-500">{priceDrop ? "This is what they will receive. It says what the price was and what it is now." : "This is what they will receive. It says plainly that items cannot be held and go to whoever acts first."} Email replies come to <strong>{replyTo}</strong>.</p>
+            {whatsappPreview && (
+              <div className="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
+                <p className="text-[11px] font-semibold text-emerald-800">On WhatsApp ({people.filter((person) => person.state === "ready" && person.channel === "WhatsApp").length} {people.filter((person) => person.state === "ready" && person.channel === "WhatsApp").length === 1 ? "person" : "people"}). An approved message, with their name filled in:</p>
+                <p className="mt-1 whitespace-pre-wrap text-xs text-neutral-800">{whatsappPreview}</p>
+              </div>
+            )}
           </div>
           <div className="space-y-1.5">
-            <label htmlFor="alert-note" className="text-xs font-semibold text-neutral-700">Add a note (optional)</label>
+            <label htmlFor="alert-note" className="text-xs font-semibold text-neutral-700">Add a note to the email (optional)</label>
             <Textarea id="alert-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={300} placeholder="For example: Call us on the number below, or reply to this email, to reserve it today." className="rounded-xl border-[#C7D1EE] bg-white text-sm" />
           </div>
           {preview && (
@@ -156,7 +162,7 @@ export function AlertReview({ alertId, stock, people, suggested, replyTo, closed
           <AlertDialogHeader>
             <AlertDialogTitle>Send to {chosen.length} {chosen.length === 1 ? "person" : "people"}?</AlertDialogTitle>
             <AlertDialogDescription>
-              {chosen.map((person) => person.name).join(", ")}. An email will go out now and cannot be taken back.
+              {chosen.map((person) => person.name).join(", ")}. The messages will go out now and cannot be taken back.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -14,6 +14,9 @@ import {
   sendEmailToLead,
 } from "@/actions/calls"
 import { MessageCircle, Mail, Sparkles, Loader2, Send } from "lucide-react"
+import { WhatsAppChat } from "@/components/calls/whatsapp-chat"
+import { ShareToolbar } from "@/components/calls/share-toolbar"
+import type { ChatPayload } from "@/lib/whatsapp/lead-chat"
 
 export type MessageHistoryItem = {
   id: string
@@ -32,6 +35,7 @@ export function MessageLeadPanel({
   allowWhatsApp = true,
   allowEmail = true,
   messages = [],
+  whatsappChat = null,
 }: {
   leadId: string
   hasPhone: boolean
@@ -39,6 +43,8 @@ export function MessageLeadPanel({
   allowWhatsApp?: boolean
   allowEmail?: boolean
   messages?: MessageHistoryItem[]
+  /** The live WhatsApp conversation. When missing, WhatsApp falls back to the old draft box. */
+  whatsappChat?: ChatPayload | null
 }) {
   type Tab = { value: string; label: string; icon: typeof MessageCircle; node: React.ReactNode }
   const tabs: Tab[] = []
@@ -47,7 +53,15 @@ export function MessageLeadPanel({
       value: "whatsapp",
       label: "WhatsApp",
       icon: MessageCircle,
-      node: <WhatsAppComposer leadId={leadId} hasPhone={hasPhone} history={messages.filter((m) => m.channel === "WHATSAPP")} />,
+      node: whatsappChat ? (
+        <WhatsAppChat
+          leadId={leadId}
+          initial={whatsappChat}
+          earlierDrafts={messages.filter((m) => m.channel === "WHATSAPP" && m.status === "QUEUED").map((m) => ({ id: m.id, body: m.body, at: m.createdAt.toISOString() }))}
+        />
+      ) : (
+        <WhatsAppComposer leadId={leadId} hasPhone={hasPhone} history={messages.filter((m) => m.channel === "WHATSAPP")} />
+      ),
     })
   }
   if (allowEmail) {
@@ -237,6 +251,7 @@ function EmailComposer({ leadId, hasEmail, history }: { leadId: string; hasEmail
         placeholder="Subject"
         className="h-9 rounded-xl border-[#C7D1EE] bg-white text-xs text-foreground"
       />
+      <ShareToolbar leadId={leadId} onInsert={(addition) => setBody((current) => (current.trim() ? `${current.trimEnd()}\n\n${addition}` : addition))} />
       <Textarea
         value={body}
         onChange={(e) => setBody(e.target.value)}

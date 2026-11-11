@@ -1,5 +1,6 @@
 "use server"
 
+import type { SetupRedirect } from "@/lib/setup-rules"
 import { z } from "zod"
 import { redirect } from "next/navigation"
 import { prisma } from "@/lib/db"
@@ -11,7 +12,7 @@ import { headers } from "next/headers"
 
 export type ActionResult<T = undefined> =
   | { ok: true; data?: T }
-  | { ok: false; message?: string; fieldErrors?: Record<string, string[]> }
+  | { ok: false; message?: string; fieldErrors?: Record<string, string[]>; setup?: SetupRedirect }
 
 const logInSchema = z.object({
   email: z.string().trim().toLowerCase().email(),

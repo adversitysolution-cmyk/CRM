@@ -7,6 +7,8 @@ import {
   Building2,
   CreditCard,
   LayoutDashboard,
+  Layers,
+  MessageCircle,
   PhoneIncoming,
   ShieldCheck,
 } from "lucide-react";
@@ -28,7 +30,9 @@ const NAV_ITEMS = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
   { href: "/admin/requests", label: "Requests", icon: PhoneIncoming },
   { href: "/admin/clients", label: "Clients", icon: Building2 },
+  { href: "/admin/plans", label: "Plans", icon: Layers },
   { href: "/admin/payments", label: "Payments", icon: CreditCard },
+  { href: "/admin/whatsapp", label: "WhatsApp", icon: MessageCircle },
 ];
 
 export function AdminSidebar({ adminName }: { adminName: string }) {

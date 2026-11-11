@@ -3,6 +3,7 @@ import { Prisma, type JourneyEnrollmentStatus } from "@prisma/client"
 import { prisma } from "@/lib/db"
 import { MIN_HUMAN_CLICK_MS } from "@/lib/journeys/engagement"
 import { nodeTypeDef, parseStoredGraph } from "@/lib/journeys/graph"
+import { HOLD_REASON_TEXT } from "@/lib/journeys/whatsapp-rules"
 import type { JourneyStatsSnapshot, NodeStats } from "@/lib/journeys/stats-types"
 
 const PAGE_SIZE = 25
@@ -13,7 +14,7 @@ const ENGAGED = Prisma.sql`ev."type" = 'CLICKED' AND m."sentAt" IS NOT NULL
   AND (m."trackedUrl" IS NULL OR ev."url" = m."trackedUrl")`
 
 export async function getJourneyStats(organizationId: string, journeyId: string): Promise<JourneyStatsSnapshot> {
-  const [statusRows, exitRows, here, runs, msgRows, engaged, opened, unsubscribed, followUps] = await Promise.all([
+  const [statusRows, exitRows, here, runs, msgRows, engaged, opened, unsubscribed, followUps, waEvents] = await Promise.all([
     prisma.journeyEnrollment.groupBy({ by: ["status"], where: { organizationId, journeyId }, _count: { _all: true } }),
     prisma.journeyEnrollment.groupBy({ by: ["exitReason"], where: { organizationId, journeyId, status: "EXITED" }, _count: { _all: true } }),
     prisma.journeyEnrollment.groupBy({ by: ["currentNodeId"], where: { organizationId, journeyId, status: { in: ["ACTIVE", "WAITING"] } }, _count: { _all: true } }),
@@ -22,11 +23,11 @@ export async function getJourneyStats(organizationId: string, journeyId: string)
       FROM "JourneyStepRun" sr JOIN "JourneyEnrollment" e ON e."id" = sr."enrollmentId"
       WHERE e."journeyId" = ${journeyId} AND e."organizationId" = ${organizationId}
       GROUP BY 1, 2, 3`),
-    prisma.$queryRaw<{ nodeId: string; status: string; n: number }[]>(Prisma.sql`
-      SELECT m."nodeId", m."status"::text AS status, count(*)::int AS n
+    prisma.$queryRaw<{ nodeId: string; channel: string; status: string; n: number }[]>(Prisma.sql`
+      SELECT m."nodeId", m."channel"::text AS channel, m."status"::text AS status, count(*)::int AS n
       FROM "JourneyMessage" m JOIN "JourneyEnrollment" e ON e."id" = m."enrollmentId"
       WHERE e."journeyId" = ${journeyId} AND e."organizationId" = ${organizationId}
-      GROUP BY 1, 2`),
+      GROUP BY 1, 2, 3`),
     prisma.$queryRaw<{ nodeId: string; n: number }[]>(Prisma.sql`
       SELECT m."nodeId", count(DISTINCT m."id")::int AS n
       FROM "JourneyMessageEvent" ev JOIN "JourneyMessage" m ON m."id" = ev."messageId" JOIN "JourneyEnrollment" e ON e."id" = m."enrollmentId"
@@ -35,7 +36,7 @@ export async function getJourneyStats(organizationId: string, journeyId: string)
     prisma.$queryRaw<{ nodeId: string; n: number }[]>(Prisma.sql`
       SELECT m."nodeId", count(DISTINCT m."id")::int AS n
       FROM "JourneyMessageEvent" ev JOIN "JourneyMessage" m ON m."id" = ev."messageId" JOIN "JourneyEnrollment" e ON e."id" = m."enrollmentId"
-      WHERE e."journeyId" = ${journeyId} AND e."organizationId" = ${organizationId} AND ev."type" = 'OPENED'
+      WHERE e."journeyId" = ${journeyId} AND e."organizationId" = ${organizationId} AND ev."type" = 'OPENED' AND m."channel" = 'EMAIL'
       GROUP BY 1`),
     prisma.$queryRaw<[{ n: number }]>(Prisma.sql`
       SELECT count(DISTINCT ev."messageId")::int AS n
@@ -45,6 +46,11 @@ export async function getJourneyStats(organizationId: string, journeyId: string)
       SELECT count(DISTINCT sr."enrollmentId")::int AS n
       FROM "JourneyStepRun" sr JOIN "JourneyEnrollment" e ON e."id" = sr."enrollmentId"
       WHERE e."journeyId" = ${journeyId} AND e."organizationId" = ${organizationId} AND sr."nodeType" = 'action.follow_up' AND sr."status" = 'SUCCESS'`),
+    prisma.$queryRaw<{ nodeId: string; type: string; n: number }[]>(Prisma.sql`
+      SELECT m."nodeId", ev."type"::text AS type, count(DISTINCT m."id")::int AS n
+      FROM "JourneyMessageEvent" ev JOIN "JourneyMessage" m ON m."id" = ev."messageId" JOIN "JourneyEnrollment" e ON e."id" = m."enrollmentId"
+      WHERE e."journeyId" = ${journeyId} AND e."organizationId" = ${organizationId} AND m."channel" = 'WHATSAPP' AND ev."type" IN ('DELIVERED', 'OPENED')
+      GROUP BY 1, 2`),
   ])
 
   const totals: JourneyStatsSnapshot["totals"] = { all: 0 }
@@ -67,18 +73,24 @@ export async function getJourneyStats(organizationId: string, journeyId: string)
     }
   }
   const emails = { sent: 0, failed: 0, opened: 0, clicked: 0, unsubscribed: unsubscribed[0]?.n ?? 0 }
+  const whatsapp = { sent: 0, failed: 0, delivered: 0, read: 0 }
+  for (const row of waEvents) {
+    if (row.type === "DELIVERED") whatsapp.delivered += row.n
+    if (row.type === "OPENED") { whatsapp.read += row.n; node(row.nodeId).opened = row.n }
+  }
   for (const row of msgRows) {
     const stats = node(row.nodeId)
-    if (row.status === "SENT") { stats.sent = (stats.sent ?? 0) + row.n; emails.sent += row.n }
-    if (row.status === "FAILED") emails.failed += row.n
+    const channel = row.channel === "WHATSAPP" ? whatsapp : emails
+    if (row.status === "SENT") { stats.sent = (stats.sent ?? 0) + row.n; channel.sent += row.n }
+    if (row.status === "FAILED") channel.failed += row.n
   }
   for (const row of engaged) { node(row.nodeId).clicked = row.n; emails.clicked += row.n }
   for (const row of opened) { node(row.nodeId).opened = row.n; emails.opened += row.n }
-  return { totals, exitReasons, emails, followUps: followUps[0]?.n ?? 0, nodes }
+  return { totals, exitReasons, emails, whatsapp, followUps: followUps[0]?.n ?? 0, nodes }
 }
 
 export async function listJourneyEnrollments(organizationId: string, journeyId: string, filters: { status?: string; q?: string; page?: number }) {
-  const status = ["ACTIVE", "WAITING", "COMPLETED", "EXITED", "FAILED"].includes(filters.status ?? "") ? (filters.status as JourneyEnrollmentStatus) : undefined
+  const status = ["ACTIVE", "WAITING", "ON_HOLD", "COMPLETED", "EXITED", "FAILED"].includes(filters.status ?? "") ? (filters.status as JourneyEnrollmentStatus) : undefined
   const q = filters.q?.trim().slice(0, 100)
   const where: Prisma.JourneyEnrollmentWhereInput = {
     organizationId, journeyId,
@@ -111,7 +123,7 @@ export async function getEnrollmentTimeline(organizationId: string, enrollmentId
   const types = new Map(graphNodes.map((n) => [n.id, n.type]))
   const [runs, messages] = await Promise.all([
     prisma.journeyStepRun.findMany({ where: { enrollmentId }, orderBy: { createdAt: "asc" }, select: { createdAt: true, nodeId: true, status: true, outcome: true, error: true } }),
-    prisma.journeyMessage.findMany({ where: { enrollmentId }, orderBy: { createdAt: "asc" }, select: { id: true, nodeId: true, subject: true, status: true, sentAt: true, lastError: true, createdAt: true, events: { orderBy: { occurredAt: "asc" }, select: { type: true, url: true, occurredAt: true } } } }),
+    prisma.journeyMessage.findMany({ where: { enrollmentId }, orderBy: { createdAt: "asc" }, select: { id: true, nodeId: true, channel: true, subject: true, status: true, sentAt: true, lastError: true, createdAt: true, events: { orderBy: { occurredAt: "asc" }, select: { type: true, url: true, occurredAt: true } } } }),
   ])
   const items: TimelineItem[] = [{ at: enrollment.enrolledAt.toISOString(), kind: "step", title: "Entered the journey", tone: "info" }]
   for (const run of runs) {
@@ -128,12 +140,14 @@ export async function getEnrollmentTimeline(organizationId: string, enrollmentId
     else if (run.nodeId) items.push({ at: run.createdAt.toISOString(), kind: "step", title: label, tone: "info" })
   }
   for (const message of messages) {
-    items.push({ at: (message.sentAt ?? message.createdAt).toISOString(), kind: "email", title: message.status === "SENT" ? `Email sent: ${message.subject ?? ""}` : `Email ${message.status.toLowerCase()}: ${message.subject ?? ""}`, detail: message.lastError ?? undefined, tone: message.status === "SENT" ? "ok" : message.status === "FAILED" ? "bad" : "warn" })
+    items.push({ at: (message.sentAt ?? message.createdAt).toISOString(), kind: "email", title: `${message.channel === "WHATSAPP" ? "WhatsApp" : "Email"} ${message.status === "SENT" ? "sent" : message.status.toLowerCase()}: ${message.subject ?? ""}`, detail: message.lastError ?? undefined, tone: message.status === "SENT" ? "ok" : message.status === "FAILED" ? "bad" : "warn" })
     for (const event of message.events) {
       if (event.type === "SENT" || event.type === "FAILED") continue
-      items.push({ at: event.occurredAt.toISOString(), kind: "event", title: event.type === "OPENED" ? "Opened the email" : event.type === "CLICKED" ? "Clicked a link" : event.type === "UNSUBSCRIBED" ? "Unsubscribed" : event.type.toLowerCase(), detail: event.url ?? undefined, tone: event.type === "UNSUBSCRIBED" ? "bad" : "info" })
+      items.push({ at: event.occurredAt.toISOString(), kind: "event", title: event.type === "OPENED" ? (message.channel === "WHATSAPP" ? "Read the message" : "Opened the email") : event.type === "DELIVERED" ? "Delivered" : event.type === "CLICKED" ? "Clicked a link" : event.type === "UNSUBSCRIBED" ? "Unsubscribed" : event.type.toLowerCase(), detail: event.url ?? undefined, tone: event.type === "UNSUBSCRIBED" ? "bad" : "info" })
     }
   }
+  if (enrollment.status === "ON_HOLD" && enrollment.heldAt) items.push({ at: enrollment.heldAt.toISOString(), kind: "step", title: "Put on hold", detail: enrollment.heldReason ? (HOLD_REASON_TEXT[enrollment.heldReason] ?? enrollment.heldReason).replace(/^./, (c) => c.toUpperCase()) : undefined, tone: "warn" })
+  if (enrollment.resumedAt) items.push({ at: enrollment.resumedAt.toISOString(), kind: "step", title: "Resumed after a team member was in touch", tone: "info" })
   if (enrollment.completedAt) items.push({ at: enrollment.completedAt.toISOString(), kind: "step", title: enrollment.status === "EXITED" ? `Left the journey${enrollment.exitReason ? `: ${enrollment.exitReason.replaceAll("_", " ")}` : ""}` : "Journey completed", tone: enrollment.status === "EXITED" ? "warn" : "ok" })
   items.sort((a, b) => a.at.localeCompare(b.at))
   return {

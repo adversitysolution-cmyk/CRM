@@ -3,7 +3,7 @@ import { MAX_SEND_PER_ACTION, checkSelection, firstReady, repeatCutoff, suggeste
 import { buildStockAlertEmail } from "@/lib/stock-alert-email"
 
 const person = (leadId: string, patch: Partial<WaitingPerson> = {}): WaitingPerson => ({
-  interestId: `i-${leadId}`, leadId, name: leadId, email: `${leadId}@x.com`, wants: "Any version", askedAt: new Date(), state: "ready", reason: null, couldBuyElsewhere: false, ...patch,
+  interestId: `i-${leadId}`, leadId, name: leadId, email: `${leadId}@x.com`, phone: null, whatsapp: false, wants: "Any version", askedAt: new Date(), state: "ready", reason: null, couldBuyElsewhere: false, ...patch,
 })
 
 describe("choosing who to tell", () => {

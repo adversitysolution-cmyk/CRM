@@ -14,6 +14,7 @@ export const MAX_NODES = 60
 export const MAX_EDGES = 120
 export const MAX_GRAPH_BYTES = 2_000_000
 export const MAX_EMAIL_NODES = 10
+export const MAX_WHATSAPP_NODES = 10
 export const MAX_EMAIL_DESIGN_BYTES = 60_000
 export const MAX_WAIT_MINUTES = 90 * 24 * 60
 
@@ -38,8 +39,9 @@ export const NODE_TYPES: NodeTypeDef[] = [
   { type: "trigger.stage", category: "trigger", label: "Lead enters a stage", description: "Starts automatically when a lead moves into a pipeline stage.", outputs: ["default"] },
   { type: "action.email", category: "action", label: "Send email", description: "Send an email to the lead.", outputs: ["default"] },
   { type: "action.follow_up", category: "action", label: "Needs follow-up", description: "Notify the owner and flag the lead for a telecaller. The stage never changes.", outputs: ["default"] },
+  { type: "action.call_task", category: "action", label: "Call task", description: "Give the lead's owner a call to make by a set time. It appears on their Today list and they are notified.", outputs: ["default"] },
   { type: "action.end", category: "action", label: "End journey", description: "The lead leaves the journey here.", outputs: [] },
-  { type: "action.whatsapp", category: "action", label: "Send WhatsApp", description: "Send a WhatsApp message.", outputs: ["default"], comingSoon: true },
+  { type: "action.whatsapp", category: "action", label: "Send WhatsApp", description: "Send an approved WhatsApp template to the lead. Waits for your opening hours first.", outputs: ["default"] },
   { type: "action.sms", category: "action", label: "Send SMS", description: "Send a text message.", outputs: ["default"], comingSoon: true },
   { type: "rule.wait", category: "rule", label: "Wait", description: "Pause for a set time before the next step.", outputs: ["default"] },
   { type: "rule.wait_click", category: "rule", label: "Wait for click", description: "Wait for the lead to click the main link of the previous email. Branches into Clicked and No click.", outputs: ["clicked", "timeout"] },
@@ -87,6 +89,10 @@ export const configSchemas = {
   "rule.condition": conditionConfigSchema,
   "action.email": emailConfigSchema,
   "action.follow_up": z.object({ note: trimmed(500).optional() }).strict(),
+  /** An approved template, plus what to put in the blanks that nothing fills by itself. Tokens such as {first_name} are allowed in the text. */
+  "action.whatsapp": z.object({ templateId: refId.optional(), values: z.record(z.string().regex(/^\d{1,2}$/), trimmed(200)).optional() }).strict(),
+  /** A job for the lead's owner: what to do, and within how many opening hours. */
+  "action.call_task": z.object({ note: trimmed(300).optional(), dueInHours: z.number().int().min(1).max(720).optional() }).strict(),
   "action.end": z.object({}).strict(),
   "rule.wait": durationSchema,
   "rule.wait_click": durationSchema,
@@ -96,6 +102,7 @@ export const defaultConfig = (type: string): Record<string, unknown> => {
   if (type === "rule.wait") return { amount: 2, unit: "days" }
   if (type === "rule.wait_click") return { amount: 3, unit: "days" }
   if (type === "action.email") return { clickMode: "main" }
+  if (type === "action.call_task") return { dueInHours: 4 }
   if (type === "trigger.new_lead") return { sourceIds: [] }
   if (type === "rule.condition") return { match: "all", rules: [] }
   return {}
@@ -115,7 +122,9 @@ const edgeSchema = z.object({
 }).strict()
 
 export const graphSchema = z.object({
-  nodes: z.array(nodeSchema).max(MAX_NODES).refine((nodes) => nodes.filter((node) => node.type === "action.email").length <= MAX_EMAIL_NODES, `A journey can have up to ${MAX_EMAIL_NODES} emails`),
+  nodes: z.array(nodeSchema).max(MAX_NODES)
+    .refine((nodes) => nodes.filter((node) => node.type === "action.email").length <= MAX_EMAIL_NODES, `A journey can have up to ${MAX_EMAIL_NODES} emails`)
+    .refine((nodes) => nodes.filter((node) => node.type === "action.whatsapp").length <= MAX_WHATSAPP_NODES, `A journey can have up to ${MAX_WHATSAPP_NODES} WhatsApp messages`),
   edges: z.array(edgeSchema).max(MAX_EDGES),
 }).strict()
 
@@ -203,6 +212,7 @@ export function validateJourneyGraph(input: unknown): { ok: true; graph: Journey
   }
   for (const node of graph.nodes) {
     if (node.type === "trigger.stage" && !(node.config as { stageId?: string }).stageId) issues.push({ nodeId: node.id, message: "Choose which stage starts this journey" })
+    if (node.type === "action.whatsapp" && !(node.config as { templateId?: string }).templateId) issues.push({ nodeId: node.id, message: "Choose the WhatsApp template to send" })
     if (node.type === "rule.condition") {
       const parsed = conditionConfigSchema.safeParse(node.config)
       if (parsed.success) {

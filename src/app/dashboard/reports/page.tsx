@@ -459,7 +459,8 @@ export default async function OwnerReportPage({
           "Member",
           "Assigned",
           "Open",
-          "Calls",
+          "Calls logged",
+          "Calls started",
           "Connection",
           "Stage moves",
           "Converted",
@@ -484,6 +485,7 @@ export default async function OwnerReportPage({
             <NumberCell>{row.assigned}</NumberCell>
             <NumberCell>{row.open}</NumberCell>
             <NumberCell>{row.calls}</NumberCell>
+            <NumberCell>{row.dialed}</NumberCell>
             <NumberCell>{percent(row.connectionRate)}</NumberCell>
             <NumberCell>{row.stageMoves}</NumberCell>
             <NumberCell>{row.wonMoves}</NumberCell>

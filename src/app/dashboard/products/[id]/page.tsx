@@ -108,6 +108,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           lowStockAt: String(product.lowStockAt),
           description: product.description ?? "",
           productUrl: product.productUrl ?? "",
+          warrantyMonths: product.warrantyMonths ? String(product.warrantyMonths) : "",
           specValues: product.specValues as Record<string, unknown>,
           variants: product.variants.map((variant) => ({
             id: variant.id,

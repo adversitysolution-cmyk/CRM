@@ -13,6 +13,9 @@ export type StockAlertEmailInput = {
   note: string | null
   detailsUrl: string
   unsubscribeUrl: string
+  /** A restock (the default) or a price drop. A price drop also says what it cost before. */
+  kind?: "RESTOCK" | "PRICE_DROP"
+  oldPrice?: string | null
 }
 
 const firstName = (name: string | null) => (name ? name.trim().split(/\s+/)[0] : "")
@@ -26,7 +29,14 @@ export function buildStockAlertEmail(input: StockAlertEmailInput) {
   const greeting = firstName(input.recipientName) ? `Hi ${firstName(input.recipientName)},` : "Hello,"
   const count = input.available === 1 ? "1 is available right now" : `${input.available} are available right now`
   const fairness = "We cannot hold items for anyone, so they go to whoever acts first. We are letting people know in the order they asked."
-  const subject = `${title} is back in stock`
+  const priceDrop = input.kind === "PRICE_DROP"
+  const subject = priceDrop ? `Price drop: ${title}` : `${title} is back in stock`
+  const headline = priceDrop
+    ? `You asked ${input.organizationName} about <strong>${escapeHtml(title)}</strong>. The price has just come down${input.oldPrice && input.price ? `, from ${escapeHtml(input.oldPrice)} to ${escapeHtml(input.price)}` : ""}.`
+    : `You asked ${escapeHtml(input.organizationName)} about <strong>${escapeHtml(title)}</strong>. It has just come back in stock.`
+  const headlineText = priceDrop
+    ? `You asked ${input.organizationName} about ${title}. The price has just come down${input.oldPrice && input.price ? `, from ${input.oldPrice} to ${input.price}` : ""}.`
+    : `You asked ${input.organizationName} about ${title}. It has just come back in stock.`
 
   const detailRows = input.details
     .slice(0, 8)
@@ -36,7 +46,7 @@ export function buildStockAlertEmail(input: StockAlertEmailInput) {
 
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0b1020">
 <p style="font-size:16px;margin:0 0 12px">${escapeHtml(greeting)}</p>
-<p style="font-size:15px;line-height:1.55;margin:0 0 8px">You asked ${escapeHtml(input.organizationName)} about <strong>${escapeHtml(title)}</strong>. It has just come back in stock.</p>
+<p style="font-size:15px;line-height:1.55;margin:0 0 8px">${headline}</p>
 <p style="font-size:15px;line-height:1.55;margin:0 0 8px">${escapeHtml(count.charAt(0).toUpperCase() + count.slice(1))}. ${escapeHtml(fairness)}</p>
 ${note}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:18px 0;border:1px solid #dce3f5;border-radius:12px"><tr>
@@ -50,7 +60,7 @@ ${input.imageUrl ? `<td width="150" style="padding:12px;vertical-align:top"><img
   const text = [
     greeting,
     "",
-    `You asked ${input.organizationName} about ${title}. It has just come back in stock.`,
+    headlineText,
     `${count.charAt(0).toUpperCase() + count.slice(1)}. ${fairness}`,
     ...(input.note ? ["", input.note] : []),
     "",

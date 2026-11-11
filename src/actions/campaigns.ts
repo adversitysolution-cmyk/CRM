@@ -1,5 +1,6 @@
 "use server"
 
+import { gate } from "@/lib/setup-gate"
 import { z } from "zod"
 import { revalidatePath } from "next/cache"
 import { prisma } from "@/lib/db"
@@ -29,6 +30,8 @@ export async function createCampaign(_prev: unknown, formData: FormData): Promis
     tagIds: formData.getAll("tagIds"),
   })
   if (!parsed.success) return { ok: false, fieldErrors: parsed.error.flatten().fieldErrors }
+  const blocked = await gate(organization, ["email"])
+  if (blocked) return blocked
 
   const { name, folderId } = parsed.data
   const tagIds = [...new Set(parsed.data.tagIds)]

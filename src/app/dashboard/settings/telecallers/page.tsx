@@ -4,10 +4,12 @@ import { getTeamForOrg, getWorkspaceManagersForOrg } from "@/lib/queries/calls"
 import { AddTelecallerDialog } from "@/components/settings/add-telecaller-dialog"
 import { AddTeamDialog } from "@/components/settings/add-team-dialog"
 import { listTeamsForOrg } from "@/lib/queries/pipelines"
+import { HandoverDialog } from "@/components/settings/handover-dialog";
 import { TelecallerActiveToggle } from "@/components/settings/telecaller-active-toggle"
 import { AddWorkspaceAdminDialog } from "@/components/settings/add-workspace-admin-dialog"
 import { WorkspaceAdminActiveToggle } from "@/components/settings/workspace-admin-active-toggle"
 import { MeetingHostToggle } from "@/components/settings/meeting-host-toggle"
+import { AvailabilityToggle } from "@/components/settings/availability-toggle"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { format } from "date-fns"
 import { redirect } from "next/navigation"
@@ -72,6 +74,7 @@ export default async function TelecallersSettingsPage({ searchParams }: { search
                 <TableHead className="text-xs font-semibold text-neutral-700">Added</TableHead>
                 <TableHead className="text-xs font-semibold text-neutral-700">Status</TableHead>
                 <TableHead className="text-xs font-semibold text-neutral-700">Host meetings</TableHead>
+              <TableHead className="text-xs font-semibold text-neutral-700">Leaving?</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -137,6 +140,7 @@ export default async function TelecallersSettingsPage({ searchParams }: { search
               <TableHead className="text-xs font-semibold text-neutral-700">Email</TableHead>
               <TableHead className="text-xs font-semibold text-neutral-700">Added</TableHead>
               <TableHead className="text-xs font-semibold text-neutral-700">Active</TableHead>
+              <TableHead className="text-xs font-semibold text-neutral-700">Taking new leads</TableHead>
               <TableHead className="text-xs font-semibold text-neutral-700">Host meetings</TableHead>
             </TableRow>
           </TableHeader>
@@ -157,12 +161,14 @@ export default async function TelecallersSettingsPage({ searchParams }: { search
                 <TableCell>
                   <TelecallerActiveToggle userId={t.userId} active={t.user.active} />
                 </TableCell>
+                <TableCell><AvailabilityToggle userId={t.userId} available={t.availableForLeads} label={false} /></TableCell>
                 <TableCell><MeetingHostToggle membershipId={t.id} enabled={t.canHostMeetings} disabled={!t.user.active} /></TableCell>
+                <TableCell>{t.user.active ? <HandoverDialog userId={t.userId} name={t.user.name ?? "This person"} others={team.filter((other) => other.userId !== t.userId && other.user.active).map((other) => ({ userId: other.userId, name: other.user.name ?? "Team member" }))} /> : <span className="text-[11px] text-neutral-400">Switched off</span>}</TableCell>
               </TableRow>
             ))}
             {filteredTeam.length === 0 && (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={9} className="text-center text-xs text-neutral-500 py-8">
+                <TableCell colSpan={11} className="text-center text-xs text-neutral-500 py-8">
                   No team members match these filters.
                 </TableCell>
               </TableRow>

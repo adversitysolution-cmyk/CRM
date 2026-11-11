@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { fireJourneyTriggers } from "@/lib/journeys/triggers";
+import { assignUnowned } from "@/lib/lead-assignment";
 import { escapeHtml } from "@/lib/html";
 import {
   FORM_CONFIRMATION_TTL_MS,
@@ -257,6 +258,7 @@ export async function POST(
     return page("Could not confirm", "<p>Please try this link again.</p>", 500);
   }
   if (newLeadId) {
+    await assignUnowned(submission.form.organizationId, [newLeadId]).catch((error) => console.error("auto_assign_failed", error));
     await fireJourneyTriggers([
       { type: "form", organizationId: submission.form.organizationId, leadId: newLeadId, formId: submission.form.id },
       { type: "new_lead", organizationId: submission.form.organizationId, leadId: newLeadId, sourceId: submission.form.source.id, pipelineId: stage?.pipelineId ?? null },

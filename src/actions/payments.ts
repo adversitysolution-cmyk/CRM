@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache"
 import { prisma } from "@/lib/db"
 import { requireOrg } from "@/lib/auth"
 import { stageAllows } from "@/lib/stage"
+import { entitlementsOf } from "@/lib/plan-service"
 import type { ActionResult } from "@/actions/auth"
 
 /** Same "who may work this lead" rule as logCall/sendEmailToLead. */
@@ -38,7 +39,7 @@ export async function createPayment(input: z.input<typeof createPaymentSchema>):
 
   const lead = await getOwnedLead(organization.id, parsed.data.leadId, user.id, membership.role)
   if (!lead) return { ok: false, message: "Lead not found or not assigned to you" }
-  if (!stageAllows(lead.pipelineStage, "PAYMENT", organization.plan)) {
+  if (!stageAllows(lead.pipelineStage, "PAYMENT", entitlementsOf(organization))) {
     return { ok: false, message: "Payments aren't enabled for this lead's current stage" }
   }
 

@@ -2,9 +2,8 @@
 
 import * as React from "react"
 import { List, Workflow } from "lucide-react"
-import { StageList, type StageRow } from "@/components/pipelines/stage-list"
+import { StageList, type PlanInfo, type StageRow } from "@/components/pipelines/stage-list"
 import { PipelineFlowDiagram } from "@/components/pipelines/pipeline-flow-diagram"
-import type { Plan } from "@prisma/client"
 
 /** Two views of the same stages — Edit (the settings accordion) to configure, Diagram (read-only) to see the whole flow at a glance and decide. Neither replaces the other. */
 export function PipelineStagesView({
@@ -15,7 +14,7 @@ export function PipelineStagesView({
 }: {
   pipelineId: string
   initialStages: StageRow[]
-  plan: Plan
+  plan: PlanInfo
   teams: { id: string; name: string; _count: { memberships: number } }[]
 }) {
   const [view, setView] = React.useState<"edit" | "diagram">("edit")

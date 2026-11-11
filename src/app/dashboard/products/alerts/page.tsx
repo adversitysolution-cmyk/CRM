@@ -27,7 +27,7 @@ export default async function StockAlertsPage() {
 
   const row = (alert: (typeof alerts)[number]) => (
     <tr key={alert.id} className="hover:bg-[#F8FAFF]">
-      <td className="px-4 py-3"><Link href={`/dashboard/products/alerts/${alert.id}`} className="font-semibold text-foreground hover:underline">{alert.product.name}{alert.variant.label ? <span className="font-medium text-neutral-500"> ({alert.variant.label})</span> : null}</Link></td>
+      <td className="px-4 py-3"><Link href={`/dashboard/products/alerts/${alert.id}`} className="font-semibold text-foreground hover:underline">{alert.kind === "PRICE_DROP" ? <span className="mr-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">Price drop</span> : null}{alert.product.name}{alert.variant.label ? <span className="font-medium text-neutral-500"> ({alert.variant.label})</span> : null}</Link></td>
       <td className="whitespace-nowrap px-4 py-3 text-neutral-500">{formatInZone(alert.createdAt, organization.timezone)}</td>
       <td className="px-4 py-3 tabular-nums">{alert.variant.stockOnHand}</td>
       <td className="px-4 py-3 tabular-nums text-neutral-700">{alert._count.recipients}</td>

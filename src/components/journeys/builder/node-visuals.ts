@@ -1,4 +1,4 @@
-import { Bell, Clock, Flag, Mail, MessageCircle, MessageSquare, MousePointerClick, Play, FilePlus2, UserPlus, GitBranch, ArrowRightToLine, type LucideIcon } from "lucide-react"
+import { Bell, PhoneCall, Clock, Flag, Mail, MessageCircle, MessageSquare, MousePointerClick, Play, FilePlus2, UserPlus, GitBranch, ArrowRightToLine, type LucideIcon } from "lucide-react"
 import type { NodeCategory } from "@/lib/journeys/graph"
 import type { BuilderLookups } from "@/components/journeys/builder/lookups"
 import { conditionConfigSchema } from "@/lib/journeys/conditions"
@@ -10,6 +10,7 @@ export const NODE_ICONS: Record<string, LucideIcon> = {
   "trigger.stage": ArrowRightToLine,
   "action.email": Mail,
   "action.follow_up": Bell,
+  "action.call_task": PhoneCall,
   "action.end": Flag,
   "action.whatsapp": MessageCircle,
   "action.sms": MessageSquare,
@@ -49,6 +50,11 @@ export function summarize(type: string, config: Record<string, unknown>, lookups
       return `${count} rule${count === 1 ? "" : "s"} · ${parsed.data.match === "all" ? "all must match" : "any can match"}`
     }
     case "action.email": return typeof config.subject === "string" && config.subject ? config.subject : "Email content set up next"
+    case "action.whatsapp": {
+      const template = lookups?.whatsapp.templates.find((item) => item.id === config.templateId)
+      return template ? `Template “${template.name}”` : config.templateId ? "Template no longer available" : "Choose a template"
+    }
+    case "action.call_task": return `${typeof config.note === "string" && config.note ? config.note : "Call the lead"} · within ${config.dueInHours ?? 4} h`
     case "action.follow_up": return "Owner is notified, lead flagged"
     case "action.end": return "Lead leaves the journey"
     case "rule.wait": return `Wait ${wait()}`

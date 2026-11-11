@@ -32,9 +32,11 @@ export async function createOrganization(
 
   const { name, companyType, timezone } = parsed.data
 
+  // A workspace starts on the Basic plan, pinned to its newest version.
+  const basic = await prisma.planDefinition.findUnique({ where: { key: "BASIC" }, include: { versions: { orderBy: { version: "desc" }, take: 1 } } })
   await prisma.$transaction(async (tx) => {
     const organization = await tx.organization.create({
-      data: { name, companyType, timezone },
+      data: { name, companyType, timezone, planDefinitionId: basic?.id ?? null, planVersionId: basic?.versions[0]?.id ?? null },
     })
     await tx.membership.create({
       data: { userId: user.id, organizationId: organization.id, role: "OWNER" },

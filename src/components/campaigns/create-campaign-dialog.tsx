@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { useSetupPrompt } from "@/components/setup/setup-prompt"
 import { createCampaign, type CreateCampaignResult } from "@/actions/campaigns"
 
 const initialState: CreateCampaignResult = { ok: false }
@@ -24,15 +25,18 @@ export function CreateCampaignDialog({ folders, tags, label = "Create campaign" 
   const [selectedTags, setSelectedTags] = React.useState<string[]>([])
   const [state, formAction, pending] = useActionState(createCampaign, initialState)
   const router = useRouter()
+  const { prompt, dialog: setupDialog } = useSetupPrompt()
 
   React.useEffect(() => {
+    if (!state.ok && state.setup) { setOpen(false); prompt(state.setup) }
     if (state.ok && state.data) {
       setOpen(false)
       { const to = `/dashboard/campaigns/${state.data.id}`; navigationStore.set(to); router.push(to) }
     }
-  }, [state, router])
+  }, [state, router, prompt])
 
   return <>
+    {setupDialog}
     <Button onClick={() => { setStep("channel"); setOpen(true) }} className="h-10 rounded-xl bg-brand px-4 text-xs font-semibold text-white shadow-sm hover:bg-brand-700">
       <Plus className="mr-1.5 size-4" />{label}
     </Button>

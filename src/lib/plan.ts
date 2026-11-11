@@ -1,4 +1,5 @@
 import type { Plan } from "@prisma/client"
+import { fallbackEntitlements, hasFeature, type Entitlements } from "@/lib/entitlements"
 
 export type StageFeature = "WHATSAPP" | "EMAIL" | "MEETING" | "QUOTATION" | "PAYMENT" | "WEBHOOK"
 
@@ -20,8 +21,10 @@ export const PLAN_LABEL: Record<Plan, string> = {
   ENTERPRISE: "Enterprise",
 }
 
-export function planAllows(plan: Plan, feature: StageFeature): boolean {
-  return PLAN_FEATURES[plan].has(feature)
+/** Whether a plan includes a lead action. Takes a client's resolved plan (or, for old callers, the original enum value). */
+export function planAllows(plan: Plan | Entitlements, feature: StageFeature): boolean {
+  if (typeof plan === "string") return hasFeature(fallbackEntitlements(plan), feature)
+  return hasFeature(plan, feature)
 }
 
 export function planFeatures(plan: Plan): StageFeature[] {

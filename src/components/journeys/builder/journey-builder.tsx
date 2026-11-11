@@ -9,6 +9,8 @@ import {
   type Connection, type Edge, type EdgeChange, type NodeChange,
 } from "@xyflow/react"
 import { toast } from "sonner"
+import { useSetupPrompt } from "@/components/setup/setup-prompt"
+import type { SetupRedirect } from "@/lib/setup-rules"
 import { AlertTriangle, CheckCircle2, Loader2, Pause, Play, Rocket, Save, UploadCloud, UserPlus, Wand2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -60,10 +62,13 @@ export type BuilderLaunchProps = {
   sources: { id: string; name: string }[]
   smtpReady: boolean
   cronReady: boolean
+  /** What is not set up yet, as the page to send people to; null when ready. Checked when a step that needs it is added. */
+  gates?: { email: SetupRedirect | null; whatsapp: SetupRedirect | null; pipeline: SetupRedirect | null }
 }
 
 function Builder({ journeyId, initialGraph, senders, allSenders, launch, initialStats, lookups }: { journeyId: string; initialGraph: JourneyGraph; senders: JourneySender[]; allSenders: ManageableSender[]; launch: BuilderLaunchProps; initialStats: JourneyStatsSnapshot | null; lookups: BuilderLookups }) {
   const router = useRouter()
+  const { prompt, dialog: setupDialog } = useSetupPrompt()
   const [launchMode, setLaunchMode] = React.useState<"launch" | "add" | null>(null)
   const [busy, startBusy] = React.useTransition()
   const [stats, setStats] = React.useState<JourneyStatsSnapshot | null>(initialStats)
@@ -117,6 +122,7 @@ function Builder({ journeyId, initialGraph, senders, allSenders, launch, initial
     startBusy(async () => {
       const result = await publishJourneyChanges(journeyId)
       if (result.ok) toast.success(`Published version ${result.data?.version}. New leads follow it; leads already inside keep their path.`)
+      else if (result.setup) prompt(result.setup)
       else toast.error(result.message ?? "Could not publish")
     })
   }
@@ -148,6 +154,8 @@ function Builder({ journeyId, initialGraph, senders, allSenders, launch, initial
     const def = nodeTypeDef(type)
     if (!def || def.comingSoon) return
     if (nodes.length >= MAX_NODES) { toast.error(`A journey can have up to ${MAX_NODES} steps`); return }
+    const gate = type === "action.email" ? launch.gates?.email : type === "action.whatsapp" ? launch.gates?.whatsapp : type === "trigger.stage" ? launch.gates?.pipeline : null
+    if (gate) { prompt(gate); return }
     if (def.category === "trigger" && nodes.some((node) => nodeTypeDef(node.data.nodeType)?.category === "trigger")) { toast.error("A journey can have only one trigger"); return }
     const id = uid("n")
     const parent = nodes.find((node) => node.id === selectedId)
@@ -169,7 +177,7 @@ function Builder({ journeyId, initialGraph, senders, allSenders, launch, initial
     setNodes((current) => [...current.map((node) => ({ ...node, selected: false })), { id, type: "journey", position: at, selected: true, data: { nodeType: type, config, issues: [] } }])
     if (parent && freeHandle && !position && def.category !== "trigger" && !wouldCreateCycle(graph, parent.id, id)) setEdges((current) => [...current, makeEdge(uid("e"), parent.id, id, freeHandle)])
     setSelectedId(id)
-  }, [nodes, edges, graph, selectedId, screenToFlowPosition])
+  }, [nodes, edges, graph, selectedId, screenToFlowPosition, launch.gates, prompt])
 
   const onDrop = React.useCallback((event: React.DragEvent) => {
     event.preventDefault()
@@ -277,7 +285,7 @@ function Builder({ journeyId, initialGraph, senders, allSenders, launch, initial
   }, [dirty, saving, saveFailure, leaveTo, save, graph])
   const leaveNow = (href: string) => { setLeaveTo(null); navigationStore.set(href); router.push(href) }
 
-  return <LookupsProvider value={lookups}><div className="overflow-hidden rounded-2xl border border-[#DCE3F5] bg-white shadow-2xs">
+  return <LookupsProvider value={lookups}>{setupDialog}<div className="overflow-hidden rounded-2xl border border-[#DCE3F5] bg-white shadow-2xs">
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DCE3F5] bg-[#F8FAFF] px-3 py-2">
       <div className="flex items-center gap-2 text-xs text-neutral-500">
         {saving ? <><Loader2 className="size-3.5 animate-spin" />Saving…</> : dirty ? <span className="font-medium text-amber-700">{autoFailed ? "Not saved yet. Trying again…" : "Unsaved changes. Saving automatically…"}</span> : <span className="inline-flex items-center gap-1"><CheckCircle2 className="size-3.5 text-emerald-600" />All changes saved</span>}

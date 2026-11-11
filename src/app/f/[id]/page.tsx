@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { leadFormDefinitionSchema } from "@/lib/lead-form-definition";
+import { normalizeStaffRef } from "@/lib/staff-code";
 import { PublicLeadForm } from "@/components/forms/public-lead-form";
 
 export const dynamic = "force-dynamic";
@@ -12,10 +13,10 @@ export default async function PublicFormPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ qr?: string }>;
+  searchParams: Promise<{ qr?: string; ref?: string }>;
 }) {
   const { id } = await params;
-  const { qr } = await searchParams;
+  const { qr, ref } = await searchParams;
   const form = await prisma.leadForm.findUnique({
     where: { id },
     select: {
@@ -23,6 +24,7 @@ export default async function PublicFormPage({
       kind: true,
       status: true,
       deletedAt: true,
+      askStaffId: true,
       definition: true,
       assets: { select: { kind: true } },
       source: { select: { active: true } },
@@ -45,6 +47,8 @@ export default async function PublicFormPage({
   return (
     <PublicLeadForm
       formId={form.id}
+      staffRef={normalizeStaffRef(ref) ?? undefined}
+      askStaffId={form.askStaffId}
       qrCode={typeof qr === "string" && /^[a-z0-9]{4,40}$/.test(qr) ? qr : undefined}
       kind={form.kind}
       organizationName={form.organization.name}

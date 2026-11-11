@@ -25,23 +25,21 @@ const initialState: ActionResult<{
   emailWarning?: string;
 }> = { ok: false };
 
-const PLANS = [
-  { value: "BASIC", label: "Basic" },
-  { value: "PRO", label: "Pro" },
-  { value: "ENTERPRISE", label: "Enterprise" },
-] as const;
+export type PlanChoice = { value: string; label: string; price: number | null };
 
 export function NewClientForm({
+  plans,
   requestId,
   defaultOrganizationName,
   defaultOwnerName,
   defaultOwnerEmail,
 }: {
+  plans: PlanChoice[];
   requestId?: string;
   defaultOrganizationName?: string;
   defaultOwnerName?: string;
   defaultOwnerEmail?: string;
-} = {}) {
+}) {
   const [state, formAction, pending] = useActionState(
     adminCreateOrganization,
     initialState,
@@ -143,7 +141,7 @@ export function NewClientForm({
           >
             Plan
           </Label>
-          <Select name="plan" defaultValue="BASIC">
+          <Select name="plan" defaultValue={plans[0]?.value}>
             <SelectTrigger
               id="plan"
               className="h-10 w-full rounded-xl border-[#C7D1EE] bg-white px-3 text-sm text-foreground focus:border-brand focus:ring-1 focus:ring-brand"
@@ -151,13 +149,13 @@ export function NewClientForm({
               <SelectValue placeholder="Select plan" />
             </SelectTrigger>
             <SelectContent className="rounded-xl border-[#DCE3F5] bg-white shadow-md">
-              {PLANS.map((p) => (
+              {plans.map((p) => (
                 <SelectItem
                   key={p.value}
                   value={p.value}
                   className="text-xs text-neutral-800 focus:bg-neutral-100"
                 >
-                  {p.label}
+                  {p.label}{p.price !== null ? ` · list price ₹${p.price.toLocaleString("en-IN")} a month` : ""}
                 </SelectItem>
               ))}
             </SelectContent>

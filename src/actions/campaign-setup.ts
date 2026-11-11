@@ -6,7 +6,7 @@ import { z } from "zod"
 import { prisma } from "@/lib/db"
 import { env } from "@/lib/env"
 import { requireOrg } from "@/lib/auth"
-import { sendMail } from "@/lib/mailer"
+import { emailSendingConfigured, sendMail } from "@/lib/mailer"
 import { escapeHtml } from "@/lib/html"
 import { getOrgLeads, previewAudience, searchOrgLeads } from "@/lib/audience-preview"
 import { type AudienceSelection } from "@/lib/campaign-audience-schema"
@@ -103,6 +103,26 @@ export async function verifyCampaignSender(senderId: string, code: string): Prom
   } })
   revalidatePath("/dashboard/campaigns")
   return { ok: true }
+}
+
+/** Sends a short test email from a verified sender to the signed-in person, so they can see that email really leaves and lands. */
+export async function sendSenderTestEmail(senderId: string): Promise<ActionResult> {
+  const { organization, membership, user } = await requireOrg()
+  assertManager(membership.role)
+  const sender = await prisma.campaignSender.findFirst({ where: { id: senderId, organizationId: organization.id } })
+  if (!sender) return { ok: false, message: "Sender not found" }
+  if (!sender.verifiedAt) return { ok: false, message: "Verify this sender first" }
+  if (!emailSendingConfigured()) return { ok: false, message: "Email sending is not switched on for your workspace yet. Ask LeadHub support to enable it." }
+  const limited = rateLimit(`sender-test:${organization.id}`, 10, 60 * 60_000)
+  if (!limited.allowed) return { ok: false, message: "Test email limit reached. Try again later" }
+  const result = await sendMail({
+    to: user.email,
+    from: `${sender.name} <${sender.email}>`,
+    subject: "LeadHub test email",
+    text: `This is a test from LeadHub. If you can read it, emails from ${sender.email} are leaving and reaching you.`,
+    html: `<p>This is a test from LeadHub.</p><p>If you can read it, emails from <strong>${escapeHtml(sender.email)}</strong> are leaving and reaching you.</p>`,
+  })
+  return result.ok ? { ok: true } : { ok: false, message: result.message }
 }
 
 export async function selectCampaignSender(campaignId: string, senderId: string): Promise<ActionResult> {

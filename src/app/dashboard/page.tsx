@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowRight, Plus, Radio } from "lucide-react";
 import { requireOrg } from "@/lib/auth";
+import { getSetupStatus } from "@/lib/setup-status";
+import { GetStarted } from "@/components/setup/get-started";
 import { getLeadsPerDay, getRecentLeads } from "@/lib/queries/stats";
 import { getCalendarEvents, getDashboardSummary } from "@/lib/queries/dashboard";
 import { waitingNoticeHiddenToday } from "@/lib/waiting-notice";
@@ -19,6 +21,7 @@ import { AttentionCard, PlanCard } from "@/components/dashboard/plan-card";
 import { getAttentionItems } from "@/lib/queries/attention";
 import { getOverviewSales } from "@/lib/queries/insights";
 import { formatINR } from "@/lib/currency";
+import { entitlementsOf } from "@/lib/plan-service";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -69,6 +72,7 @@ export default async function DashboardOverviewPage({
     getWaitingBySource(organization.id),
     getOverviewSales(organization),
   ]);
+  const setup = membership.role === "OWNER" || membership.role === "ADMIN" ? (await getSetupStatus(organization)).status : null;
   const firstName = user.name?.trim().split(/\s+/)[0] || "there";
   const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: organization.timezone, hour: "numeric", hour12: false }).format(new Date())) % 24;
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
@@ -86,6 +90,7 @@ export default async function DashboardOverviewPage({
           <Link href="/dashboard/sources/new"><Plus className="mr-1.5 size-3.5" />Add lead source</Link>
         </Button>
       </header>
+      {setup && !setup.complete && <GetStarted status={setup} compact />}
 
       {gettingStarted && (
         <section aria-label="Get started" className="flex flex-col gap-4 rounded-2xl border border-brand-200 bg-brand-50 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -122,7 +127,7 @@ export default async function DashboardOverviewPage({
         {isOwner && (
           <div className="lg:col-span-3">
             <PlanCard
-              plan={organization.plan}
+              planName={entitlementsOf(organization).planName}
               status={organization.subscriptionStatus}
               startedAt={organization.subscriptionStartedAt}
               endsAt={organization.subscriptionEndsAt}

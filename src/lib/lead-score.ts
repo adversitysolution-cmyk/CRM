@@ -17,6 +17,7 @@ const SOURCE_WEIGHT: Record<SourceType, number> = {
   API: 0,
   MANUAL: 3,
   IMPORT: 1,
+  WHATSAPP: 7,
 }
 
 const HEALTH_ADJUSTMENT: Record<LeadHealth, number> = {

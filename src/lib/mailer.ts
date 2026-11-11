@@ -27,6 +27,11 @@ function getTransporter() {
   return transporter
 }
 
+/** True when the server has an SMTP account to send through. Without one, no email can leave, whatever the workspace sets up. */
+export function emailSendingConfigured(): boolean {
+  return getTransporter() !== null
+}
+
 export type SendMailResult =
   | { ok: true; messageId?: string }
   // permanent: the recipient's server rejected the address for good (e.g. 550 user unknown), so retrying is pointless.

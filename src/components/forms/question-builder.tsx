@@ -14,6 +14,7 @@ import {
   GripVertical,
   List,
   Lock,
+  MessageCircle,
   Phone,
   Plus,
   ToggleLeft,
@@ -28,7 +29,7 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import type { LeadFormField, LeadFormKind } from "@/lib/lead-form-definition"
 
-export type NewQuestion = { type: LeadFormField["type"]; preset?: "YESNO" }
+export type NewQuestion = { type: LeadFormField["type"]; preset?: "YESNO" | "WHATSAPP_OPTIN" }
 
 const MAX_QUESTIONS = 20
 
@@ -48,6 +49,7 @@ const TILES: { label: string; hint: string; icon: LucideIcon; add: NewQuestion }
   { label: "Dropdown", hint: "Pick one from a list", icon: List, add: { type: "SELECT" } },
   { label: "Yes / No", hint: "A quick either-or", icon: ToggleLeft, add: { type: "SELECT", preset: "YESNO" } },
   { label: "Checkbox", hint: "Tick to agree or confirm", icon: CheckSquare, add: { type: "CHECKBOX" } },
+  { label: "WhatsApp opt-in", hint: "Permission to message them on WhatsApp", icon: MessageCircle, add: { type: "CHECKBOX", preset: "WHATSAPP_OPTIN" } },
 ]
 
 const CHANGEABLE: LeadFormField["type"][] = ["TEXT", "TEXTAREA", "PHONE", "SELECT", "CHECKBOX"]

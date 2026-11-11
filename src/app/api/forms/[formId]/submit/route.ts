@@ -10,16 +10,21 @@ import {
 } from "@/lib/lead-form-confirmation";
 import { sendMail } from "@/lib/mailer";
 import { fireJourneyTriggers } from "@/lib/journeys/triggers";
+import { assignUnowned } from "@/lib/lead-assignment";
 import { escapeHtml } from "@/lib/html";
 import { verifyFormTurnstile } from "@/lib/form-spam-protection";
 import { buildFormEnquiry } from "@/lib/form-enquiry";
 import { recordEnquiry } from "@/lib/product-finder-service";
+import { recordWhatsAppOptIn } from "@/lib/whatsapp/opt-in";
 import { getClientIp, rateLimit } from "@/lib/rate-limit";
 import {
   hasTrustedMutationOrigin,
   PayloadTooLargeError,
   readRequestText,
 } from "@/lib/request-security";
+import { findStaffByRef } from "@/lib/staff-link";
+import { logLeadEvent } from "@/lib/lead-events";
+import { notify } from "@/lib/notifications";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -139,6 +144,9 @@ export async function POST(
         select: { id: true, name: true },
       })
     : null;
+  // Did a salesperson send them? Their personal link carries a code, and a form may ask for a typed Staff ID. Either hands the lead to that person.
+  const staff = await findStaffByRef(form.organizationId, payload.ref).catch(() => null);
+  const staffOwner = staff?.available ? staff : null;
 
   // A form that sends answers to the Interested list: no lead, no pipeline, no automations. Just record what they want and answer on the spot.
   if (form.kind === "LEAD_CAPTURE" && form.destination === "INTERESTED") {
@@ -357,17 +365,19 @@ export async function POST(
             name,
             email: emailNormalized,
             phone,
-            data: qrChannel ? { ...leadData, qr_code: qrChannel.name } : leadData,
+            data: { ...leadData, ...(qrChannel ? { qr_code: qrChannel.name } : {}), ...(staff ? { staff_ref: staff.name } : {}) },
             possibleDuplicateOfId: duplicate?.id ?? null,
             ...(stage
               ? { pipelineId: stage.pipelineId, stageId: stage.id }
               : {}),
-            ...(form.source.defaultAssigneeId
-              ? {
-                  assignedToId: form.source.defaultAssigneeId,
-                  assignedAt: new Date(),
-                }
-              : {}),
+            ...(staffOwner
+              ? { assignedToId: staffOwner.userId, assignedAt: new Date() }
+              : form.source.defaultAssigneeId
+                ? {
+                    assignedToId: form.source.defaultAssigneeId,
+                    assignedAt: new Date(),
+                  }
+                : {}),
           },
           select: { id: true },
         });
@@ -428,7 +438,16 @@ export async function POST(
       500,
     );
   }
+  // A ticked "message me on WhatsApp" box is permission to use WhatsApp for this phone number. It is recorded, never assumed.
+  if (answers.whatsapp_optin === true && phone) {
+    await recordWhatsAppOptIn({ organizationId: form.organizationId, phone, timezone: form.organization.timezone, source: `form:${formId}` }).catch(() => undefined);
+  }
+  if (createdLeadId && staffOwner) {
+    await logLeadEvent({ organizationId: form.organizationId, leadId: createdLeadId, type: "ASSIGNED", ownerId: staffOwner.userId, summary: `Assigned to ${staffOwner.name}: the customer came through their link or Staff ID` }).catch(() => undefined);
+    await notify({ recipientId: staffOwner.userId, organizationId: form.organizationId, type: "LEAD_ASSIGNED", priority: "IMPORTANT", title: "Your customer filled the form", body: `${name ?? "A customer"} came through your link. They are your lead.`, href: `/dashboard/calls/${createdLeadId}`, dedupeKey: `staff-ref:${createdLeadId}` }).catch(() => undefined);
+  }
   if (createdLeadId) {
+    await assignUnowned(form.organizationId, [createdLeadId]).catch((error) => console.error("auto_assign_failed", error));
     // Journey enrolment never decides whether the enquiry was received, so it runs after the visitor has their reply.
     const leadId = createdLeadId;
     const enroll = () =>

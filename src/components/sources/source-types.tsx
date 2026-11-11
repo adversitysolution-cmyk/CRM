@@ -1,4 +1,4 @@
-import { Globe, FileSpreadsheet, ClipboardList, Megaphone, Share2 } from "lucide-react"
+import { Globe, FileSpreadsheet, ClipboardList, Megaphone, MessageCircle, Share2 } from "lucide-react"
 import type { SourceType } from "@prisma/client"
 
 export const SOURCE_TYPE_META: Record<
@@ -49,6 +49,11 @@ export const SOURCE_TYPE_META: Record<
     label: "Meta Lead Ads",
     description: "Facebook and Instagram lead ads, connected with a Page access token.",
     icon: Share2,
+  },
+  WHATSAPP: {
+    label: "WhatsApp",
+    description: "People who messaged your WhatsApp number first.",
+    icon: MessageCircle,
   },
   API: {
     label: "API",

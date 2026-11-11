@@ -41,6 +41,11 @@ export async function GET(request: Request) {
       "Calls",
       "Connected",
       "Stage moves",
+      "Customers answered",
+      "Average reply (min)",
+      "Median reply (min)",
+      "Answered within target (%)",
+      "Times late",
     ],
     ...report.workload.map((row) => [
       row.name,
@@ -52,6 +57,11 @@ export async function GET(request: Request) {
       row.calls,
       row.connected,
       row.stageMoves,
+      row.responses.answered,
+      row.responses.averageMinutes,
+      row.responses.medianMinutes,
+      row.responses.withinTargetPercent,
+      row.responses.late,
     ]),
   ];
   const csv = `\uFEFF${rows.map((row) => row.map(cell).join(",")).join("\r\n")}`;

@@ -108,6 +108,11 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // The website snippet is loaded from customers' own sites and reports back to us from there.
+        source: "/api/track/:path*",
+        headers: [{ key: "Cross-Origin-Resource-Policy", value: "cross-origin" }],
+      },
+      {
         // Product photos are embedded in emails and other sites, so they may be loaded from anywhere.
         source: "/api/product-images/:fileId",
         headers: [{ key: "Cross-Origin-Resource-Policy", value: "cross-origin" }],

@@ -155,7 +155,8 @@ const createClientSchema = z.object({
   timezone: z.string().trim().min(1),
   ownerName: z.string().trim().min(1, "Owner name is required").max(120),
   ownerEmail: z.string().trim().toLowerCase().email("Enter a valid email"),
-  plan: z.enum(["BASIC", "PRO", "ENTERPRISE"]),
+  /** Key of a plan (BASIC, PRO, ENTERPRISE or a custom one). */
+  plan: z.string().trim().min(1),
   subscriptionAmount: z.coerce.number().positive(),
   subscriptionDays: z.coerce.number().int().min(1).max(730),
   requestId: z.string().trim().min(1).optional(),
@@ -205,6 +206,15 @@ export async function adminCreateOrganization(
     requestId,
   } = parsed.data;
 
+  const planDefinition = await prisma.planDefinition.findFirst({
+    where: { key: plan, archivedAt: null },
+    include: { versions: { orderBy: { version: "desc" }, take: 1 } },
+  });
+  const planVersion = planDefinition?.versions[0];
+  if (!planDefinition || !planVersion) {
+    return { ok: false, fieldErrors: { plan: ["Choose a plan from the list"] } };
+  }
+
   const existing = await prisma.user.findUnique({
     where: { email: ownerEmail },
   });
@@ -230,7 +240,9 @@ export async function adminCreateOrganization(
         name: organizationName,
         companyType,
         timezone,
-        plan,
+        plan: planDefinition.baseTier,
+        planDefinitionId: planDefinition.id,
+        planVersionId: planVersion.id,
         subscriptionAmount,
         subscriptionStartedAt,
         subscriptionEndsAt,
@@ -253,7 +265,7 @@ export async function adminCreateOrganization(
       data: {
         organizationId: organization.id,
         number: `LH-${String(invoiceCount + 1).padStart(6, "0")}`,
-        plan,
+        plan: planDefinition.baseTier,
         amount: subscriptionAmount,
         status: "PAID",
         dueAt: subscriptionStartedAt,
@@ -360,7 +372,8 @@ export async function adminSetSubscriptionStatus(
 
 const setPlanSchema = z.object({
   organizationId: z.string().min(1),
-  plan: z.enum(["BASIC", "PRO", "ENTERPRISE"]),
+  /** Key of the plan to move the client to. */
+  plan: z.string().trim().min(1),
 });
 
 /**
@@ -384,14 +397,22 @@ export async function adminSetPlan(
   const { organizationId, plan } = parsed.data;
   const org = await prisma.organization.findUnique({
     where: { id: organizationId },
+    include: { planDefinition: true, planVersion: true },
   });
   if (!org) return { ok: false, message: "Client not found" };
-  if (org.plan === plan) return { ok: true };
+  const target = await prisma.planDefinition.findFirst({
+    where: { key: plan, archivedAt: null },
+    include: { versions: { orderBy: { version: "desc" }, take: 1 } },
+  });
+  const latest = target?.versions[0];
+  if (!target || !latest) return { ok: false, message: "That plan is not available" };
+  // Choosing the plan a client is already on moves them to its newest version, which is how a client is brought up to date.
+  if (org.planVersionId === latest.id) return { ok: true };
 
   await prisma.$transaction([
     prisma.organization.update({
       where: { id: organizationId },
-      data: { plan },
+      data: { plan: target.baseTier, planDefinitionId: target.id, planVersionId: latest.id },
     }),
     prisma.adminAuditLog.create({
       data: {
@@ -399,7 +420,12 @@ export async function adminSetPlan(
         action: "ORG_PLAN_CHANGED",
         targetOrgId: org.id,
         targetOrgName: org.name,
-        metadata: { from: org.plan, to: plan },
+        metadata: {
+          from: org.planDefinition?.key ?? org.plan,
+          fromVersion: org.planVersion?.version ?? null,
+          to: target.key,
+          toVersion: latest.version,
+        },
       },
     }),
   ]);

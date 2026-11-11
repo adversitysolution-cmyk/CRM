@@ -29,7 +29,7 @@ const getRequiredOrg = cache(async () => {
 
   const membership = await prisma.membership.findFirst({
     where: { userId: session.user.id },
-    include: { organization: true },
+    include: { organization: { include: { planVersion: { include: { plan: true } } } } },
     orderBy: { createdAt: "asc" },
   })
 
@@ -63,7 +63,7 @@ export async function getOrgOrNull() {
   if (!session) return null
   const membership = await prisma.membership.findFirst({
     where: { userId: session.user.id },
-    include: { organization: true },
+    include: { organization: { include: { planVersion: { include: { plan: true } } } } },
     orderBy: { createdAt: "asc" },
   })
   if (!membership) return null

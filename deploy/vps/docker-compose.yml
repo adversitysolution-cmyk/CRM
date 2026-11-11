@@ -1,0 +1,102 @@
+name: leadhub
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: leadhub
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: leadhub
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "effective_cache_size=768MB", "-c", "work_mem=8MB", "-c", "maintenance_work_mem=64MB", "-c", "max_connections=60", "-c", "wal_compression=on", "-c", "checkpoint_timeout=15min", "-c", "random_page_cost=1.1"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [internal]
+    mem_limit: 1g
+    logging: *logging
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U leadhub -d leadhub"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  migrate:
+    image: leadhub-migrator
+    build:
+      context: ./app
+      dockerfile: deploy/vps/Dockerfile.migrator
+    environment:
+      DATABASE_URL: postgresql://leadhub:${POSTGRES_PASSWORD}@db:5432/leadhub
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+    restart: "no"
+    profiles: ["tools"]
+  app:
+    image: leadhub-app
+    build:
+      context: ./app
+      dockerfile: deploy/vps/Dockerfile.runtime
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://leadhub:${POSTGRES_PASSWORD}@db:5432/leadhub
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3101:3000"
+    volumes:
+      - uploads:/data/uploads
+    networks: [internal, web]
+    mem_limit: 1g
+    cpus: 2.0
+    pids_limit: 512
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+  worker:
+    image: curlimages/curl:8.11.1
+    restart: unless-stopped
+    environment:
+      CRON_SECRET: ${CRON_SECRET}
+    entrypoint: ["sh", "/worker.sh"]
+    volumes:
+      - ./worker.sh:/worker.sh:ro
+    depends_on: [app]
+    networks: [internal]
+    mem_limit: 64m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+  backup:
+    image: prodrigestivill/postgres-backup-local:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_DB: leadhub
+      POSTGRES_USER: leadhub
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      SCHEDULE: "@daily"
+      BACKUP_KEEP_DAYS: "7"
+      BACKUP_KEEP_WEEKS: "4"
+      BACKUP_KEEP_MONTHS: "3"
+    volumes:
+      - ./backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+    mem_limit: 256m
+    logging: *logging
+volumes:
+  pgdata:
+  uploads:
+networks:
+  internal:
+    internal: true
+  web:

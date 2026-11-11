@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache"
 import { prisma } from "@/lib/db"
 import { requireOrg } from "@/lib/auth"
 import { stageAllows } from "@/lib/stage"
+import { entitlementsOf } from "@/lib/plan-service"
 import { renderQuotationPdf } from "@/lib/pdf/quotation-pdf"
 import { sendLeadEmail } from "@/lib/mailer"
 import type { ActionResult } from "@/actions/auth"
@@ -46,7 +47,7 @@ export async function createQuotation(input: z.input<typeof createQuotationSchem
 
   const lead = await getOwnedLead(organization.id, parsed.data.leadId, user.id, membership.role)
   if (!lead) return { ok: false, message: "Lead not found or not assigned to you" }
-  if (!stageAllows(lead.pipelineStage, "QUOTATION", organization.plan)) {
+  if (!stageAllows(lead.pipelineStage, "QUOTATION", entitlementsOf(organization))) {
     return { ok: false, message: "Quotations aren't enabled for this lead's current stage" }
   }
 

@@ -17,6 +17,8 @@ const LABELS: Record<string, string> = {
   new: "New",
   "api-keys": "API keys",
   settings: "Settings",
+  setup: "Get started",
+  "walk-ins": "Walk-in links",
   reach: "Reach",
   statistics: "Statistics",
   campaigns: "Campaigns",
@@ -36,6 +38,16 @@ const LABELS: Record<string, string> = {
   billing: "Billing",
   telecallers: "Telecallers",
   activity: "Activity",
+  whatsapp: "WhatsApp",
+  templates: "Templates",
+  today: "Today",
+  plans: "Follow-up plans",
+  inactive: "Inactive leads",
+  website: "Website",
+  email: "Email",
+  "team-board": "Team board",
+  replies: "Saved replies",
+  library: "File library",
 }
 
 /** Record ids (cuid / uuid) are never shown to people. */

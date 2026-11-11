@@ -12,6 +12,8 @@ import { prisma } from "@/lib/db";
 import { formatINR } from "@/lib/currency";
 import { reportSubscriptionPayment } from "@/actions/billing";
 import { Button } from "@/components/ui/button";
+import { entitlementsOf } from "@/lib/plan-service";
+import { FEATURE_CATALOGUE, LIMIT_CATALOGUE, formatLimit, hasFeature, limitOf } from "@/lib/entitlements";
 
 export const metadata: Metadata = { title: "Plan & billing" };
 export default async function BillingPage() {
@@ -21,6 +23,7 @@ export default async function BillingPage() {
     where: { organizationId: organization.id },
     orderBy: { createdAt: "desc" },
   });
+  const entitlements = entitlementsOf(organization);
   const days = organization.subscriptionEndsAt
     ? Math.ceil(
         (organization.subscriptionEndsAt.getTime() - Date.now()) / 86_400_000,
@@ -43,7 +46,7 @@ export default async function BillingPage() {
         <Card
           icon={CreditCard}
           label="Current plan"
-          value={organization.plan}
+          value={entitlements.planName}
         />
         <Card
           icon={CalendarDays}
@@ -70,6 +73,37 @@ export default async function BillingPage() {
               : "Not configured"
           }
         />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="rounded-2xl border border-[#DCE3F5] bg-white p-5">
+          <h2 className="text-sm font-bold">What your plan includes</h2>
+          <ul className="mt-3 space-y-2">
+            {FEATURE_CATALOGUE.map((feature) => {
+              const on = hasFeature(entitlements, feature.key);
+              return (
+                <li key={feature.key} className={`flex items-start gap-2 text-xs ${on ? "text-neutral-800" : "text-neutral-400"}`}>
+                  <span className={`mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${on ? "bg-emerald-100 text-emerald-700" : "bg-neutral-100 text-neutral-400"}`}>{on ? "✓" : "–"}</span>
+                  <span>
+                    <span className="font-semibold">{feature.label}</span>
+                    {!on && <span className="ml-1.5 rounded border border-[#DCE3F5] bg-[#ECF1FF] px-1 text-[9px] font-semibold text-neutral-500">Not in your plan</span>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+        <section className="rounded-2xl border border-[#DCE3F5] bg-white p-5">
+          <h2 className="text-sm font-bold">Your limits</h2>
+          <dl className="mt-3 divide-y divide-[#EEF2FB]">
+            {LIMIT_CATALOGUE.map((limit) => (
+              <div key={limit.key} className="flex items-center justify-between py-2 text-xs">
+                <dt className="text-neutral-600">{limit.label}</dt>
+                <dd className="font-bold text-foreground">{formatLimit(limitOf(entitlements, limit.key))}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-3 text-[11px] text-neutral-500">Need more? Ask LeadHub to raise a limit or add a feature.</p>
+        </section>
       </div>
       <div className="overflow-hidden rounded-2xl border border-[#DCE3F5] bg-white">
         <div className="p-5">

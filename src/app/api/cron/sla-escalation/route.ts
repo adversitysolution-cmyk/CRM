@@ -22,6 +22,7 @@ export async function POST(request: Request) {
   const candidates = await prisma.lead.findMany({
     where: {
       slaBreachedAt: null,
+      dormantAt: null,
       pipelineStage: { slaHours: { not: null } },
     },
     select: {

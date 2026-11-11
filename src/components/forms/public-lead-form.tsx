@@ -19,6 +19,8 @@ import {
 export function PublicLeadForm({
   formId,
   qrCode,
+  staffRef,
+  askStaffId,
   kind,
   organizationName,
   definition,
@@ -30,6 +32,10 @@ export function PublicLeadForm({
   formId: string;
   /** Set when the visitor arrived by scanning this form's QR code. */
   qrCode?: string;
+  /** The code in a salesperson's personal link. The lead goes to that person. */
+  staffRef?: string;
+  /** Show an optional Staff ID box, for a salesperson who tells the customer to fill the form. */
+  askStaffId?: boolean;
   kind: LeadFormKind;
   organizationName: string;
   definition: LeadFormDefinition;
@@ -46,6 +52,7 @@ export function PublicLeadForm({
   const [complete, setComplete] = React.useState(false);
   const [interested, setInterested] = React.useState<FinderResult | null>(null);
   const [website, setWebsite] = React.useState("");
+  const [typedStaffId, setTypedStaffId] = React.useState("");
   const [turnstileToken, setTurnstileToken] = React.useState("");
   const [turnstileReset, setTurnstileReset] = React.useState(0);
   // Follow-up questions appear only when their condition is met; answers to hidden ones are never sent.
@@ -74,7 +81,7 @@ export function PublicLeadForm({
       const response = await fetch(`/api/forms/${formId}/submit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answers: sendable, website, turnstileToken, qr: qrCode }),
+        body: JSON.stringify({ answers: sendable, website, turnstileToken, qr: qrCode, ref: staffRef ?? (typedStaffId.trim() || undefined) }),
       });
       const result = (await response.json()) as {
         ok?: boolean;
@@ -302,6 +309,14 @@ export function PublicLeadForm({
                   {errors.captcha && (
                     <p role="alert" className="mt-2 text-sm font-medium text-red-700">{errors.captcha}</p>
                   )}
+                </QuestionCard>
+              )}
+              {askStaffId && !staffRef && (
+                <QuestionCard definition={definition} invalid={false}>
+                  <QuestionLabel htmlFor="staff-id" required={false}>Staff ID (optional)</QuestionLabel>
+                  <div className="mt-3">
+                    <input id="staff-id" value={typedStaffId} onChange={(event) => setTypedStaffId(event.target.value)} maxLength={16} autoComplete="off" placeholder="If someone helped you, enter their ID" className={answerClass} />
+                  </div>
                 </QuestionCard>
               )}
               {errors.form && (

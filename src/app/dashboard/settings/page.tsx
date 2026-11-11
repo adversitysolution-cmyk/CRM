@@ -3,9 +3,11 @@ import { requireOrg, requireNonTelecaller } from "@/lib/auth"
 import { CompanySettingsForm } from "@/components/settings/company-settings-form"
 import { QuotationSettingsForm } from "@/components/settings/quotation-settings-form"
 import { ReconnectSettingsForm } from "@/components/settings/reconnect-settings-form"
+import { WorkingHoursForm } from "@/components/settings/working-hours-form"
+import { parseBusinessHours } from "@/lib/business-hours"
 import { ProfileSettingsForm } from "@/components/settings/profile-settings-form"
 import { PasswordSettingsForm } from "@/components/settings/password-settings-form"
-import { Building2, FileText, User, ShieldCheck, Trophy } from "lucide-react"
+import { Building2, FileText, User, ShieldCheck, Trophy, Clock } from "lucide-react"
 
 export const metadata: Metadata = { title: "Settings" }
 
@@ -82,6 +84,36 @@ export default async function SettingsPage() {
 
       <div className="border-t border-[#DDE5F7]" />
 
+      {/* Section 1.6: Working hours and lead handling */}
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-10">
+        <div className="lg:col-span-4 space-y-2">
+          <div className="flex items-center gap-2">
+            <div className="flex size-7 items-center justify-center rounded-lg bg-[#E8EDFB] text-neutral-800">
+              <Clock className="size-4" />
+            </div>
+            <h2 className="text-base font-bold text-foreground">Working hours &amp; replies</h2>
+          </div>
+          <p className="text-xs sm:text-sm text-neutral-500 leading-relaxed">
+            When your team works, how new leads are shared out, and how quickly a customer who writes must be answered. A message that arrives while you are closed waits at the top of the owner&apos;s list for the morning.
+          </p>
+        </div>
+
+        <div className="lg:col-span-8">
+          <WorkingHoursForm
+            hours={parseBusinessHours(organization.businessHours)}
+            timezone={organization.timezone}
+            afterHoursReplyEnabled={organization.afterHoursReplyEnabled}
+            afterHoursReplyText={organization.afterHoursReplyText}
+            autoAssignLeads={organization.autoAssignLeads}
+            firstResponseMinutes={organization.firstResponseMinutes}
+            reassignOnMiss={organization.reassignOnMiss}
+            disabled={!canEditCompany}
+          />
+        </div>
+      </section>
+
+      <div className="border-t border-[#DDE5F7]" />
+
       {/* Section 1.75: Retention Settings */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-10">
         <div className="lg:col-span-4 space-y-2">
@@ -102,6 +134,8 @@ export default async function SettingsPage() {
           <ReconnectSettingsForm
             reconnectIntervalDays={organization.reconnectIntervalDays}
             recycleIntervalDays={organization.recycleIntervalDays}
+            dormantAfterDays={organization.dormantAfterDays}
+            reviewUrl={organization.reviewUrl}
             disabled={!canEditCompany}
           />
         </div>

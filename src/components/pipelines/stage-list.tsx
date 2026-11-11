@@ -54,8 +54,10 @@ import {
 } from "@/actions/pipelines"
 import { UserCircle2 } from "lucide-react"
 import { AutomationSettings } from "@/components/pipelines/automation-settings"
-import { planAllows, PLAN_LABEL, minimumPlanFor } from "@/lib/plan"
-import type { AutomationActionType, Plan, StageHandlerType } from "@prisma/client"
+import type { AutomationActionType, StageHandlerType } from "@prisma/client"
+
+/** What the client's plan allows, as plain data so it can cross from the server page to this client component. */
+export type PlanInfo = { name: string; features: string[]; minimumPlanByFeature: Record<string, string> }
 
 export type StageRow = {
   id: string
@@ -102,7 +104,7 @@ export function StageList({
 }: {
   pipelineId: string
   initialStages: StageRow[]
-  plan: Plan
+  plan: PlanInfo
   teams: { id: string; name: string; _count: { memberships: number } }[]
 }) {
   const [stages, setStages] = React.useState(initialStages)
@@ -161,7 +163,7 @@ function StageRowItem({
 }: {
   stage: StageRow
   allStages: StageRow[]
-  plan: Plan
+  plan: PlanInfo
   teams: { id: string; name: string; _count: { memberships: number } }[]
   isFirst: boolean
   isLast: boolean
@@ -410,7 +412,8 @@ function StageRowItem({
             </p>
             <div className="flex flex-wrap gap-x-4 gap-y-1.5">
               {FEATURE_OPTIONS.map((opt) => {
-                const includedInPlan = planAllows(plan, opt.feature)
+                const includedInPlan = plan.features.includes(opt.feature)
+                const neededPlan = plan.minimumPlanByFeature[opt.feature]
                 const isOn = stage[opt.key] as boolean
                 const locked = !includedInPlan && !isOn
                 const onButUnusable = !includedInPlan && isOn
@@ -419,9 +422,9 @@ function StageRowItem({
                     key={opt.key}
                     title={
                       onButUnusable
-                        ? `On, but inactive — needs the ${PLAN_LABEL[minimumPlanFor(opt.feature)]} plan or above (this org is on ${PLAN_LABEL[plan]})`
+                        ? `On, but inactive — needs ${neededPlan ? `the ${neededPlan} plan or above` : "a higher plan"} (this company is on ${plan.name})`
                         : locked
-                          ? `Needs the ${PLAN_LABEL[minimumPlanFor(opt.feature)]} plan or above`
+                          ? `Needs ${neededPlan ? `the ${neededPlan} plan or above` : "a higher plan"}`
                           : undefined
                     }
                     className={`flex items-center gap-1.5 text-[11px] font-medium ${locked || onButUnusable ? "text-neutral-400" : "text-neutral-700"}`}
@@ -442,7 +445,7 @@ function StageRowItem({
                             : "border-[#DCE3F5] bg-[#ECF1FF] text-neutral-500"
                         }`}
                       >
-                        {onButUnusable ? "inactive" : `${PLAN_LABEL[minimumPlanFor(opt.feature)]}+`}
+                        {onButUnusable ? "inactive" : neededPlan ? `${neededPlan}+` : "Upgrade"}
                       </span>
                     )}
                   </label>

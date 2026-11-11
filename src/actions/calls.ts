@@ -14,9 +14,14 @@ import {
 import { moveLeadStage, StageMoveError } from "@/lib/move-lead-stage";
 import { dispatchStageEntryAutomations } from "@/lib/automation-dispatch";
 import { placeCall } from "@/lib/providers/telephony";
+import { leadPhoneE164 } from "@/lib/whatsapp/lead-chat";
+import { rateLimit } from "@/lib/rate-limit";
 import { sendWhatsAppMessage } from "@/lib/providers/whatsapp";
 import { sendLeadEmail } from "@/lib/mailer";
 import { stageAllows } from "@/lib/stage";
+import { entitlementsOf } from "@/lib/plan-service"
+import { markReplied, restartReplyClock } from "@/lib/lead-reply";
+import { logLeadEvent } from "@/lib/lead-events";
 import type { ActionResult } from "@/actions/auth";
 import type { CallOutcome, Lead, LeadLostReason, Organization } from "@prisma/client";
 
@@ -369,6 +374,8 @@ export async function logCall(
     throw error;
   }
   if (pipelineId) revalidatePath(`/dashboard/pipelines/${pipelineId}/board`);
+  // A call is an answer: if the customer was waiting for one, the reply clock stops.
+  await markReplied({ organizationId: organization.id, leadId: lead.id, actorId: user.id });
 
   // Outside the transaction, same reasoning as moveLeadCard: an external
   // call must never hold the org row lock or roll back a move that landed.
@@ -431,7 +438,7 @@ export async function reassignLead(
   _prev: unknown,
   formData: FormData,
 ): Promise<ActionResult> {
-  const { organization, membership } = await requireOrg();
+  const { organization, user, membership } = await requireOrg();
   if (membership.role !== "OWNER" && membership.role !== "ADMIN") {
     return { ok: false, message: "Only owners and admins can reassign leads" };
   }
@@ -461,6 +468,9 @@ export async function reassignLead(
     where: { id: lead.id },
     data: { assignedToId: telecaller.userId, assignedAt: new Date(), needsFollowUpAt: null },
   });
+  await restartReplyClock(organization.id, [lead.id]);
+  const newOwner = await prisma.user.findUnique({ where: { id: telecaller.userId }, select: { name: true } });
+  await logLeadEvent({ organizationId: organization.id, leadId: lead.id, type: "REASSIGNED", actorId: user.id, ownerId: telecaller.userId, summary: `Assigned to ${newOwner?.name ?? "a team member"} by hand` });
   await prisma.notification.create({
     data: {
       recipientId: telecaller.userId,
@@ -502,7 +512,7 @@ export async function bulkAssignLeads(
   leadIds: string[],
   assignedToId: string,
 ): Promise<BulkAssignResult> {
-  const { organization, membership } = await requireOrg();
+  const { organization, user, membership } = await requireOrg();
   if (membership.role !== "OWNER" && membership.role !== "ADMIN") {
     return { ok: false, message: "Only owners and admins can assign leads" };
   }
@@ -528,6 +538,11 @@ export async function bulkAssignLeads(
     where: { id: { in: parsed.data.leadIds }, organizationId: organization.id },
     select: { id: true, name: true },
   });
+  await restartReplyClock(organization.id, assignedLeads.map((lead) => lead.id));
+  const assigneeName = (await prisma.user.findUnique({ where: { id: telecaller.userId }, select: { name: true } }))?.name ?? "a team member";
+  await prisma.leadEvent.createMany({
+    data: assignedLeads.map((lead) => ({ organizationId: organization.id, leadId: lead.id, type: "REASSIGNED", actorId: user.id, ownerId: telecaller.userId, summary: `Assigned to ${assigneeName} by hand` })),
+  });
   await prisma.notification.createMany({
     data: assignedLeads.map((lead) => ({
       recipientId: telecaller.userId,
@@ -548,7 +563,8 @@ export async function bulkAssignLeads(
   return { ok: true, data: { assigned: result.count } };
 }
 
-export type PlaceCallActionResult = ActionResult<{ providerCallId: string }>;
+/** `dial` is set when the call is made from the telecaller's own SIM: the phone opens its dialer with it. `providerCallId` is set when a telephony provider placed the call. */
+export type PlaceCallActionResult = ActionResult<{ providerCallId?: string; dial?: string }>;
 
 /**
  * Initiates a call through whatever telephony provider is configured. The
@@ -570,6 +586,16 @@ export async function placeCallForLead(
     return { ok: false, message: "Lead not found or not assigned to you" };
   if (!lead.phone)
     return { ok: false, message: "This lead has no phone number on file" };
+
+  // No telephony provider: the call is made from the SIM in the telecaller's own phone. The number reaches the browser only now, for this one
+  // lead, and only for its owner, and every tap is written on the lead's timeline, so a call that was started can always be asked about.
+  if (!process.env.TELEPHONY_PROVIDER) {
+    if (!rateLimit(`dial:${user.id}`, 30, 60_000).allowed) return { ok: false, message: "You have started a lot of calls in a minute. Wait a moment." };
+    const e164 = leadPhoneE164(lead.phone, organization.timezone);
+    if (!e164) return { ok: false, message: "This lead's phone number does not look right. Ask an admin to correct it." };
+    await logLeadEvent({ organizationId: organization.id, leadId: lead.id, type: "CALL_STARTED", actorId: user.id, ownerId: user.id, summary: "Started a call from their phone" }).catch(() => undefined);
+    return { ok: true, data: { dial: `tel:${e164}` } };
+  }
 
   const result = await placeCall({
     telecallerUserId: user.id,
@@ -597,7 +623,7 @@ export async function generateWhatsAppDraft(
   );
   if (!lead)
     return { ok: false, message: "Lead not found or not assigned to you" };
-  if (!stageAllows(lead.pipelineStage, "WHATSAPP", organization.plan))
+  if (!stageAllows(lead.pipelineStage, "WHATSAPP", entitlementsOf(organization)))
     return { ok: false, message: "WhatsApp is not enabled for this stage" };
 
   const context = await buildScriptContext(lead, organization);
@@ -617,7 +643,7 @@ export async function generateEmailDraftForLead(
   );
   if (!lead)
     return { ok: false, message: "Lead not found or not assigned to you" };
-  if (!stageAllows(lead.pipelineStage, "EMAIL", organization.plan))
+  if (!stageAllows(lead.pipelineStage, "EMAIL", entitlementsOf(organization)))
     return { ok: false, message: "Email is not enabled for this stage" };
 
   const context = await buildScriptContext(lead, organization);
@@ -655,7 +681,7 @@ export async function sendWhatsAppToLead(
   );
   if (!lead)
     return { ok: false, message: "Lead not found or not assigned to you" };
-  if (!stageAllows(lead.pipelineStage, "WHATSAPP", organization.plan))
+  if (!stageAllows(lead.pipelineStage, "WHATSAPP", entitlementsOf(organization)))
     return { ok: false, message: "WhatsApp is not enabled for this stage" };
   if (!lead.phone)
     return { ok: false, message: "This lead has no phone number on file" };
@@ -677,6 +703,7 @@ export async function sendWhatsAppToLead(
       providerError: result.ok ? null : result.message,
     },
   });
+  if (result.ok) await markReplied({ organizationId: organization.id, leadId: lead.id, actorId: user.id });
 
   revalidatePath(`/dashboard/calls/${lead.id}`);
   return {
@@ -716,7 +743,7 @@ export async function sendEmailToLead(
   );
   if (!lead)
     return { ok: false, message: "Lead not found or not assigned to you" };
-  if (!stageAllows(lead.pipelineStage, "EMAIL", organization.plan))
+  if (!stageAllows(lead.pipelineStage, "EMAIL", entitlementsOf(organization)))
     return { ok: false, message: "Email is not enabled for this stage" };
   if (!lead.email)
     return { ok: false, message: "This lead has no email on file" };
@@ -739,6 +766,7 @@ export async function sendEmailToLead(
       providerError: result.ok ? null : result.message,
     },
   });
+  if (result.ok) await markReplied({ organizationId: organization.id, leadId: lead.id, actorId: user.id });
 
   revalidatePath(`/dashboard/calls/${lead.id}`);
   return {

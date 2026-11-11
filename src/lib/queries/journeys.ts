@@ -24,7 +24,7 @@ export async function listJourneys(
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
       select: {
-        id: true, name: true, description: true, status: true, createdAt: true, updatedAt: true, activatedAt: true,
+        id: true, name: true, description: true, status: true, createdAt: true, updatedAt: true, activatedAt: true, isPlan: true,
         _count: { select: { enrollments: true } },
       },
     }),
@@ -36,7 +36,7 @@ export async function getJourney(organizationId: string, id: string) {
   return prisma.journey.findFirst({
     where: { id, organizationId, status: { not: "ARCHIVED" } },
     select: {
-      id: true, name: true, description: true, status: true, createdAt: true, updatedAt: true, activatedAt: true, draftGraph: true,
+      id: true, name: true, description: true, status: true, createdAt: true, updatedAt: true, activatedAt: true, draftGraph: true, settings: true,
       createdBy: { select: { name: true } },
       _count: { select: { enrollments: true } },
     },

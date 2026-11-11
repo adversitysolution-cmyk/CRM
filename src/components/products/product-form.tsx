@@ -22,7 +22,7 @@ const NONE = "none"
 const NEW_TYPE = "__new__"
 
 export type VariantDraft = { id?: string; optionValues: Record<string, string>; sku: string; price: string; cost: string; openingStock: string }
-export type ProductDraft = { id?: string; name: string; typeId: string | null; lowStockAt: string; description: string; productUrl: string; specValues: Record<string, unknown>; variants: VariantDraft[] }
+export type ProductDraft = { id?: string; name: string; typeId: string | null; lowStockAt: string; description: string; productUrl: string; warrantyMonths: string; specValues: Record<string, unknown>; variants: VariantDraft[] }
 
 const KIND_LABEL: Record<CustomFieldTypeName, string> = {
   TEXT: "Text (any words)",
@@ -361,6 +361,11 @@ export function ProductForm({
             <Label htmlFor="p-low" className="text-xs font-semibold text-neutral-700">Warn me when stock is at or below</Label>
             <Input id="p-low" value={draft.lowStockAt} onChange={(e) => update({ lowStockAt: e.target.value })} inputMode="numeric" className={inputClass} />
             <p className="text-[11px] text-neutral-500">A version at this number or lower shows as <strong>Low</strong>.{draft.id ? " Change the stock itself from the Stock section above." : ""}</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="p-warranty" className="text-xs font-semibold text-neutral-700">Warranty (months)</Label>
+            <Input id="p-warranty" value={draft.warrantyMonths} onChange={(e) => update({ warrantyMonths: e.target.value })} inputMode="numeric" placeholder="12" maxLength={3} className={inputClass} />
+            <p className="text-[11px] text-neutral-500">Optional. Each sale records when its warranty ends, and customers see it on their receipt. Leave blank if you promise none.</p>
           </div>
         </div>
 

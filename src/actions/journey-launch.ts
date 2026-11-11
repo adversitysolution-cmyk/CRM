@@ -1,5 +1,7 @@
 "use server"
 
+import { gate } from "@/lib/setup-gate"
+import { graphNeeds } from "@/lib/setup-rules"
 import { revalidatePath } from "next/cache"
 import type { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/db"
@@ -7,6 +9,9 @@ import { requireOrg } from "@/lib/auth"
 import { previewAudience, getOrgLeads, searchOrgLeads } from "@/lib/audience-preview"
 import { compileJourneyEmails } from "@/lib/journeys/email-compile"
 import { verifyJourneyReferences } from "@/lib/journeys/references"
+import { verifyWhatsAppSteps } from "@/lib/journeys/whatsapp-references"
+import { entitlementsOf } from "@/lib/plan-service"
+import type { Entitlements } from "@/lib/entitlements"
 import { enrollLeads } from "@/lib/journeys/enroll"
 import { nodeTypeDef, parseStoredGraph, validateJourneyGraph, type JourneyGraph } from "@/lib/journeys/graph"
 import type { ActionResult } from "@/actions/auth"
@@ -27,13 +32,13 @@ async function ownJourney(organizationId: string, id: string) {
  * graph to freeze. Nothing the browser says about readiness is trusted: every
  * step must be complete and every sender must still be verified.
  */
-async function prepareGraph(organizationId: string, draft: unknown): Promise<{ ok: true; graph: JourneyGraph } | { ok: false; message: string }> {
+async function prepareGraph(organizationId: string, entitlements: Entitlements, draft: unknown): Promise<{ ok: true; graph: JourneyGraph } | { ok: false; message: string }> {
   const shape = validateJourneyGraph(parseStoredGraph(draft))
   if (!shape.ok) return { ok: false, message: shape.issues[0]?.message ?? "The journey design is not valid" }
   const compiled = await compileJourneyEmails(organizationId, shape.graph)
   const final = validateJourneyGraph(compiled.graph)
   if (!final.ok) return { ok: false, message: final.issues[0]?.message ?? "The journey design is not valid" }
-  const issues = [...final.issues, ...compiled.issues, ...(await verifyJourneyReferences(organizationId, final.graph))]
+  const issues = [...final.issues, ...compiled.issues, ...(await verifyJourneyReferences(organizationId, final.graph)), ...(await verifyWhatsAppSteps(organizationId, entitlements, final.graph))]
   if (issues.length) {
     const first = issues[0]
     const label = first.nodeId ? nodeTypeDef(final.graph.nodes.find((node) => node.id === first.nodeId)?.type ?? "")?.label : undefined
@@ -83,7 +88,9 @@ export async function launchJourney(journeyId: string, audience: unknown | null)
   const journey = await ownJourney(organization.id, journeyId)
   if (!journey) return { ok: false, message: "Journey not found" }
   if (journey.status !== "DRAFT") return { ok: false, message: "This journey has already been launched" }
-  const prepared = await prepareGraph(organization.id, journey.draftGraph)
+  const blocked = await gate(organization, graphNeeds(parseStoredGraph(journey.draftGraph).nodes))
+  if (blocked) return blocked
+  const prepared = await prepareGraph(organization.id, entitlementsOf(organization), journey.draftGraph)
   if (!prepared.ok) return { ok: false, message: prepared.message }
   // An automatic journey (new lead, form, stage) can go live with no one in it:
   // leads enter as the trigger fires. A manual journey must start with chosen leads.
@@ -110,6 +117,8 @@ export async function launchJourney(journeyId: string, audience: unknown | null)
   if (version instanceof Error) return { ok: false, message: version.message }
 
   revalidatePath("/dashboard/journeys")
+
+  revalidatePath("/dashboard/plans")
   revalidatePath(`/dashboard/journeys/${journey.id}`)
   if (!startWith) return { ok: true, data: { enrolled: 0, skippedNoEmail: 0, alreadyEnrolled: 0 } }
   const enrolled = await enrollAudience(organization, journey.id, version.id, prepared.graph, audience)
@@ -137,7 +146,9 @@ export async function publishJourneyChanges(journeyId: string): Promise<ActionRe
   requireManager(membership.role)
   const journey = await ownJourney(organization.id, journeyId)
   if (!journey || !["ACTIVE", "PAUSED"].includes(journey.status)) return { ok: false, message: "Only a launched journey can be published" }
-  const prepared = await prepareGraph(organization.id, journey.draftGraph)
+  const blocked = await gate(organization, graphNeeds(parseStoredGraph(journey.draftGraph).nodes))
+  if (blocked) return blocked
+  const prepared = await prepareGraph(organization.id, entitlementsOf(organization), journey.draftGraph)
   if (!prepared.ok) return { ok: false, message: prepared.message }
   const created = await prisma.$transaction(async (tx) => {
     const latest = await tx.journeyVersion.aggregate({ where: { journeyId: journey.id }, _max: { version: true } })
@@ -147,6 +158,7 @@ export async function publishJourneyChanges(journeyId: string): Promise<ActionRe
   }).catch(() => null)
   if (!created) return { ok: false, message: "Could not publish. Try again" }
   revalidatePath(`/dashboard/journeys/${journey.id}`)
+  revalidatePath("/dashboard/plans")
   return { ok: true, data: { version: created.version } }
 }
 
@@ -156,6 +168,7 @@ export async function pauseJourney(journeyId: string): Promise<ActionResult> {
   const changed = await prisma.journey.updateMany({ where: { id: journeyId, organizationId: organization.id, status: "ACTIVE" }, data: { status: "PAUSED", pausedAt: new Date() } })
   if (!changed.count) return { ok: false, message: "Only a live journey can be paused" }
   revalidatePath("/dashboard/journeys")
+  revalidatePath("/dashboard/plans")
   revalidatePath(`/dashboard/journeys/${journeyId}`)
   return { ok: true }
 }
@@ -166,6 +179,7 @@ export async function resumeJourney(journeyId: string): Promise<ActionResult> {
   const changed = await prisma.journey.updateMany({ where: { id: journeyId, organizationId: organization.id, status: "PAUSED", activeVersionId: { not: null } }, data: { status: "ACTIVE", pausedAt: null } })
   if (!changed.count) return { ok: false, message: "Only a paused journey can be resumed" }
   revalidatePath("/dashboard/journeys")
+  revalidatePath("/dashboard/plans")
   revalidatePath(`/dashboard/journeys/${journeyId}`)
   return { ok: true }
 }

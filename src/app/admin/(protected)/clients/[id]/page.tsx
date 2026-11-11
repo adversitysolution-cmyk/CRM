@@ -7,6 +7,8 @@ import { AdminApiCallsChart } from "@/components/admin/admin-api-calls-chart"
 import { DeleteClientDialog } from "@/components/admin/delete-client-dialog"
 import { SubscriptionStatusControl } from "@/components/admin/subscription-status-control"
 import { PlanControl } from "@/components/admin/plan-control"
+import { prisma } from "@/lib/db"
+import { loadPlans } from "@/lib/plan-service"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { format, formatDistanceToNow } from "date-fns"
 
@@ -20,6 +22,12 @@ export default async function AdminClientDetailPage({
   const { id } = await params
   const org = await getOrganizationForAdmin(id)
   if (!org) notFound()
+  const [planRow, planOptions] = await Promise.all([
+    prisma.organization.findUnique({ where: { id }, select: { plan: true, planDefinition: { select: { key: true, name: true, versions: { orderBy: { version: "desc" }, take: 1, select: { version: true } } } }, planVersion: { select: { version: true } } } }),
+    loadPlans({ includeCustom: true }),
+  ])
+  const planKey = planRow?.planDefinition?.key ?? org.plan
+  const planName = planRow?.planDefinition?.name ?? org.plan
 
   const owner = org.members.find((m) => m.role === "OWNER") ?? org.members[0] ?? null
 
@@ -33,7 +41,15 @@ export default async function AdminClientDetailPage({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <PlanControl organizationId={org.id} organizationName={org.name} plan={org.plan} />
+          <PlanControl
+            organizationId={org.id}
+            organizationName={org.name}
+            planKey={planKey}
+            planName={planName}
+            planVersion={planRow?.planVersion?.version ?? 0}
+            latestVersion={planRow?.planDefinition?.versions[0]?.version ?? 0}
+            options={planOptions.map((plan) => ({ key: plan.key, name: plan.name, isCustom: plan.isCustom }))}
+          />
           <SubscriptionStatusControl
             organizationId={org.id}
             organizationName={org.name}

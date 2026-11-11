@@ -6,7 +6,8 @@ import { prisma } from "@/lib/db"
 import { requireOrg } from "@/lib/auth"
 import { moveLeadStage, StageMoveError } from "@/lib/move-lead-stage"
 import { dispatchStageEntryAutomations } from "@/lib/automation-dispatch"
-import { planAllows, PLAN_LABEL, minimumPlanFor, type StageFeature } from "@/lib/plan"
+import { planAllows, type StageFeature } from "@/lib/plan"
+import { entitlementsOf, minimumPlanName } from "@/lib/plan-service"
 import type { ActionResult } from "@/actions/auth"
 import { findBuiltInTemplate, templateStagesSchema, type TemplateStage } from "@/lib/pipeline-templates"
 
@@ -282,10 +283,12 @@ export async function setStageFeatureFlags(stageId: string, flags: StageFeatureF
   for (const [key, value] of Object.entries(flags) as [keyof StageFeatureFlags, boolean | undefined][]) {
     if (value !== true) continue
     const feature = FLAG_FEATURE[key]
-    if (!planAllows(organization.plan, feature)) {
+    const entitlements = entitlementsOf(organization)
+    if (!planAllows(entitlements, feature)) {
+      const needed = await minimumPlanName(feature)
       return {
         ok: false,
-        message: `${feature.charAt(0)}${feature.slice(1).toLowerCase()} needs the ${PLAN_LABEL[minimumPlanFor(feature)]} plan or above — this org is on ${PLAN_LABEL[organization.plan]}.`,
+        message: `${feature.charAt(0)}${feature.slice(1).toLowerCase()} needs ${needed ? `the ${needed} plan or above` : "a higher plan"} — this company is on ${entitlements.planName}.`,
       }
     }
   }

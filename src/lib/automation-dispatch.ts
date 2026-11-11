@@ -1,3 +1,4 @@
+import { onPurchase } from "@/lib/after-sales"
 import "server-only"
 import { prisma } from "@/lib/db"
 import { sendLeadEmail } from "@/lib/mailer"
@@ -43,6 +44,8 @@ export async function dispatchStageEntryAutomations(params: {
     },
   })
   if (!stage) return
+  // Reaching a won stage is a purchase: sales messages stop and after-sales care begins.
+  if (stage.isWonStage) await onPurchase({ organizationId: params.organizationId, leadId: params.leadId, actorId: params.actorId })
 
   const lead = await prisma.lead.findUnique({
     where: { id: params.leadId },

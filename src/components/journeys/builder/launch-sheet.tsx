@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { AudiencePicker, type AudienceApi, type AudiencePreview } from "@/components/audience/audience-picker"
 import { emptyAudience, type AudienceSelection } from "@/lib/campaign-audience-schema"
+import { useSetupPrompt } from "@/components/setup/setup-prompt"
 import { addLeadsToJourney, getJourneyLeads, launchJourney, previewJourneyAudience, searchJourneyLeads } from "@/actions/journey-launch"
 
 export function LaunchSheet({ open, onOpenChange, mode, automatic, journeyId, sources, emails, smtpReady, cronReady, onDone }: {
@@ -31,6 +32,7 @@ export function LaunchSheet({ open, onOpenChange, mode, automatic, journeyId, so
   const [includeExisting, setIncludeExisting] = React.useState(false)
   const withLeads = !automatic || mode === "add" || includeExisting
   const [pending, startTransition] = React.useTransition()
+  const { prompt, dialog: setupDialog } = useSetupPrompt()
   const api = React.useMemo<AudienceApi>(() => ({
     preview: (value) => previewJourneyAudience(journeyId, value) as ReturnType<AudienceApi["preview"]>,
     search: (query) => searchJourneyLeads(journeyId, query),
@@ -48,6 +50,9 @@ export function LaunchSheet({ open, onOpenChange, mode, automatic, journeyId, so
         onOpenChange(false)
         setStep("audience"); setConfirmed(false)
         onDone()
+      } else if (!result.ok && result.setup) {
+        onOpenChange(false)
+        prompt(result.setup)
       } else if (!result.ok) {
         toast.error(result.message ?? "Could not complete this")
         if (launching && result.message?.includes("is live")) { onOpenChange(false); onDone() }
@@ -55,7 +60,7 @@ export function LaunchSheet({ open, onOpenChange, mode, automatic, journeyId, so
     })
   }
 
-  return <Sheet open={open} onOpenChange={(next) => { onOpenChange(next); if (!next) { setStep("audience"); setConfirmed(false) } }}>
+  return <>{setupDialog}<Sheet open={open} onOpenChange={(next) => { onOpenChange(next); if (!next) { setStep("audience"); setConfirmed(false) } }}>
     <SheetContent side="right" className="gap-0 overflow-y-auto border-[#DCE3F5] bg-[#FFFFFF] p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-3xl">
       <SheetHeader className="border-b border-[#DDE5F7] p-5">
         <SheetTitle className="text-lg font-bold text-foreground">{launching ? "Launch journey" : "Add leads"}</SheetTitle>
@@ -88,5 +93,5 @@ export function LaunchSheet({ open, onOpenChange, mode, automatic, journeyId, so
         </div>}
       </div>
     </SheetContent>
-  </Sheet>
+  </Sheet></>
 }

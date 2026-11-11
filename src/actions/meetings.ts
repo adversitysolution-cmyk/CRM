@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache"
 import { prisma } from "@/lib/db"
 import { requireOrg } from "@/lib/auth"
 import { stageAllows } from "@/lib/stage"
+import { entitlementsOf } from "@/lib/plan-service"
 import type { ActionResult } from "@/actions/auth"
 import { isSafeExternalHttpUrl } from "@/lib/request-security"
 import { leadBookingUrl } from "@/lib/meeting-lead-link"
@@ -41,7 +42,7 @@ export async function createMeeting(input: z.input<typeof createMeetingSchema>):
 
   const lead = await getOwnedLead(organization.id, parsed.data.leadId, user.id, membership.role)
   if (!lead) return { ok: false, message: "Lead not found or not assigned to you" }
-  if (!stageAllows(lead.pipelineStage, "MEETING", organization.plan)) {
+  if (!stageAllows(lead.pipelineStage, "MEETING", entitlementsOf(organization))) {
     return { ok: false, message: "Meetings aren't enabled for this lead's current stage" }
   }
 

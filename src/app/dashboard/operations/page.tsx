@@ -17,6 +17,7 @@ import {
   getOperationsReport,
   type OperationsFilters,
 } from "@/lib/queries/operations-report";
+import { formatMinutes } from "@/lib/response-stats";
 import { OperationsActivityChart } from "@/components/reports/operations-activity-chart";
 import {
   Table,
@@ -89,6 +90,7 @@ export default async function OperationsReportPage({
       icon: PhoneCall,
     },
   ];
+  const r = s.responses;
   return (
     <div className="space-y-6 pb-10">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -188,6 +190,44 @@ export default async function OperationsReportPage({
           </div>
         ))}
       </div>
+      <section className="rounded-2xl border border-[#DCE3F5] bg-white p-5 shadow-2xs">
+        <h2 className="text-sm font-bold text-foreground">How fast customers were answered</h2>
+        <p className="mt-0.5 text-[11px] text-neutral-500">
+          Counted only while the team was open, so a message at night is timed from the morning. Your target is {s.targetMinutes} minutes.
+        </p>
+        <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <Metric label="Customers answered" value={r.answered} />
+          <Metric label="Average wait" value={formatMinutes(r.averageMinutes)} />
+          <Metric label="Typical wait (median)" value={formatMinutes(r.medianMinutes)} />
+          <Metric label="Answered within target" value={r.withinTargetPercent === null ? "–" : `${r.withinTargetPercent}%`} urgent={r.withinTargetPercent !== null && r.withinTargetPercent < 80} />
+          <Metric label="Times someone was late" value={r.late} urgent={r.late > 0} />
+        </div>
+      </section>
+      {s.inactive > 0 && (
+        <p className="rounded-xl border border-[#DCE3F5] bg-[#F5F8FF] px-4 py-2.5 text-xs text-neutral-700">
+          <strong>{s.inactive.toLocaleString("en-IN")}</strong> inactive lead{s.inactive === 1 ? " is" : "s are"} set aside and not counted above. <Link href="/dashboard/inactive" className="font-semibold text-brand underline">Review them</Link>
+        </p>
+      )}
+      <section className="rounded-2xl border border-[#DCE3F5] bg-white p-5 shadow-2xs">
+        <h2 className="text-sm font-bold text-foreground">What is holding people back</h2>
+        <p className="mt-0.5 text-[11px] text-neutral-500">Open leads, by the reason the team noted. {report.barrierNotAsked} {report.barrierNotAsked === 1 ? "person has" : "people have"} been spoken to but not asked yet.</p>
+        {report.barriers.every((item) => item.count === 0) ? (
+          <p className="mt-4 text-xs text-neutral-500">Nothing noted yet. On a lead&apos;s page, tap the reason they give for not buying.</p>
+        ) : (
+          <ul className="mt-4 space-y-2.5">
+            {report.barriers.map((item) => {
+              const top = Math.max(1, ...report.barriers.map((row) => row.count));
+              return (
+                <li key={item.key} className="flex items-center gap-3 text-xs">
+                  <span className="w-44 shrink-0 font-semibold text-neutral-700">{item.label}</span>
+                  <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#ECF1FF]"><span className="block h-full rounded-full bg-brand" style={{ width: `${(item.count / top) * 100}%` }} /></span>
+                  <span className="w-8 shrink-0 text-right font-bold tabular-nums text-foreground">{item.count}</span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
       <div className="grid gap-6 xl:grid-cols-5">
         <section className="rounded-2xl border border-[#DCE3F5] bg-white p-5 shadow-2xs xl:col-span-3">
           <h2 className="text-sm font-bold text-foreground">Activity trend</h2>
@@ -225,6 +265,10 @@ export default async function OperationsReportPage({
               <Head right>Calls</Head>
               <Head right>Connected</Head>
               <Head right>Stage moves</Head>
+              <Head right>Answered</Head>
+              <Head right>Avg wait</Head>
+              <Head right>On time</Head>
+              <Head right>Late</Head>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -245,12 +289,16 @@ export default async function OperationsReportPage({
                 <Num>{row.calls}</Num>
                 <Num>{row.connected}</Num>
                 <Num>{row.stageMoves}</Num>
+                <Num>{row.responses.answered}</Num>
+                <Num>{formatMinutes(row.responses.averageMinutes)}</Num>
+                <Num urgent={row.responses.withinTargetPercent !== null && row.responses.withinTargetPercent < 80}>{row.responses.withinTargetPercent === null ? "–" : `${row.responses.withinTargetPercent}%`}</Num>
+                <Num urgent={row.responses.late > 0}>{row.responses.late}</Num>
               </TableRow>
             ))}
             {!report.workload.length && (
               <TableRow>
                 <TableCell
-                  colSpan={7}
+                  colSpan={11}
                   className="py-8 text-center text-xs text-neutral-500"
                 >
                   No team members match these filters.
@@ -293,6 +341,14 @@ export default async function OperationsReportPage({
           )}
         </div>
       </Section>
+    </div>
+  );
+}
+function Metric({ label, value, urgent = false }: { label: string; value: string | number; urgent?: boolean }) {
+  return (
+    <div className={`rounded-xl border p-4 ${urgent ? "border-rose-200 bg-rose-50/40" : "border-[#E5EBFA] bg-[#F5F8FF]"}`}>
+      <p className="text-[10px] font-semibold text-neutral-500">{label}</p>
+      <p className={`mt-1 text-2xl font-extrabold tabular-nums ${urgent ? "text-rose-600" : "text-neutral-950"}`}>{value}</p>
     </div>
   );
 }

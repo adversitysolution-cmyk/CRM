@@ -1,6 +1,8 @@
 import "server-only";
 import { prisma } from "@/lib/db";
 import { formatDateInZone, resolveDateRange } from "@/lib/timezone";
+import { summariseResponses } from "@/lib/response-stats";
+import { BARRIERS } from "@/lib/stock-alert-whatsapp";
 
 export type OperationsFilters = {
   from?: string | null;
@@ -47,7 +49,7 @@ export async function getOperationsReport(
       ? { assignedToId: { in: memberIds } }
       : {}),
   };
-  const [leads, calls, moves, pipelines, teams] = await Promise.all([
+  const [leads, calls, moves, pipelines, teams, org, replyEvents] = await Promise.all([
     prisma.lead.findMany({
       relationLoadStrategy: "join",
       where: leadWhere,
@@ -101,9 +103,25 @@ export async function getOperationsReport(
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     }),
+    prisma.organization.findUnique({ where: { id: organizationId }, select: { firstResponseMinutes: true } }),
+    // How quickly customers who wrote were answered, and how often someone was late (recorded on lead timelines by the reply clock).
+    prisma.leadEvent.findMany({
+      where: {
+        organizationId,
+        type: { in: ["REPLIED", "REPLY_OVERDUE"] },
+        createdAt: range,
+        ownerId: activityMemberFilter ?? { not: null },
+        ...(filters.pipeline ? { lead: { pipelineId: filters.pipeline } } : {}),
+      },
+      select: { ownerId: true, type: true, minutes: true },
+    }),
   ]);
+  const target = org?.firstResponseMinutes ?? 15;
+  const asReplies = (rows: typeof replyEvents) => rows.map((row) => ({ type: row.type as "REPLIED" | "REPLY_OVERDUE", minutes: row.minutes }));
   const now = new Date();
-  const open = leads.filter((lead) =>
+  // Inactive leads are set aside and do not count as open work.
+  const inactiveCount = leads.filter((lead) => lead.dormantAt).length;
+  const open = leads.filter((lead) => !lead.dormantAt).filter((lead) =>
     lead.pipelineStage
       ? !(lead.pipelineStage.isWonStage || lead.pipelineStage.isLostStage)
       : !["CONVERTED", "NOT_INTERESTED", "LOST"].includes(lead.stage),
@@ -157,6 +175,7 @@ export async function getOperationsReport(
         connected: memberCalls.filter((call) => call.outcome === "CONNECTED")
           .length,
         stageMoves: memberMoves.length,
+        responses: summariseResponses(asReplies(replyEvents.filter((event) => event.ownerId === member.userId)), target),
       };
     });
   const dailyMap = new Map<
@@ -203,7 +222,12 @@ export async function getOperationsReport(
         reason: "No contact for 3+ days",
       })),
   ].slice(0, 50);
+  // What open leads say is holding them back, and how many people have been spoken to but not asked yet.
+  const barriers = BARRIERS.map((barrier) => ({ key: barrier.key, label: barrier.label, count: open.filter((lead) => lead.barrier === barrier.key).length }));
+  const barrierNotAsked = open.filter((lead) => !lead.barrier && lead.lastContactedAt).length;
   return {
+    barriers,
+    barrierNotAsked,
     options: {
       pipelines,
       teams,
@@ -215,12 +239,15 @@ export async function getOperationsReport(
     summary: {
       open: open.length,
       newLeads: newInPeriod.length,
+      inactive: inactiveCount,
       unassigned: unassigned.length,
       overdue: overdue.length,
       stale: stale.length,
       calls: calls.length,
       connected: calls.filter((call) => call.outcome === "CONNECTED").length,
       stageMoves: moves.length,
+      responses: summariseResponses(asReplies(replyEvents.filter((event) => !!event.ownerId && memberIds.includes(event.ownerId))), target),
+      targetMinutes: target,
     },
     workload,
     daily: [...dailyMap.values()].sort((a, b) => a.date.localeCompare(b.date)),

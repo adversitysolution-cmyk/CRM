@@ -1,5 +1,6 @@
 import type { Metadata } from "next"
 import { NewClientForm } from "@/components/admin/new-client-form"
+import { loadPlans } from "@/lib/plan-service"
 
 export const metadata: Metadata = { title: "New Client" }
 
@@ -9,6 +10,7 @@ export default async function AdminNewClientPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   const params = await searchParams
+  const plans = (await loadPlans({ includeCustom: true })).map((plan) => ({ value: plan.key, label: plan.name, price: plan.entitlements.priceMonthly }))
   const requestId = typeof params.requestId === "string" ? params.requestId : undefined
   const name = typeof params.name === "string" ? params.name : undefined
   const email = typeof params.email === "string" ? params.email : undefined
@@ -25,6 +27,7 @@ export default async function AdminNewClientPage({
       </div>
 
       <NewClientForm
+        plans={plans}
         requestId={requestId}
         defaultOrganizationName={company}
         defaultOwnerName={name}

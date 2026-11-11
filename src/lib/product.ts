@@ -26,6 +26,7 @@ export const productInputSchema = z.object({
   lowStockAt: z.union([z.string(), z.number()]).default(2),
   description: z.string().trim().max(2000).default(""),
   productUrl: z.string().trim().max(500).default(""),
+  warrantyMonths: z.union([z.string(), z.number()]).default(""),
   specValues: z.record(z.string().max(64), z.unknown()).default({}),
   variants: z.array(variantInputSchema).min(1, "Add at least one version").max(MAX_VARIANTS),
 })

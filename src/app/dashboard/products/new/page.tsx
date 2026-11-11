@@ -20,7 +20,7 @@ export default async function NewProductPage() {
         <p className="mt-1 text-xs text-neutral-600 sm:text-sm">Only the name is required.</p>
       </div>
       <ProductForm
-        initial={{ name: "", typeId: null, lowStockAt: "2", description: "", productUrl: "", specValues: {}, variants: [{ optionValues: {}, sku: "", price: "", cost: "", openingStock: "" }] }}
+        initial={{ name: "", typeId: null, lowStockAt: "2", description: "", productUrl: "", warrantyMonths: "", specValues: {}, variants: [{ optionValues: {}, sku: "", price: "", cost: "", openingStock: "" }] }}
         types={types}
         fields={fields}
         suggestions={suggestions}

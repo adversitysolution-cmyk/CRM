@@ -235,6 +235,9 @@ export async function getOwnerReport(
       }),
     ]);
 
+  // Calls started from the Call button, to set against the calls that were then logged.
+  const dialedRows = await prisma.leadEvent.groupBy({ by: ["actorId"], where: { organizationId, type: "CALL_STARTED", createdAt: activityRange }, _count: { _all: true } });
+  const dialedBy = new Map(dialedRows.map((row) => [row.actorId, row._count._all]));
   const now = new Date();
   const won = leads.filter(isWon);
   const lost = leads.filter(isLost);
@@ -408,6 +411,7 @@ export async function getOwnerReport(
       open: assignedOpen.length,
       openValue: totalValue(assignedOpen),
       calls: actorCalls.length,
+      dialed: dialedBy.get(membership.user.id) ?? 0,
       connected: actorCalls.filter((call) => call.outcome === "CONNECTED")
         .length,
       connectionRate: actorCalls.length

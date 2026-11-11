@@ -14,10 +14,14 @@ const initialState: ActionResult = { ok: false }
 export function ReconnectSettingsForm({
   reconnectIntervalDays,
   recycleIntervalDays,
+  dormantAfterDays,
+  reviewUrl,
   disabled,
 }: {
   reconnectIntervalDays: number
   recycleIntervalDays: number
+  dormantAfterDays: number
+  reviewUrl: string | null
   disabled: boolean
 }) {
   const [state, formAction, pending] = useActionState(updateReconnectSettings, initialState)
@@ -66,6 +70,47 @@ export function ReconnectSettingsForm({
           When a lead enters a lost stage, it automatically re-enters the pipeline this many days later for a
           second attempt. Applies to leads lost after you save.
         </p>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="dormantAfterDays" className="text-xs font-semibold text-neutral-800">
+          Set leads aside as inactive after (days, 0 = never)
+        </Label>
+        <Input
+          id="dormantAfterDays"
+          name="dormantAfterDays"
+          type="number"
+          min={0}
+          max={730}
+          defaultValue={dormantAfterDays}
+          disabled={disabled || pending}
+          className="h-10 w-32 rounded-xl border-[#C7D1EE] bg-white px-3 text-sm text-foreground"
+        />
+        <p className="text-[11px] text-neutral-500">
+          An open lead nobody has spoken to, who has not written back or opened anything you sent, for this many days leaves your work lists and counts.
+          Nothing is deleted, and the lead comes back by itself, with its owner told, the moment the person gets in touch. Workspaces that existed before this
+          setting started with it switched off.
+        </p>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="reviewUrl" className="text-xs font-semibold text-neutral-800">
+          Where happy customers leave a review
+        </Label>
+        <Input
+          id="reviewUrl"
+          name="reviewUrl"
+          type="url"
+          maxLength={500}
+          defaultValue={reviewUrl ?? ""}
+          placeholder="https://g.page/r/your-business/review"
+          disabled={disabled || pending}
+          className="h-10 rounded-xl border-[#C7D1EE] bg-white px-3 text-sm text-foreground"
+        />
+        <p className="text-[11px] text-neutral-500">
+          Your Google review link, for example. After-sales messages use it wherever you write <code>{"{review_link}"}</code>. Leave blank if you do not ask for reviews.
+        </p>
+        {!state.ok && state.fieldErrors?.reviewUrl?.[0] && <p className="text-[11px] font-medium text-red-600">{state.fieldErrors.reviewUrl[0]}</p>}
       </div>
 
       {!disabled && (

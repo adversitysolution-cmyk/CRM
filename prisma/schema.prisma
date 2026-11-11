@@ -40,6 +40,7 @@ enum SourceType {
   API
   MANUAL
   IMPORT
+  WHATSAPP
 }
 
 enum AdminAction {
@@ -48,6 +49,9 @@ enum AdminAction {
   ORG_SUSPENDED
   ORG_RESTORED
   ORG_PLAN_CHANGED
+  PLAN_CREATED
+  PLAN_EDITED
+  PLAN_ARCHIVED
 }
 
 enum CallbackRequestStatus {
@@ -190,6 +194,8 @@ enum JourneyEnrollmentStatus {
   COMPLETED
   EXITED
   FAILED
+  /// A person took over this lead (they replied, called, or the customer wrote). The journey stops sending until someone resumes it.
+  ON_HOLD
 }
 
 enum JourneyStepRunStatus {
@@ -257,12 +263,21 @@ model User {
   sessions                     Session[]
   loginEvents                  LoginEvent[]
   adminActions                 AdminAuditLog[]         @relation("AdminActions")
+  whatsappMessagesSent         WhatsAppMessage[]       @relation("WhatsAppMessagesSent")
+  whatsappTemplatesCreated     WhatsAppTemplate[]      @relation("WhatsAppTemplatesCreated")
+  whatsappCampaignsCreated     WhatsAppCampaign[]      @relation("WhatsAppCampaignsCreated")
+  planVersionsCreated          PlanVersion[]           @relation("PlanVersionsCreated")
   assignedLeads                Lead[]                  @relation("AssignedLeads")
   qualifiedLeads               Lead[]                  @relation("LeadQualifiedBy")
   defaultAssigneeSources       LeadSource[]            @relation("SourceDefaultAssignee")
   callsLogged                  CallLog[]               @relation("CallsLogged")
   messagesSent                 LeadMessage[]           @relation("MessagesSent")
   leadNotes                    LeadNote[]              @relation("LeadNotesAuthored")
+  pipelineAssignments          PipelineAssignee[]      @relation("PipelineAssigneeUser")
+  leadEventsCaused             LeadEvent[]             @relation("LeadEventActor")
+  quickRepliesCreated          QuickReply[]            @relation("QuickReplyCreator")
+  libraryFilesUploaded         LibraryFile[]           @relation("LibraryFileUploader")
+  trackedLinksCreated          TrackedLink[]           @relation("TrackedLinkCreator")
   stockMovements               StockMovement[]         @relation("StockMovementsBy")
   stageChanges                 LeadStageChange[]       @relation("StageChangesLogged")
   quotationsCreated            Quotation[]
@@ -275,6 +290,7 @@ model User {
   subscriptionPaymentsRecorded SubscriptionInvoice[]   @relation("SubscriptionPaymentsRecorded")
   journeysCreated              Journey[]               @relation("JourneyCreatedBy")
   pipelineTemplates            PipelineTemplate[]      @relation("PipelineTemplateCreatedBy")
+  whatsappNumber               WhatsAppAccount?        @relation("WhatsAppNumberOwner")
 }
 
 model Session {
@@ -294,6 +310,11 @@ model Organization {
   companyType            String
   timezone               String                  @default("UTC")
   plan                   Plan                    @default(BASIC)
+  /// Which editable plan (and which version of it) this client is on. Null means "the built-in plan named by `plan`"; see src/lib/entitlements.ts.
+  planDefinitionId       String?
+  planDefinition         PlanDefinition?         @relation(fields: [planDefinitionId], references: [id], onDelete: SetNull)
+  planVersionId          String?
+  planVersion            PlanVersion?            @relation("OrganizationPlanVersion", fields: [planVersionId], references: [id], onDelete: SetNull)
   subscriptionStatus     SubscriptionStatus      @default(ACTIVE)
   subscriptionStartedAt  DateTime?
   subscriptionEndsAt     DateTime?
@@ -308,13 +329,42 @@ model Organization {
   /// expiry date ("Valid until …") rather than stored as a fixed date, so
   /// changing this org-wide only affects quotations created after the change.
   quotationValidityDays  Int                     @default(15)
+  /// Which approved WhatsApp template tells people their product is back or cheaper, and what goes in its blanks:
+  /// { restock?: { templateId, values }, priceDrop?: { templateId, values } }. Empty means WhatsApp is not used for alerts.
+  stockAlertWhatsApp     Json                    @default("{}")
+  /// Where happy customers are asked to leave a review (a Google review link, for example). Used by the {review_link} token in after-sales messages.
+  reviewUrl              String?
+  /// The public key in the website snippet. Empty until the company turns website tracking on.
+  trackingKey            String?                 @unique
+  /// Websites allowed to send visits, as bare host names ("technest.in"). Visits from anywhere else are refused.
+  trackingDomains        String[]                @default([])
+  siteVisitors           SiteVisitor[]
   /// Days after a lead enters a won stage before it automatically re-enters
   /// the pipeline for a repeat-business reconnect — see Lead.reconnectAt.
   reconnectIntervalDays  Int                     @default(90)
   /// Days after a lead enters a lost stage before it automatically
   /// re-enters the pipeline for a second attempt — see Lead.recycleAt.
   recycleIntervalDays    Int                     @default(30)
+  /// An open lead nobody has spoken to, who has not written back or opened anything, for this many days becomes inactive and stops cluttering work lists. 0 turns it off.
+  dormantAfterDays       Int                     @default(90)
+  /// When the team works, per weekday: { mon: { open: "09:00", close: "19:00" }, sun: null }. Null means "always open" (no hours set yet). Read in the workspace time zone; see src/lib/business-hours.ts.
+  businessHours          Json?
+  /// While the team is closed, answer a customer who writes on WhatsApp with one short message.
+  afterHoursReplyEnabled Boolean                 @default(true)
+  /// When on, a team member can start a WhatsApp chat with a lead only after a call that reached the person. Replies to someone who wrote first are never held back.
+  callBeforeWhatsApp     Boolean                 @default(false)
+  afterHoursReplyText    String?
+  /// Give every new lead an owner at once, sharing them fairly between the people who take new leads.
+  autoAssignLeads        Boolean                 @default(true)
+  /// How long the assigned person has to answer a customer's message, counted only from when the team is open.
+  firstResponseMinutes   Int                     @default(15)
+  /// When that time passes with no reply, hand the lead to the next available person (the owners are told either way).
+  reassignOnMiss         Boolean                 @default(true)
   createdAt              DateTime                @default(now())
+  leadEvents             LeadEvent[]
+  quickReplies           QuickReply[]
+  libraryFiles           LibraryFile[]
+  trackedLinks           TrackedLink[]
   memberships            Membership[]
   sources                LeadSource[]
   leads                  Lead[]
@@ -322,6 +372,11 @@ model Organization {
   requests               ApiRequestLog[]
   callLogs               CallLog[]
   messages               LeadMessage[]
+  whatsappAccounts       WhatsAppAccount[]
+  whatsappContacts       WhatsAppContact[]
+  whatsappMessages       WhatsAppMessage[]
+  whatsappTemplates      WhatsAppTemplate[]
+  whatsappCampaigns      WhatsAppCampaign[]
   leadNotes              LeadNote[]
   campaigns              Campaign[]
   campaignFolders        CampaignFolder[]
@@ -425,6 +480,12 @@ model Membership {
   /// carries no permission weight of its own (role still does that).
   title                 String?
   canHostMeetings       Boolean                @default(false)
+  /// False while this person is away (leave, day off). New leads and missed replies skip them.
+  availableForLeads     Boolean                @default(true)
+  /// The SIM this person calls leads from, in E.164. Shown to managers and used by the Call button.
+  callNumber            String?
+  /// Short code in this person's walk-in link and QR. A customer who arrives with it becomes this person's lead. Unique within the company.
+  staffCode             String?
   meetingTimezone       String                 @default("UTC")
   gender                Gender?
   user                  User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -435,6 +496,7 @@ model Membership {
   createdAt             DateTime               @default(now())
 
   @@unique([userId, organizationId])
+  @@unique([organizationId, staffCode])
   @@index([organizationId])
 }
 
@@ -571,6 +633,26 @@ model Lead {
   /// that went through an automated sequence without responding. Never
   /// changes the stage; cleared by a human when handled.
   needsFollowUpAt        DateTime?
+  /// When the customer's oldest unanswered message arrived. Cleared the moment a person replies or calls.
+  awaitingReplySince     DateTime?
+  /// The message arrived while the team was closed, so it is shown first thing in the morning.
+  arrivedWhileClosed     Boolean                 @default(false)
+  /// By when the assigned person should answer; counted from opening time for an overnight message.
+  replyDueAt             DateTime?
+  /// Set once the reply deadline passed and the owners were told (and the lead handed on, if that is switched on).
+  replyEscalatedAt       DateTime?
+  events                 LeadEvent[]
+  trackedLinks           TrackedLink[]
+  siteVisitors           SiteVisitor[]
+  /// The last time this person did something on their own, such as opening a link we sent. Drives "showed interest" on the Today list.
+  lastEngagedAt          DateTime?
+  /// What a person who has not bought says is holding them back (PRICE, COMPARING, TIMING, STOCK, TRUST, OTHER), set by the team. Null means not asked yet.
+  barrier                String?
+  barrierAt              DateTime?
+  /// Set when the lead went quiet for too long. Inactive leads stay in the system and wake up by themselves when the person comes back.
+  dormantAt              DateTime?
+  /// The last time an inactive lead woke up, so the team can see who came back.
+  wokeAt                 DateTime?
   /// pipelineId/stageId are the org-configurable replacement for the fixed
   /// `stage` enum above. Both are written together by every stage-transition
   /// path (see src/lib/stage.ts) so they never drift while the enum is still
@@ -584,6 +666,7 @@ model Lead {
   probability            Int?
   callLogs               CallLog[]
   messages               LeadMessage[]
+  whatsappMessages       WhatsAppMessage[]
   notes                  LeadNote[]
   stageChanges           LeadStageChange[]
   automationDispatchLogs AutomationDispatchLog[]
@@ -606,6 +689,11 @@ model Lead {
   @@index([organizationId, phone])
   @@index([organizationId, pipelineId, stageId])
   @@index([organizationId, needsFollowUpAt])
+  @@index([organizationId, awaitingReplySince])
+  @@index([organizationId, lastEngagedAt])
+  @@index([organizationId, barrier])
+  @@index([organizationId, dormantAt])
+  @@index([organizationId, assignedToId, awaitingReplySince])
   @@index([importId])
 }
 
@@ -620,6 +708,8 @@ model LeadForm {
   status         LeadFormStatus       @default(DRAFT)
   definition     Json
   destination    LeadFormDestination  @default(LEADS)
+  /// Shows an optional "Staff ID" box. A salesperson who tells the customer to fill the form gives their code, and the lead becomes theirs.
+  askStaffId     Boolean              @default(false)
   /// The product type an Interested form asks about. Its questions are matched to the catalogue to check stock.
   productTypeId  String?
   assets         LeadFormAsset[]
@@ -708,17 +798,56 @@ model EmailConsent {
  * admin actually customizes their stages.
  */
 model Pipeline {
-  id             String          @id @default(cuid())
+  id             String             @id @default(cuid())
   organizationId String
-  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   name           String
-  isDefault      Boolean         @default(false)
-  createdAt      DateTime        @default(now())
+  isDefault      Boolean            @default(false)
+  createdAt      DateTime           @default(now())
   stages         PipelineStage[]
   leads          Lead[]
   sources        LeadSource[]
+  /// Who may receive this pipeline's new leads. No rows means every available telecaller.
+  assignees      PipelineAssignee[]
 
   @@index([organizationId])
+}
+
+model PipelineAssignee {
+  id         String   @id @default(cuid())
+  pipelineId String
+  pipeline   Pipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation("PipelineAssigneeUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([pipelineId, userId])
+  @@index([userId])
+}
+
+/// One thing that happened to a lead which no other table records: it was assigned, the team was closed, a reply came late.
+/// Calls, messages, notes and stage moves keep their own tables; the lead page puts them all on one timeline.
+model LeadEvent {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  leadId         String
+  lead           Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  /// ASSIGNED, REASSIGNED, AFTER_HOURS_REPLY, REPLY_OVERDUE, REPLIED, UNOWNED.
+  type           String
+  /// The person who caused it. Null means the system did.
+  actorId        String?
+  actor          User?        @relation("LeadEventActor", fields: [actorId], references: [id], onDelete: SetNull)
+  summary        String
+  /// The person this is about, for reports: who answered, who was late, who was given the lead. Often the same as the actor, but not for "late", where the system noticed.
+  ownerId        String?
+  /// REPLIED and REPLY_OVERDUE: how long the customer waited, counting only the time the team was open.
+  minutes        Int?
+  createdAt      DateTime     @default(now())
+
+  @@index([leadId, createdAt(sort: Desc)])
+  @@index([organizationId, type, createdAt(sort: Desc)])
+  @@index([organizationId, ownerId, createdAt(sort: Desc)])
 }
 
 /**
@@ -1506,6 +1635,16 @@ model Journey {
   draftGraph      Json                @default("{}")
   /// Org-independent run settings (send window, re-entry...) validated in code.
   settings        Json                @default("{}")
+  /// A follow-up plan: a journey that a new lead is given automatically, chosen by the rules in planMatch. A lead is in at most one plan at a time.
+  isPlan          Boolean             @default(false)
+  /// Which ready-made template it was made from (7-day, 14-day, 30-day), or null for a blank one.
+  planKey         String?
+  /// Plans are tried in this order (lowest first). The first whose rules match the lead is the one the lead gets.
+  planPriority    Int                 @default(100)
+  /// FOLLOW_UP: given to a new lead. NURTURE: given to a lead who did not buy when the follow-up plan finished, with slow, helpful contact over weeks.
+  planPurpose     String              @default("FOLLOW_UP")
+  /// Who gets this plan: the same rules as an If / else step. No rules means everyone, so that plan is the default.
+  planMatch       Json                @default("{}")
   activeVersionId String?             @unique
   activeVersion   JourneyVersion?     @relation("JourneyActiveVersion", fields: [activeVersionId], references: [id], onDelete: SetNull)
   createdById     String?
@@ -1519,6 +1658,7 @@ model Journey {
   enrollments     JourneyEnrollment[]
 
   @@index([organizationId, status, updatedAt(sort: Desc)])
+  @@index([organizationId, isPlan, status, planPriority])
 }
 
 model JourneyVersion {
@@ -1540,32 +1680,40 @@ model JourneyVersion {
 /// woken early by the click endpoint (waitingMessageId points at the message
 /// whose tracked-link click it is waiting on).
 model JourneyEnrollment {
-  id               String                  @id @default(cuid())
-  organizationId   String
-  organization     Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  journeyId        String
-  journey          Journey                 @relation(fields: [journeyId], references: [id], onDelete: Cascade)
-  versionId        String
-  version          JourneyVersion          @relation(fields: [versionId], references: [id], onDelete: Cascade)
-  leadId           String
-  lead             Lead                    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  id                   String                   @id @default(cuid())
+  organizationId       String
+  organization         Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  journeyId            String
+  journey              Journey                  @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+  versionId            String
+  version              JourneyVersion           @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  leadId               String
+  lead                 Lead                     @relation(fields: [leadId], references: [id], onDelete: Cascade)
   /// Re-entry is off by default; a future re-entry setting would bump this.
-  cycle            Int                     @default(1)
-  status           JourneyEnrollmentStatus @default(ACTIVE)
-  currentNodeId    String?
-  nextRunAt        DateTime?
-  waitingMessageId String?
-  claimedAt        DateTime?
-  attempts         Int                     @default(0)
-  lastError        String?
-  exitReason       String?
-  enrolledAt       DateTime                @default(now())
-  completedAt      DateTime?
-  stepRuns         JourneyStepRun[]
-  messages         JourneyMessage[]
+  cycle                Int                      @default(1)
+  status               JourneyEnrollmentStatus  @default(ACTIVE)
+  currentNodeId        String?
+  nextRunAt            DateTime?
+  waitingMessageId     String?
+  claimedAt            DateTime?
+  attempts             Int                      @default(0)
+  lastError            String?
+  exitReason           String?
+  enrolledAt           DateTime                 @default(now())
+  completedAt          DateTime?
+  /// Set while status is ON_HOLD: when, why ("customer_replied" or "person_contacted"), what it was doing, and how long was left on its timer.
+  heldAt               DateTime?
+  heldReason           String?
+  heldFromStatus       JourneyEnrollmentStatus?
+  heldRemainingMinutes Int?
+  /// The last time someone resumed it. Calls and meetings before this no longer count as a reason to leave the journey.
+  resumedAt            DateTime?
+  stepRuns             JourneyStepRun[]
+  messages             JourneyMessage[]
 
   @@unique([journeyId, leadId, cycle])
   @@index([status, nextRunAt])
+  @@index([leadId, status])
   @@index([organizationId, journeyId, status])
   @@index([leadId])
   @@index([waitingMessageId])
@@ -1729,6 +1877,8 @@ model Product {
   status         ProductStatus    @default(ACTIVE)
   /// A version is "Low" when its stock is at or below this number.
   lowStockAt     Int              @default(2)
+  /// How many months of warranty a buyer gets. Empty means none is promised. Copied onto each sale, so changing it later never rewrites old sales.
+  warrantyMonths Int?
   /// Answers for the type's details that are the same for every variant (chip, screen size), keyed by CustomField.key.
   specValues     Json             @default("{}")
   createdAt      DateTime         @default(now())
@@ -1739,7 +1889,9 @@ model Product {
   movements      StockMovement[]
   interests      LeadInterest[]
   stockAlerts    StockAlert[]
+  siteViews      SitePageView[]
   sales          ProductSale[]
+  trackedLinks   TrackedLink[]
 
   @@index([organizationId, deletedAt, createdAt(sort: Desc)])
 }
@@ -1866,6 +2018,16 @@ enum StockAlertStatus {
   DISMISSED
 }
 
+enum StockAlertChannel {
+  EMAIL
+  WHATSAPP
+}
+
+enum StockAlertKind {
+  RESTOCK
+  PRICE_DROP
+}
+
 enum StockAlertRecipientStatus {
   SENDING
   SENT
@@ -1883,6 +2045,11 @@ model StockAlert {
   variantId        String
   variant          ProductVariant        @relation(fields: [variantId], references: [id], onDelete: Cascade)
   status           StockAlertStatus      @default(OPEN)
+  /// A version back in stock, or a version whose price went down. Both are drafts until an owner or admin approves them.
+  kind             StockAlertKind        @default(RESTOCK)
+  /// For a price drop: what it cost before and what it costs now.
+  oldPrice         Decimal?              @db.Decimal(12, 2)
+  newPrice         Decimal?              @db.Decimal(12, 2)
   stockWhenCreated Int
   createdById      String?
   createdAt        DateTime              @default(now())
@@ -1909,6 +2076,9 @@ model StockAlertRecipient {
   lead            Lead?                     @relation(fields: [leadId], references: [id], onDelete: SetNull)
   /// Set instead of leadId when the person came from a QR enquiry and is not a lead.
   enquiryId       String?
+  /// How this person was told. A WhatsApp recipient may have no email, in which case email is left empty.
+  channel         StockAlertChannel         @default(EMAIL)
+  phone           String?
   email           String
   emailNormalized String
   name            String?
@@ -1949,8 +2119,11 @@ model ProductSale {
   unitCost        Decimal?        @db.Decimal(12, 2)
   note            String?
   stockMovementId String?
+  /// When the warranty ends: the sale date plus the product's warranty months at that time.
+  warrantyUntil   DateTime?
   createdById     String
   createdAt       DateTime        @default(now())
+  receiptLinks    TrackedLink[]
 
   @@index([organizationId, createdAt(sort: Desc)])
   @@index([productId, createdAt(sort: Desc)])
@@ -2154,4 +2327,469 @@ model ProductEnquiry {
   @@index([organizationId, outcome, status])
   @@index([productId, status])
   @@index([channelId])
+}
+
+// ---------------------------------------------------------------------------
+// Editable plans. A plan is a named bundle of features and limits; every edit
+// creates a new immutable version so a super admin can choose whether existing
+// clients move to it or stay on the version they signed up with.
+// ---------------------------------------------------------------------------
+
+model PlanDefinition {
+  id            String         @id @default(cuid())
+  /// "BASIC" / "PRO" / "ENTERPRISE" for the built-in plans, "custom-<slug>" for the rest.
+  key           String         @unique
+  name          String
+  description   String         @default("")
+  /// The legacy enum value kept on Organization.plan (billing labels, invoices). Built-ins map to themselves.
+  baseTier      Plan
+  isCustom      Boolean        @default(false)
+  sortOrder     Int            @default(0)
+  archivedAt    DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  versions      PlanVersion[]
+  organizations Organization[]
+}
+
+model PlanVersion {
+  id            String         @id @default(cuid())
+  planId        String
+  plan          PlanDefinition @relation(fields: [planId], references: [id], onDelete: Cascade)
+  version       Int
+  /// List price per month. Existing clients keep paying what their own invoices say until the next renewal is issued.
+  priceMonthly  Decimal?       @db.Decimal(12, 2)
+  /// Feature keys switched on (see FEATURE_CATALOGUE in src/lib/entitlements.ts).
+  features      String[]
+  /// Numeric limits keyed by LIMIT_CATALOGUE; a missing key or null means unlimited.
+  limits        Json           @default("{}")
+  note          String?
+  createdById   String?
+  createdBy     User?          @relation("PlanVersionsCreated", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime       @default(now())
+  organizations Organization[] @relation("OrganizationPlanVersion")
+
+  @@unique([planId, version])
+}
+
+// ---------------------------------------------------------------------------
+// WhatsApp (Meta Cloud API). One account row per connected phone number.
+// ---------------------------------------------------------------------------
+
+/// What a connected number is used for. BOTH is the default so a single number keeps doing everything.
+enum WhatsAppNumberRole {
+  CAMPAIGNS
+  SUPPORT
+  BOTH
+  BACKUP
+}
+
+enum WhatsAppAccountStatus {
+  CONNECTED
+  DISCONNECTED
+  ERROR
+  PAUSED
+}
+
+enum WhatsAppDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum WhatsAppMessageStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  RECEIVED
+}
+
+enum WhatsAppMessageKind {
+  TEXT
+  TEMPLATE
+  IMAGE
+  DOCUMENT
+  AUDIO
+  VIDEO
+  STICKER
+  LOCATION
+  CONTACTS
+  INTERACTIVE
+  BUTTON
+  REACTION
+  UNSUPPORTED
+}
+
+model WhatsAppAccount {
+  id                   String                @id @default(cuid())
+  organizationId       String
+  organization         Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  wabaId               String
+  phoneNumberId        String                @unique
+  displayPhone         String
+  verifiedName         String?
+  /// AES-256-GCM encrypted access token. Null on the platform test number, which uses WHATSAPP_ACCESS_TOKEN from the environment.
+  tokenEncrypted       String?
+  /// AES-256-GCM encrypted secret of the Meta app this number is connected through. Meta signs every webhook with it. Empty means the app LeadHub itself runs (WHATSAPP_APP_SECRET).
+  appSecretEncrypted   String?
+  /// What Meta last said about this number (see refreshReadiness). All empty until the first check.
+  phoneStatus          String?
+  nameStatus           String?
+  codeVerification     String?
+  accountReview        String?
+  businessVerification String?
+  subscribed           Boolean?
+  /// Whether Meta accepted the stored token at the last check.
+  checkOk              Boolean?
+  checkedAt            DateTime?
+  isTest               Boolean               @default(false)
+  status               WhatsAppAccountStatus @default(CONNECTED)
+  role                 WhatsAppNumberRole    @default(BOTH)
+  /// The team member this number belongs to. Their chats with leads go out from it. Empty means the number is shared. One number per person.
+  assignedToId         String?               @unique
+  assignedTo           User?                 @relation("WhatsAppNumberOwner", fields: [assignedToId], references: [id], onDelete: SetNull)
+  /// When someone writes to a campaigns-only number, answer once with a link to the support number.
+  pointToSupport       Boolean               @default(false)
+  qualityRating        String?
+  messagingTier        String?
+  /// The last quality event Meta sent for this number (FLAGGED, UNFLAGGED, UPGRADE, DOWNGRADE...) and when. Used for the number health card.
+  healthEvent          String?
+  healthEventAt        DateTime?
+  lastWebhookAt        DateTime?
+  connectedAt          DateTime              @default(now())
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  messages             WhatsAppMessage[]
+  templates            WhatsAppTemplate[]
+  campaigns            WhatsAppCampaign[]
+
+  @@index([organizationId])
+}
+
+/// One row per person (phone number) a business has talked to, holding what we have learned about reaching them on WhatsApp.
+model WhatsAppContact {
+  id              String       @id @default(cuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// E.164 with a leading +.
+  phone           String
+  profileName     String?
+  /// Set when a send came back undeliverable because the number has no WhatsApp; cleared when they message us.
+  notOnWhatsAppAt DateTime?
+  /// Set by an owner or admin; messages from a blocked number are stored but never create a lead or a notification.
+  blockedAt       DateTime?
+  /// Opens the 24-hour window in which free-form replies are allowed.
+  lastInboundAt   DateTime?
+  lastOutboundAt  DateTime?
+  optInAt         DateTime?
+  optInSource     String?
+  optOutAt        DateTime?
+  /// How they opted out: "reply" (they wrote STOP), "manual" (a team member recorded it).
+  optOutSource    String?
+  /// When we last sent the "we are closed" reply, so one customer is never answered twice in a night.
+  lastAutoReplyAt DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@unique([organizationId, phone])
+}
+
+model WhatsAppMessage {
+  id               String                @id @default(cuid())
+  organizationId   String
+  organization     Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  accountId        String
+  account          WhatsAppAccount       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  leadId           String?
+  lead             Lead?                 @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  /// E.164 with a leading +.
+  contactPhone     String
+  contactName      String?
+  direction        WhatsAppDirection
+  kind             WhatsAppMessageKind   @default(TEXT)
+  body             String?
+  templateName     String?
+  templateLanguage String?
+  mediaId          String?
+  mediaMime        String?
+  /// Meta's message id (wamid...). Unique so a repeated webhook can never store a message twice.
+  waMessageId      String?               @unique
+  status           WhatsAppMessageStatus @default(QUEUED)
+  errorCode        Int?
+  errorMessage     String?
+  /// What Meta says this message was billed as (marketing, utility, authentication, service, ...), taken from its delivery webhook.
+  pricingCategory  String?
+  billable         Boolean?
+  sentById         String?
+  sentBy           User?                 @relation("WhatsAppMessagesSent", fields: [sentById], references: [id], onDelete: SetNull)
+  createdAt        DateTime              @default(now())
+  sentAt           DateTime?
+  deliveredAt      DateTime?
+  readAt           DateTime?
+  failedAt         DateTime?
+
+  campaignRecipients WhatsAppCampaignRecipient[]
+
+  @@index([organizationId, contactPhone, createdAt(sort: Desc)])
+  @@index([leadId, createdAt(sort: Desc)])
+  @@index([accountId, createdAt(sort: Desc)])
+}
+
+/// Every webhook Meta sends us, kept briefly for debugging and for proving what arrived.
+model WhatsAppWebhookEvent {
+  id             String    @id @default(cuid())
+  receivedAt     DateTime  @default(now())
+  field          String?
+  phoneNumberId  String?
+  signatureValid Boolean
+  payload        Json
+  processedAt    DateTime?
+  error          String?
+
+  @@index([receivedAt])
+}
+
+enum WhatsAppTemplateStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PAUSED
+  DISABLED
+}
+
+enum WhatsAppTemplateCategory {
+  MARKETING
+  UTILITY
+  AUTHENTICATION
+}
+
+/// A message Meta has approved (or is reviewing) that a business may send to someone outside the 24-hour window.
+model WhatsAppTemplate {
+  id             String                   @id @default(cuid())
+  organizationId String
+  organization   Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  accountId      String
+  account        WhatsAppAccount          @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  /// Lowercase letters, numbers and underscores, as Meta requires.
+  name           String
+  language       String
+  category       WhatsAppTemplateCategory
+  status         WhatsAppTemplateStatus   @default(PENDING)
+  /// Meta's id for the template; webhooks name it this way.
+  metaTemplateId String?
+  /// Our structured copy of the template: header, body, variables, footer and buttons.
+  content        Json
+  rejectedReason String?
+  qualityScore   String?
+  createdById    String?
+  createdBy      User?                    @relation("WhatsAppTemplatesCreated", fields: [createdById], references: [id], onDelete: SetNull)
+  /// False when the template was made in Meta's own dashboard and found by a sync.
+  madeHere       Boolean                  @default(true)
+  submittedAt    DateTime                 @default(now())
+  decidedAt      DateTime?
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+
+  campaigns WhatsAppCampaign[]
+
+  @@unique([accountId, name, language])
+  @@index([organizationId, status])
+  @@index([metaTemplateId])
+}
+
+enum WhatsAppCampaignStatus {
+  DRAFT
+  SCHEDULED
+  SENDING
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+enum WhatsAppRecipientStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+/// One template sent to one group of people, with the group frozen when the campaign starts.
+model WhatsAppCampaign {
+  id               String                      @id @default(cuid())
+  organizationId   String
+  organization     Organization                @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  accountId        String
+  account          WhatsAppAccount             @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  templateId       String?
+  template         WhatsAppTemplate?           @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  /// A copy of the template as it was when the campaign started, so deleting the template later cannot break a running campaign.
+  templateSnapshot Json
+  name             String
+  status           WhatsAppCampaignStatus      @default(DRAFT)
+  audience         Json                        @default("{}")
+  /// Values for the blanks that are typed once for everyone (blanks filled from the person are worked out per recipient).
+  values           Json                        @default("{}")
+  scheduledAt      DateTime?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  totalRecipients  Int                         @default(0)
+  skippedCount     Int                         @default(0)
+  estimatedCost    Decimal?                    @db.Decimal(12, 2)
+  createdById      String?
+  createdBy        User?                       @relation("WhatsAppCampaignsCreated", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt        DateTime                    @default(now())
+  updatedAt        DateTime                    @updatedAt
+  recipients       WhatsAppCampaignRecipient[]
+
+  @@index([organizationId, status])
+  @@index([status, scheduledAt])
+}
+
+model WhatsAppCampaignRecipient {
+  id         String                  @id @default(cuid())
+  campaignId String
+  campaign   WhatsAppCampaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  leadId     String?
+  /// E.164 with a leading +.
+  phone      String
+  name       String?
+  status     WhatsAppRecipientStatus @default(PENDING)
+  /// Why they were left out (BLOCKED, NO_PERMISSION, ...), or why a send failed.
+  reason     String?
+  messageId  String?
+  message    WhatsAppMessage?        @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  attempts   Int                     @default(0)
+  claimedAt  DateTime?
+  sentAt     DateTime?
+  createdAt  DateTime                @default(now())
+
+  @@unique([campaignId, phone])
+  @@index([campaignId, status])
+  @@index([status, claimedAt])
+  @@index([phone, sentAt])
+}
+
+/// What Meta charges per delivered template message, by country and kind, used only to estimate a campaign's cost.
+model WhatsAppRate {
+  id        String                   @id @default(cuid())
+  country   String
+  category  WhatsAppTemplateCategory
+  price     Decimal                  @db.Decimal(10, 4)
+  currency  String                   @default("INR")
+  updatedAt DateTime                 @updatedAt
+
+  @@unique([country, category])
+}
+
+/// A message the owner wrote once so telecallers can send it in one click. {name}, {company} and {agent} are filled in when it is used.
+model QuickReply {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  title          String
+  body           String
+  active         Boolean      @default(true)
+  /// How many times a telecaller has used it, so the owner can see which ones earn their place.
+  uses           Int          @default(0)
+  createdById    String?
+  createdBy      User?        @relation("QuickReplyCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, title])
+  @@index([organizationId, active])
+}
+
+/// A file the owner keeps ready to send: a price list, a brochure. The bytes live in file storage, like product photos.
+model LibraryFile {
+  id             String        @id @default(cuid())
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  title          String
+  description    String        @default("")
+  fileName       String
+  mimeType       String
+  byteSize       Int
+  key            String        @unique
+  sha256         String
+  uploadedById   String?
+  uploadedBy     User?         @relation("LibraryFileUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  archivedAt     DateTime?
+  createdAt      DateTime      @default(now())
+  links          TrackedLink[]
+
+  @@index([organizationId, archivedAt, createdAt(sort: Desc)])
+}
+
+enum TrackedLinkKind {
+  PRODUCT
+  FILE
+  /// A page showing what the customer bought, with the warranty and a way to ask for help.
+  RECEIPT
+}
+
+/// A link one person sent to one lead, so we can tell when that lead opens it. The address cannot be guessed.
+model TrackedLink {
+  id             String          @id @default(cuid())
+  token          String          @unique
+  organizationId String
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  leadId         String
+  lead           Lead            @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  kind           TrackedLinkKind
+  productId      String?
+  product        Product?        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  fileId         String?
+  file           LibraryFile?    @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  saleId         String?
+  sale           ProductSale?    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  createdById    String?
+  createdBy      User?           @relation("TrackedLinkCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt      DateTime        @default(now())
+  clickCount     Int             @default(0)
+  firstClickedAt DateTime?
+  lastClickedAt  DateTime?
+
+  @@index([leadId, createdAt(sort: Desc)])
+  @@index([organizationId, lastClickedAt(sort: Desc)])
+}
+
+/// One browser that visited the company's website. Anonymous until it is linked to a lead (they opened a link we sent, or gave an email or phone).
+model SiteVisitor {
+  id             String         @id @default(cuid())
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  /// A random id the snippet keeps in the visitor's own browser.
+  visitorKey     String
+  leadId         String?
+  lead           Lead?          @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  firstSeenAt    DateTime       @default(now())
+  lastSeenAt     DateTime       @default(now())
+  /// Where they first came from: a campaign tag, or the site that sent them.
+  firstSource    String?
+  pageViews      SitePageView[]
+
+  @@unique([organizationId, visitorKey])
+  @@index([leadId])
+  @@index([organizationId, lastSeenAt(sort: Desc)])
+}
+
+/// One page a visitor looked at. Only the path is kept, never the address bar's query string or anything typed on the page. Cleared after 90 days.
+model SitePageView {
+  id             String      @id @default(cuid())
+  organizationId String
+  visitorId      String
+  visitor        SiteVisitor @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+  host           String
+  path           String
+  title          String?
+  productId      String?
+  product        Product?    @relation(fields: [productId], references: [id], onDelete: SetNull)
+  viewedAt       DateTime    @default(now())
+
+  @@index([organizationId, viewedAt(sort: Desc)])
+  @@index([visitorId, viewedAt(sort: Desc)])
+  @@index([productId, viewedAt])
 }

@@ -1,5 +1,6 @@
 "use server"
 
+import { cleanReviewUrl } from "@/lib/after-sales-rules"
 import { z } from "zod"
 import { revalidatePath } from "next/cache"
 import { prisma } from "@/lib/db"
@@ -139,6 +140,8 @@ export async function updateQuotationSettings(
 const reconnectSettingsSchema = z.object({
   reconnectIntervalDays: z.coerce.number().int().min(1).max(730),
   recycleIntervalDays: z.coerce.number().int().min(1).max(730),
+  dormantAfterDays: z.coerce.number().int().min(0).max(730),
+  reviewUrl: z.string().trim().max(500).default(""),
 })
 
 /** How long a won/lost lead sits before the reconnect/recycle-leads crons re-enter it into the pipeline — see src/lib/move-lead-stage.ts. */
@@ -154,14 +157,20 @@ export async function updateReconnectSettings(
   const parsed = reconnectSettingsSchema.safeParse({
     reconnectIntervalDays: formData.get("reconnectIntervalDays") || 90,
     recycleIntervalDays: formData.get("recycleIntervalDays") || 30,
+    dormantAfterDays: formData.get("dormantAfterDays") ?? 90,
+    reviewUrl: formData.get("reviewUrl") ?? "",
   })
   if (!parsed.success) return { ok: false, fieldErrors: parsed.error.flatten().fieldErrors }
+  const reviewUrl = cleanReviewUrl(parsed.data.reviewUrl)
+  if (parsed.data.reviewUrl.trim() && !reviewUrl) return { ok: false, fieldErrors: { reviewUrl: ["Enter a web address starting with https://"] } }
 
   await prisma.organization.update({
     where: { id: organization.id },
     data: {
       reconnectIntervalDays: parsed.data.reconnectIntervalDays,
       recycleIntervalDays: parsed.data.recycleIntervalDays,
+      dormantAfterDays: parsed.data.dormantAfterDays,
+      reviewUrl,
     },
   })
 

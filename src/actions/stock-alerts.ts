@@ -9,7 +9,7 @@ import { displayCustomValue } from "@/lib/custom-fields"
 import { MAX_SEND_PER_ACTION } from "@/lib/stock-alert"
 import { buildStockAlertEmail } from "@/lib/stock-alert-email"
 import { campaignPublicBase } from "@/lib/campaign-delivery"
-import { loadWaiting, sendStockAlert } from "@/lib/stock-alerts"
+import { alertKindKey, loadWaiting, sendStockAlert } from "@/lib/stock-alerts"
 import type { ActionResult } from "@/actions/auth"
 
 async function requireManager() {
@@ -56,9 +56,9 @@ export async function previewAlert(alertId: string, note: unknown): Promise<Acti
   if (!context) return DENIED
   const cleanNote = noteSchema.safeParse(note)
   if (!cleanNote.success) return { ok: false, message: cleanNote.error.issues[0]?.message }
-  const alert = await prisma.stockAlert.findFirst({ where: { id: alertId, organizationId: context.organization.id }, select: { variantId: true } })
+  const alert = await prisma.stockAlert.findFirst({ where: { id: alertId, organizationId: context.organization.id }, select: { variantId: true, kind: true, oldPrice: true } })
   if (!alert) return { ok: false, message: "Alert not found" }
-  const waiting = await loadWaiting(context.organization.id, alert.variantId, context.organization.timezone)
+  const waiting = await loadWaiting(context.organization.id, alert.variantId, context.organization.timezone, alertKindKey(alert.kind))
   if (!waiting) return { ok: false, message: "Product not found" }
   const product = await prisma.product.findUnique({ where: { id: waiting.product.id }, select: { specValues: true, typeId: true, images: { orderBy: { position: "asc" }, take: 1, select: { fileId: true } } } })
   const fields = product?.typeId ? await prisma.customField.findMany({ where: { organizationId: context.organization.id, entity: "PRODUCT", productTypeId: product.typeId, archivedAt: null, variantOption: false }, orderBy: { position: "asc" } }) : []
@@ -78,6 +78,8 @@ export async function previewAlert(alertId: string, note: unknown): Promise<Acti
     note: cleanNote.data,
     detailsUrl: "#",
     unsubscribeUrl: "#",
+    kind: alert.kind,
+    oldPrice: alert.oldPrice === null ? null : formatINR(Number(alert.oldPrice), { maximumFractionDigits: 0 }),
   })
   return { ok: true, data: { subject: mail.subject, html: mail.html } }
 }

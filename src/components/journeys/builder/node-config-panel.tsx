@@ -14,6 +14,8 @@ import { emailHasContent } from "@/lib/journeys/email-links"
 import { ConditionEditor, MultiPick } from "@/components/journeys/builder/condition-editor"
 import { useLookups } from "@/components/journeys/builder/lookups"
 import type { EmailDesign } from "@/lib/campaign-design"
+import { fillTokens, JOURNEY_TOKENS } from "@/lib/journeys/whatsapp-rules"
+import { renderBody } from "@/lib/whatsapp/templates"
 
 export function NodeConfigPanel({ node, senders, onChange, onDelete, onEditEmail, onClose }: {
   node: JourneyFlowNode | undefined
@@ -43,6 +45,32 @@ export function NodeConfigPanel({ node, senders, onChange, onDelete, onEditEmail
         ["Content", emailHasContent(config.design as EmailDesign | undefined) ? "Designed" : undefined],
         ["Click tracking", config.clickMode === "any" ? "Any link" : typeof config.mainLink === "string" ? "One main link" : undefined],
       ].map(([label, value]) => <div key={label} className="flex justify-between gap-3"><dt className="text-neutral-500">{label}</dt><dd className={`truncate text-right font-semibold ${value ? "text-foreground" : "text-amber-700"}`}>{value ?? "Not set"}</dd></div>)}</dl><Button type="button" onClick={() => onEditEmail(node.id)} className="w-full rounded-xl bg-brand text-xs text-white hover:bg-brand-700"><Pencil className="mr-1.5 size-3.5" />Edit email</Button></div>}
+      {def.type === "action.whatsapp" && (() => {
+        const template = lookups.whatsapp.templates.find((item) => item.id === config.templateId)
+        const values = (config.values && typeof config.values === "object" ? config.values : {}) as Record<string, string>
+        const example = { name: "Asha Kumar", company: "Your company", purchase: { product: "MacBook Air", version: "M3, 16 GB", price: "₹1,14,900", date: "12 Mar 2027", warrantyUntil: "12 Mar 2028", receiptLink: "https://…/r/abc", reviewLink: "https://…/review" } }
+        const preview = template ? renderBody({ body: template.body }, Object.fromEntries(template.variables.map((variable) => [variable.index, values[String(variable.index)]?.trim() ? fillTokens(values[String(variable.index)], example) : variable.source === "FIRST_NAME" ? "Asha" : variable.source === "COMPANY" ? example.company : `{{${variable.index}}}`]))) : null
+        return <div className="space-y-3">
+          {!lookups.whatsapp.available && <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">{lookups.whatsapp.reason}</p>}
+          <div className="space-y-2"><Label>Template to send</Label>
+            <Select value={typeof config.templateId === "string" ? config.templateId : ""} onValueChange={(templateId) => set({ templateId, values: {} })}><SelectTrigger className="h-9 w-full rounded-xl text-sm" aria-label="WhatsApp template"><SelectValue placeholder="Choose a template" /></SelectTrigger><SelectContent>{lookups.whatsapp.templates.map((item) => <SelectItem key={item.id} value={item.id}>{item.name} · {item.language}{item.category === "MARKETING" ? " · marketing" : ""}</SelectItem>)}</SelectContent></Select>
+            {lookups.whatsapp.templates.length === 0 && lookups.whatsapp.available && <p className="text-[11px] text-neutral-500">No approved templates yet. Create one under WhatsApp, then Templates, and wait for Meta to approve it.</p>}
+          </div>
+          {template && template.variables.map((variable) => <div key={variable.index} className="space-y-1"><Label htmlFor={`cfg-v${variable.index}`} className="text-xs">{variable.label}</Label>
+            {variable.source === "NONE"
+              ? <Input id={`cfg-v${variable.index}`} value={values[String(variable.index)] ?? ""} maxLength={200} placeholder={variable.example} onChange={(e) => set({ values: { ...values, [String(variable.index)]: e.target.value } })} className="h-9 rounded-xl text-sm" />
+              : <p className="rounded-lg bg-[#F5F8FF] px-2.5 py-2 text-[11px] text-neutral-600">Filled in automatically ({variable.source === "FIRST_NAME" ? "the lead's first name" : "your company name"}).</p>}
+          </div>)}
+          {template && template.variables.some((variable) => variable.source === "NONE") && <p className="text-[11px] text-neutral-500">You can use {JOURNEY_TOKENS.map((token) => token.token).join(", ")} in the text. They are filled in for each lead.</p>}
+          {preview && <div className="rounded-xl bg-[#DDE6FF] p-2.5 text-xs"><p className="whitespace-pre-wrap">{preview}</p></div>}
+          <p className="text-[11px] leading-relaxed text-neutral-500">Sent only during your opening hours. It is skipped for people who opted out, are not on WhatsApp, or have not agreed to offers (for marketing templates). If a person replies or calls, this journey is put on hold for that lead.</p>
+        </div>
+      })()}
+      {def.type === "action.call_task" && <div className="space-y-3">
+        <div className="space-y-2"><Label htmlFor="cfg-task-note">What should they do?</Label><Textarea id="cfg-task-note" value={String(config.note ?? "")} maxLength={300} onChange={(e) => set({ note: e.target.value })} placeholder="e.g. Call to understand what they need and offer a demo" className="min-h-20 rounded-xl text-sm" /></div>
+        <div className="space-y-2"><Label htmlFor="cfg-task-due">Due within (opening hours)</Label><div className="flex items-center gap-2"><Input id="cfg-task-due" type="number" min={1} max={720} value={typeof config.dueInHours === "number" ? config.dueInHours : 4} onChange={(e) => set({ dueInHours: Math.min(720, Math.max(1, Math.floor(Number(e.target.value)) || 1)) })} className="h-9 w-24 rounded-xl text-sm" /><span className="text-xs text-neutral-500">hours</span></div></div>
+        <p className="text-[11px] leading-relaxed text-neutral-500">The lead&apos;s owner is notified, the lead&apos;s next follow-up is set to the due time, and it shows on their Today list. The journey carries on at once, so add a Wait after it for the time they need.</p>
+      </div>}
       {def.type === "action.follow_up" && <div className="space-y-2"><Label htmlFor="cfg-note">Note for the owner <span className="font-normal text-neutral-500">(optional)</span></Label><Textarea id="cfg-note" value={String(config.note ?? "")} maxLength={500} onChange={(e) => set({ note: e.target.value })} placeholder="e.g. No reply after 4 emails" className="min-h-20 rounded-xl text-sm" /><p className="text-[11px] text-neutral-500">The owner is notified and decides which telecaller to assign. The lead stage never changes.</p></div>}
       {isWait && <div className="space-y-2"><Label htmlFor="cfg-amount">{def.type === "rule.wait" ? "Wait for" : "Wait up to"}</Label><div className="flex gap-2"><Input id="cfg-amount" type="number" min={1} max={MAX_WAIT_MINUTES} value={duration.amount ?? ""} onChange={(e) => set({ amount: Math.max(0, Math.floor(Number(e.target.value)) || 0) })} className="h-9 w-24 rounded-xl text-sm" /><Select value={duration.unit ?? "days"} onValueChange={(unit) => set({ unit })}><SelectTrigger className="h-9 flex-1 rounded-xl text-sm" aria-label="Unit"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="minutes">Minutes</SelectItem><SelectItem value="hours">Hours</SelectItem><SelectItem value="days">Days</SelectItem></SelectContent></Select></div>{tooLong && <p role="alert" className="text-xs text-red-600">Waits can be at most 90 days.</p>}{def.type === "rule.wait_click" && <p className="text-[11px] text-neutral-500">If the lead clicks the main link of the email before this time, the Clicked branch runs immediately. Otherwise the No click branch runs when time is up.</p>}</div>}
       {def.type === "trigger.form" && <div className="space-y-2"><Label>Which form</Label>
@@ -52,7 +80,7 @@ export function NodeConfigPanel({ node, senders, onChange, onDelete, onEditEmail
         <div className="space-y-2"><Label>Pipeline</Label><Select value={typeof config.pipelineId === "string" ? config.pipelineId : "any"} onValueChange={(value) => set({ pipelineId: value === "any" ? undefined : value })}><SelectTrigger className="h-9 w-full rounded-xl text-sm" aria-label="Pipeline"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="any">Any pipeline</SelectItem>{lookups.pipelines.map((pipeline) => <SelectItem key={pipeline.id} value={pipeline.id}>{pipeline.name}</SelectItem>)}</SelectContent></Select></div></div>}
       {def.type === "trigger.stage" && <div className="space-y-2"><Label>When a lead enters</Label><Select value={typeof config.stageId === "string" ? config.stageId : ""} onValueChange={(stageId) => set({ stageId })}><SelectTrigger className="h-9 w-full rounded-xl text-sm" aria-label="Stage"><SelectValue placeholder="Choose a stage" /></SelectTrigger><SelectContent>{lookups.stages.map((stage) => <SelectItem key={stage.id} value={stage.id}>{stage.pipelineName} · {stage.name}</SelectItem>)}</SelectContent></Select><p className="text-[11px] text-neutral-500">Leads that move into this stage from now on will enter the journey.</p></div>}
       {def.type === "rule.condition" && <ConditionEditor config={config} onChange={(next) => onChange(node.id, next)} />}
-      {!["action.email", "action.follow_up", "rule.wait", "rule.wait_click", "trigger.form", "trigger.new_lead", "trigger.stage", "rule.condition"].includes(def.type) && <p className="text-xs text-neutral-500">This step has no settings.</p>}
+      {!["action.email", "action.whatsapp", "action.call_task", "action.follow_up", "rule.wait", "rule.wait_click", "trigger.form", "trigger.new_lead", "trigger.stage", "rule.condition"].includes(def.type) && <p className="text-xs text-neutral-500">This step has no settings.</p>}
     </div>
     {node.data.issues.length > 0 && <ul className="mt-5 space-y-1 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">{node.data.issues.map((issue) => <li key={issue}>• {issue}</li>)}</ul>}
     <Button type="button" variant="outline" onClick={() => onDelete(node.id)} className="mt-6 w-full rounded-xl text-xs text-red-600 hover:text-red-700"><Trash2 className="mr-1.5 size-3.5" />Delete step</Button>

@@ -14,3 +14,6 @@ test-results
 # Private keys must never be committed
 *.pem
 .data/
+
+# product-tour video: raw recordings and frames
+/demo-video/out/

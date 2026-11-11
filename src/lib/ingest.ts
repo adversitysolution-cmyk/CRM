@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db"
 import { normalizePayload, type NormalizedLead } from "@/lib/normalize"
 import { getEntryStageForPipeline } from "@/lib/stage"
 import { fireJourneyTriggers } from "@/lib/journeys/triggers"
+import { assignUnowned } from "@/lib/lead-assignment"
 
 export type IngestSource = Pick<LeadSource, "id" | "organizationId" | "type" | "name" | "pipelineId" | "defaultAssigneeId">
 
@@ -121,6 +122,10 @@ export async function ingestNormalizedLeads({
       throw err
     }
   }
+
+  // Every new lead gets an owner at once, unless its source already named one. A failure here never affects ingestion:
+  // the ownership job picks up anything missed within a minute.
+  if (ids.length) await assignUnowned(organizationId, ids).catch((error) => console.error("auto_assign_failed", error))
 
   // Leads that just arrived may start a journey; a failure here never affects ingestion.
   if (ids.length) {

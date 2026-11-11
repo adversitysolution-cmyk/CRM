@@ -71,7 +71,7 @@ export async function getLeadCallDetail(
       possibleDuplicateOf: { select: { id: true, name: true, receivedAt: true } },
       pipelineStage: {
         select: {
-          id: true, name: true, color: true,
+          id: true, name: true, color: true, isWonStage: true, isLostStage: true,
           allowWhatsApp: true, allowEmail: true, allowMeeting: true, allowQuotation: true, allowPayment: true, allowWebhook: true,
         },
       },
@@ -98,6 +98,28 @@ export async function getLeadCallDetail(
       stageChanges: {
         orderBy: { createdAt: "desc" },
         include: { changedBy: { select: { id: true, name: true } } },
+      },
+      journeyEnrollments: {
+        where: { status: { in: ["ACTIVE", "WAITING", "ON_HOLD"] } },
+        orderBy: { enrolledAt: "desc" },
+        take: 10,
+        select: { id: true, status: true, heldAt: true, heldReason: true, enrolledAt: true, nextRunAt: true, currentNodeId: true, journeyId: true, journey: { select: { name: true, isPlan: true, planPurpose: true } }, version: { select: { graph: true } } },
+      },
+      trackedLinks: {
+        orderBy: { createdAt: "desc" },
+        take: 20,
+        select: { id: true, kind: true, createdAt: true, clickCount: true, lastClickedAt: true, product: { select: { name: true } }, file: { select: { title: true } } },
+      },
+      events: {
+        orderBy: { createdAt: "desc" },
+        take: 60,
+        select: { id: true, createdAt: true, type: true, summary: true, actor: { select: { name: true } } },
+      },
+      whatsappMessages: {
+        where: { OR: [{ direction: "INBOUND" }, { sentById: null }] },
+        orderBy: { createdAt: "desc" },
+        take: 40,
+        select: { id: true, createdAt: true, direction: true, kind: true, body: true, templateName: true },
       },
       quotations: {
         orderBy: { createdAt: "desc" },
@@ -325,6 +347,7 @@ export async function getWorkerStageQueue(
       where: {
         organizationId,
         assignedToId: userId,
+        dormantAt: null,
         OR: [
           {
             pipelineStage: {
@@ -394,7 +417,7 @@ export async function getWorkerStageQueue(
   return { leads, stages }
 }
 
-/** Overdue-or-due-now follow-up count for a telecaller's sidebar badge. Cheap single count query. */
+/** What needs a worker's attention now: follow-ups that are due, plus customers who wrote and are waiting for a reply. Cheap single count query. */
 export async function getDueFollowUpCount(
   organizationId: string,
   telecallerId: string,
@@ -403,7 +426,8 @@ export async function getDueFollowUpCount(
     where: {
       organizationId,
       assignedToId: telecallerId,
-      nextFollowUpAt: { lte: new Date() },
+      dormantAt: null,
+      OR: [{ nextFollowUpAt: { lte: new Date() } }, { awaitingReplySince: { not: null } }],
     },
   })
 }

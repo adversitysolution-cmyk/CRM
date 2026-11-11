@@ -1,4 +1,4 @@
-import { PhoneCall, MessageCircle, Mail, Clock, StickyNote, ArrowRightLeft, Video, Wallet } from "lucide-react"
+import { PhoneCall, MessageCircle, Mail, Clock, StickyNote, ArrowRightLeft, Video, Wallet, UserCheck, MoonStar, AlertTriangle, CheckCircle2, UserX, MessagesSquare, Eye, PauseCircle, CalendarClock } from "lucide-react"
 import { StageBadge } from "@/components/calls/stage-badge"
 import { OUTCOME_LABEL } from "@/lib/lead-stage"
 import { formatINR } from "@/lib/currency"
@@ -65,7 +65,47 @@ type PaymentEntry = {
   by: string
 }
 
-type ActivityEntry = CallEntry | MessageEntry | NoteEntry | StageChangeEntry | MeetingEntry | PaymentEntry
+type EventEntry = {
+  kind: "event"
+  id: string
+  createdAt: Date
+  type: string
+  summary: string
+  by: string | null
+}
+
+type WhatsAppEntry = {
+  kind: "whatsapp"
+  id: string
+  createdAt: Date
+  inbound: boolean
+  text: string
+}
+
+type ActivityEntry = CallEntry | MessageEntry | NoteEntry | StageChangeEntry | MeetingEntry | PaymentEntry | EventEntry | WhatsAppEntry
+
+const EVENT_ICON: Record<string, typeof UserCheck> = {
+  ASSIGNED: UserCheck,
+  REASSIGNED: UserCheck,
+  UNOWNED: UserX,
+  AFTER_HOURS_REPLY: MoonStar,
+  REPLY_OVERDUE: AlertTriangle,
+  REPLIED: CheckCircle2,
+  LINK_VIEWED: Eye,
+  AUTOMATION_HELD: PauseCircle,
+  AUTOMATION_RESUMED: CheckCircle2,
+  AUTOMATION_STOPPED: PauseCircle,
+  CALL_TASK: PhoneCall,
+  PLAN_STARTED: CalendarClock,
+  PLAN_ADJUSTED: CalendarClock,
+  BARRIER_SET: StickyNote,
+}
+const EVENT_TONE: Record<string, string> = {
+  REPLY_OVERDUE: "border-red-100 bg-red-50/60 text-red-600",
+  UNOWNED: "border-red-100 bg-red-50/60 text-red-600",
+  REPLIED: "border-emerald-100 bg-emerald-50/50 text-emerald-600",
+  LINK_VIEWED: "border-sky-100 bg-sky-50/60 text-sky-600",
+}
 
 export function ActivityTimeline({
   callLogs,
@@ -74,9 +114,14 @@ export function ActivityTimeline({
   stageChanges = [],
   meetings = [],
   payments = [],
+  events = [],
+  whatsapp = [],
   meetingHostId,
   timezone = "UTC",
 }: {
+  events?: { id: string; createdAt: Date; type: string; summary: string; actor: { name: string } | null }[]
+  /** What the customer wrote on WhatsApp, and messages the system sent by itself. Messages a person typed are already in `messages`. */
+  whatsapp?: { id: string; createdAt: Date; direction: "INBOUND" | "OUTBOUND"; kind: string; body: string | null; templateName: string | null }[]
   meetingHostId?: string
   /** The workspace's time zone, so every time on the lead page matches the clock the team works by. */
   timezone?: string
@@ -208,6 +253,14 @@ export function ActivityTimeline({
         by: p.recordedBy.name,
       })
     ),
+    ...events.map((e): EventEntry => ({ kind: "event", id: e.id, createdAt: e.createdAt, type: e.type, summary: e.summary, by: e.actor?.name ?? null })),
+    ...whatsapp.map((m): WhatsAppEntry => ({
+      kind: "whatsapp",
+      id: m.id,
+      createdAt: m.createdAt,
+      inbound: m.direction === "INBOUND",
+      text: m.body?.trim() || (m.templateName ? `Template “${m.templateName}”` : m.kind === "TEXT" ? "(empty message)" : `(${m.kind.toLowerCase()})`),
+    })),
   ].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
 
   if (entries.length === 0) {
@@ -234,6 +287,38 @@ export function ActivityTimeline({
                 {entry.nextFollowUpAt && ` · follow up ${formatDayShort(entry.nextFollowUpAt, timezone)}`}
               </p>
               {entry.notes && <p className="mt-2 text-xs text-neutral-700 leading-relaxed">{entry.notes}</p>}
+            </div>
+          )
+        }
+
+        if (entry.kind === "event") {
+          const Icon = EVENT_ICON[entry.type] ?? Clock
+          const tone = EVENT_TONE[entry.type] ?? "border-[#E5EBFA] bg-white text-neutral-500"
+          return (
+            <div key={`event-${entry.id}`} className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 ${tone.split(" ").slice(0, 2).join(" ")}`}>
+              <Icon className={`mt-0.5 size-3.5 shrink-0 ${tone.split(" ")[2] ?? "text-neutral-500"}`} />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-neutral-800">{entry.summary}</p>
+                <p className="mt-0.5 text-[11px] text-neutral-500 font-mono">
+                  {formatStamp(entry.createdAt, timezone)}
+                  {entry.by ? ` · ${entry.by}` : " · automatic"}
+                </p>
+              </div>
+            </div>
+          )
+        }
+
+        if (entry.kind === "whatsapp") {
+          return (
+            <div key={`wa-${entry.id}`} className={`rounded-xl border p-3.5 ${entry.inbound ? "border-emerald-200 bg-emerald-50/60" : "border-[#E5EBFA] bg-white"}`}>
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                  {entry.inbound ? <MessagesSquare className="size-3.5 text-emerald-600" /> : <MessageCircle className="size-3.5 text-emerald-600" />}
+                  {entry.inbound ? "Customer wrote on WhatsApp" : "Automatic WhatsApp message"}
+                </span>
+                <span className="text-[11px] text-neutral-500 font-mono">{formatStamp(entry.createdAt, timezone)}</span>
+              </div>
+              <p className="mt-2 text-xs text-neutral-700 leading-relaxed whitespace-pre-wrap">{entry.text}</p>
             </div>
           )
         }

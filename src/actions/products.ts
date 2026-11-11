@@ -11,6 +11,7 @@ import { addProductField } from "@/lib/product-fields"
 import { listProductFields } from "@/lib/queries/products"
 import { ImageError } from "@/lib/storage/image"
 import { deleteStoredFile, saveImage } from "@/lib/stored-files"
+import { maybeCreatePriceDropAlert } from "@/lib/stock-alerts"
 import type { ActionResult } from "@/actions/auth"
 
 async function requireManager() {
@@ -75,6 +76,9 @@ export async function saveProduct(input: unknown): Promise<ActionResult<{ id: st
   const url = cleanProductUrl(data.productUrl)
   if (!url.ok) return { ok: false, message: "The product page link must start with http:// or https://" }
 
+  const warranty = parseWholeNumber(data.warrantyMonths, 120)
+  if (warranty === null) return { ok: false, message: "Enter the warranty as a whole number of months, up to 120" }
+
   const type = data.typeId ? await prisma.productType.findFirst({ where: { id: data.typeId, organizationId: organization.id }, select: { id: true } }) : null
   if (data.typeId && !type) return { ok: false, message: "That product type was not found" }
   const fields = (await listProductFields(organization.id)).filter((field) => field.productTypeId === (type?.id ?? "__none__"))
@@ -86,7 +90,7 @@ export async function saveProduct(input: unknown): Promise<ActionResult<{ id: st
   const lowStockAt = parseWholeNumber(data.lowStockAt, 100_000)
   if (lowStockAt === null) return { ok: false, message: "The low stock warning must be a whole number" }
 
-  const existing = data.id ? await prisma.product.findFirst({ where: { id: data.id, organizationId: organization.id, deletedAt: null }, select: { id: true, variants: { where: { archivedAt: null }, select: { id: true, label: true, stockOnHand: true } } } }) : null
+  const existing = data.id ? await prisma.product.findFirst({ where: { id: data.id, organizationId: organization.id, deletedAt: null }, select: { id: true, variants: { where: { archivedAt: null }, select: { id: true, label: true, stockOnHand: true, price: true } } } }) : null
   if (data.id && !existing) return { ok: false, message: "Product not found" }
 
   // A version that still has stock cannot just disappear, or those items would vanish from the count.
@@ -96,7 +100,7 @@ export async function saveProduct(input: unknown): Promise<ActionResult<{ id: st
     if (stuck) return { ok: false, message: `${stuck.label || "A version"} still has ${stuck.stockOnHand} in stock. Take them out (Sold or Damaged) before removing it` }
   }
 
-  const productData = { lowStockAt, name: data.name, typeId: type?.id ?? null, description: data.description || null, productUrl: url.url, specValues: specs.values as Prisma.InputJsonObject }
+  const productData = { lowStockAt, name: data.name, typeId: type?.id ?? null, description: data.description || null, productUrl: url.url, warrantyMonths: warranty || null, specValues: specs.values as Prisma.InputJsonObject }
   const id = await prisma.$transaction(async (tx) => {
     const product = existing
       ? await tx.product.update({ where: { id: existing.id }, data: productData, select: { id: true } })
@@ -115,6 +119,18 @@ export async function saveProduct(input: unknown): Promise<ActionResult<{ id: st
     }
     return product.id
   })
+  // A version that got cheaper may be worth telling the people who asked about it. A problem here never undoes the save.
+  if (existing) {
+    for (const variant of variants.variants) {
+      const before = variant.id ? existing.variants.find((row) => row.id === variant.id) : undefined
+      if (!before || before.price === null || variant.price === null || variant.price >= Number(before.price)) continue
+      try {
+        await maybeCreatePriceDropAlert({ organizationId: organization.id, variantId: before.id, oldPrice: Number(before.price), newPrice: variant.price, userId: context.user.id, timeZone: organization.timezone })
+      } catch (error) {
+        console.error(JSON.stringify({ event: "price_drop_alert_failed", variantId: before.id, error: error instanceof Error ? error.message : "unknown" }))
+      }
+    }
+  }
   revalidatePath("/dashboard/products")
   return { ok: true, data: { id } }
 }

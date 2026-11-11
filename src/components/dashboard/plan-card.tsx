@@ -1,7 +1,6 @@
 import Link from "next/link"
 import { ArrowRight, CalendarClock, CheckCircle2, CircleAlert, ShieldCheck } from "lucide-react"
-import type { Plan, SubscriptionStatus } from "@prisma/client"
-import { PLAN_LABEL } from "@/lib/plan"
+import type { SubscriptionStatus } from "@prisma/client"
 import { formatINR } from "@/lib/currency"
 import type { AttentionItem } from "@/lib/queries/attention"
 
@@ -22,7 +21,7 @@ function periodLabel(startedAt: Date | null, endsAt: Date | null) {
 }
 
 /** The plan summary and countdown owners see first. Colour warns as renewal nears. */
-export function PlanCard({ plan, status, startedAt, endsAt, amount }: { plan: Plan; status: SubscriptionStatus; startedAt: Date | null; endsAt: Date | null; amount: number | null }) {
+export function PlanCard({ planName, status, startedAt, endsAt, amount }: { planName: string; status: SubscriptionStatus; startedAt: Date | null; endsAt: Date | null; amount: number | null }) {
   const left = daysLeft(endsAt)
   const total = startedAt && endsAt ? Math.max(1, Math.round((endsAt.getTime() - startedAt.getTime()) / DAY)) : null
   const used = total !== null && left !== null ? Math.min(100, Math.max(0, ((total - left) / total) * 100)) : 0
@@ -37,7 +36,7 @@ export function PlanCard({ plan, status, startedAt, endsAt, amount }: { plan: Pl
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Your plan</p>
-          <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-foreground">{PLAN_LABEL[plan]} plan</h2>
+          <h2 className="mt-1 text-2xl font-extrabold tracking-tight text-foreground">{planName} plan</h2>
         </div>
         <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${badgeStyle}`}>
           {tone === "ok" ? <CheckCircle2 className="size-3.5" /> : <CircleAlert className="size-3.5" />}
