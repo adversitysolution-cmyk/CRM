@@ -66,6 +66,11 @@ describe("production CRM lifecycle", () => {
       where: { id: qualifiedStageId },
       data: { name: "Qualified", handlerType: "TEAM", handlerTeamId: team.id, requiresQualification: true },
     })
+    // Members may only move leads to stages their team handles, so the Lost stage belongs to the team too.
+    await prisma.pipelineStage.update({
+      where: { id: lostStageId },
+      data: { handlerType: "TEAM", handlerTeamId: team.id },
+    })
 
     const source = await prisma.leadSource.create({
       data: { organizationId: orgA.id, type: "WEBHOOK", name: "Website", token: `${marker}-token`, pipelineId: seeded.pipeline.id },
