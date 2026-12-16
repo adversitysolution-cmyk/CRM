@@ -1,0 +1,88 @@
+import Link from "next/link"
+import type { Metadata } from "next"
+import { notFound, redirect } from "next/navigation"
+import { ChevronLeft } from "lucide-react"
+import { requireOrg } from "@/lib/auth"
+import { prisma } from "@/lib/db"
+import { formatINR } from "@/lib/currency"
+import { maskPhone } from "@/lib/mask"
+import { formatDateInZone } from "@/lib/timezone"
+import { CampaignForm, CampaignStatusControls } from "@/components/scratch-cards/campaign-form"
+
+export const metadata: Metadata = { title: "Scratch-card campaign" }
+export const dynamic = "force-dynamic"
+
+export default async function ScratchCampaignPage({ params }: { params: Promise<{ id: string }> }) {
+  const { organization, membership } = await requireOrg()
+  if (membership.role !== "OWNER" && membership.role !== "ADMIN") redirect("/dashboard")
+  const { id } = await params
+  const campaign = await prisma.scratchCardCampaign.findFirst({ where: { id, organizationId: organization.id } })
+  if (!campaign) notFound()
+  const cards = await prisma.scratchCard.findMany({
+    where: { campaignId: campaign.id },
+    orderBy: { createdAt: "desc" },
+    take: 200,
+    include: { lead: { select: { id: true, name: true, phone: true } } },
+  })
+  const tz = organization.timezone
+  const tzDay = (date: Date | null) => (date ? formatDateInZone(date, tz) : null)
+
+  return (
+    <div className="max-w-4xl space-y-8 pb-10">
+      <div>
+        <Link href="/dashboard/scratch-cards" className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-600 hover:underline"><ChevronLeft className="size-4" /> Scratch cards</Link>
+        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-foreground">{campaign.name}</h1>
+        <div className="mt-3"><CampaignStatusControls campaignId={campaign.id} status={campaign.status} /></div>
+      </div>
+
+      <CampaignForm
+        initial={{
+          id: campaign.id,
+          name: campaign.name,
+          headline: campaign.headline,
+          prize: campaign.prize,
+          terms: campaign.terms,
+          discountType: campaign.discountType,
+          discountValue: String(Number(campaign.discountValue)),
+          startsOn: campaign.startsAt ? (tzDay(campaign.startsAt) ?? "") : "",
+          endsOn: campaign.endsAt ? (tzDay(campaign.endsAt) ?? "") : "",
+          status: campaign.status === "ARCHIVED" ? "PAUSED" : campaign.status,
+        }}
+      />
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-bold text-foreground">Cards given (latest 200)</h2>
+        {cards.length === 0 ? (
+          <p className="text-xs text-neutral-500">No cards yet. A card is given when a new customer registers with a phone number while this campaign is active.</p>
+        ) : (
+          <div className="overflow-x-auto rounded-2xl border border-[#DCE3F5] bg-white">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[#E5EBFA] text-[11px] uppercase tracking-wide text-neutral-500">
+                <tr>
+                  <th className="px-4 py-2.5 font-semibold">Customer</th>
+                  <th className="px-4 py-2.5 font-semibold">Code</th>
+                  <th className="px-4 py-2.5 font-semibold">Given</th>
+                  <th className="px-4 py-2.5 font-semibold">Status</th>
+                  <th className="px-4 py-2.5 font-semibold">Used</th>
+                  <th className="px-4 py-2.5 font-semibold">Discount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cards.map((card) => (
+                  <tr key={card.id} className="border-b border-[#F0F3FB] last:border-0">
+                    <td className="px-4 py-2.5"><span className="font-semibold text-foreground">{card.lead?.name ?? "Customer"}</span><span className="block text-[11px] text-neutral-500">{card.lead?.phone ? maskPhone(card.lead.phone) : maskPhone(card.phoneKey)}</span></td>
+                    <td className="px-4 py-2.5 font-mono font-semibold tracking-wider">{card.code}</td>
+                    <td className="px-4 py-2.5 text-neutral-600">{formatDateInZone(card.createdAt, tz)}</td>
+                    <td className="px-4 py-2.5">{card.status === "REDEEMED" ? "Used" : card.status === "VOID" ? "Cancelled" : "Not used"}</td>
+                    <td className="px-4 py-2.5 text-neutral-600">{card.redeemedAt ? formatDateInZone(card.redeemedAt, tz) : "—"}</td>
+                    <td className="px-4 py-2.5">{card.discountAmount ? formatINR(Number(card.discountAmount), { maximumFractionDigits: 0 }) : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}

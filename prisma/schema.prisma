@@ -397,6 +397,8 @@ model Organization {
   offers                 Offer[]
   offerCodes             OfferCode[]
   offerRedemptions       OfferRedemption[]
+  scratchCardCampaigns   ScratchCardCampaign[]
+  scratchCards           ScratchCard[]
   qrChannels             QrChannel[]
   productEnquiries       ProductEnquiry[]
   /// What this company calls the things it sells (Products, Courses, Properties), shown in the menu and pages.
@@ -676,6 +678,7 @@ model Lead {
   sales                  ProductSale[]
   offerCodes             OfferCode[]
   offerRedemptions       OfferRedemption[]
+  scratchCards           ScratchCard[]
 
   @@unique([organizationId, dedupeKey])
   @@index([organizationId, receivedAt(sort: Desc), id(sort: Desc)])
@@ -2232,6 +2235,80 @@ model OfferRedemption {
 
   @@index([offerId, createdAt(sort: Desc)])
   @@index([offerId, leadId])
+}
+
+enum ScratchCampaignStatus {
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum ScratchDiscountType {
+  PERCENT
+  AMOUNT
+}
+
+enum ScratchCardStatus {
+  ISSUED
+  REDEEMED
+  VOID
+}
+
+/// A scratch-card campaign, maintained by the owner or an admin. Every customer who registers with a phone number while the
+/// campaign is active gets one card. The card's content (headline, prize, terms) is edited here as well.
+model ScratchCardCampaign {
+  id             String               @id @default(cuid())
+  organizationId String
+  organization   Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  /// Shown on the card before it is scratched, e.g. "Scratch to win".
+  headline       String
+  /// What is inside, in words, e.g. "10% off your purchase".
+  prize          String
+  terms          String               @default("")
+  discountType   ScratchDiscountType
+  /// PERCENT: 1 to 100. AMOUNT: rupees off the sale.
+  discountValue  Decimal              @db.Decimal(12, 2)
+  startsAt       DateTime?
+  endsAt         DateTime?
+  status         ScratchCampaignStatus @default(ACTIVE)
+  createdById    String
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  cards          ScratchCard[]
+
+  @@index([organizationId, status])
+}
+
+/// One scratch card for one person in one campaign. It belongs to a phone number, so it cannot be handed to someone else:
+/// it only counts at the counter when the customer being billed has that same phone number.
+model ScratchCard {
+  id             String              @id @default(cuid())
+  organizationId String
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  campaignId     String
+  campaign       ScratchCardCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  /// What the customer types or shows at the counter, e.g. K7QM-4TX9. Unique within the company.
+  code           String
+  /// The last ten digits of the phone number they registered with. Identifies the person without storing a second copy of the number.
+  phoneKey       String
+  /// The customer record the card was issued to. Null if that record is later deleted.
+  leadId         String?
+  lead           Lead?               @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  status         ScratchCardStatus   @default(ISSUED)
+  createdAt      DateTime            @default(now())
+  revealedAt     DateTime?
+  redeemedAt     DateTime?
+  redeemedById   String?
+  /// The sale the card was used on.
+  saleId         String?
+  /// The rupees taken off that sale.
+  discountAmount Decimal?            @db.Decimal(12, 2)
+
+  @@unique([organizationId, code])
+  @@unique([campaignId, phoneKey])
+  @@index([organizationId, phoneKey])
+  @@index([campaignId, status])
 }
 
 enum EnquiryOutcome {
