@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { Loader2, Search } from "lucide-react"
 import { toast } from "sonner"
 import { recordSale, searchCustomers } from "@/actions/sales"
+import { previewScratchCode, type ScratchPreview } from "@/actions/scratch-cards"
 import { formatINR } from "@/lib/currency"
 import { parsePrice } from "@/lib/product"
 import { Button } from "@/components/ui/button"
@@ -52,6 +53,10 @@ export function SoldDialog({
   const [note, setNote] = React.useState("")
   const [error, setError] = React.useState<string | null>(null)
   const [pending, startTransition] = React.useTransition()
+  const [scratchInput, setScratchInput] = React.useState("")
+  const [scratchPreview, setScratchPreview] = React.useState<ScratchPreview | null>(null)
+  const [scratchError, setScratchError] = React.useState<string | null>(null)
+  const [checkingScratch, startScratchCheck] = React.useTransition()
 
   const version = versions.find((item) => item.id === versionId) ?? firstWithStock
   const count = /^\d+$/.test(quantity.trim()) ? Number(quantity.trim()) : 0
@@ -71,6 +76,9 @@ export function SoldDialog({
     setBuyerLabel("")
     setNote("")
     setError(null)
+    setScratchInput("")
+    setScratchPreview(null)
+    setScratchError(null)
     // Only when it opens: later changes to these props must not wipe what has been typed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
@@ -93,6 +101,24 @@ export function SoldDialog({
   const total = parsedPrice.ok && parsedPrice.price !== null ? parsedPrice.price * count : null
   const profit = parsedPrice.ok && parsedPrice.price !== null && version?.cost !== null && version?.cost !== undefined ? count * (parsedPrice.price - version.cost) : null
 
+  // A preview is only true for the sale it was checked against, so it is dropped when the sale changes. Submitting checks again anyway.
+  React.useEffect(() => {
+    setScratchPreview(null)
+  }, [count, price, chosen, versionId])
+
+  function checkScratch() {
+    setScratchError(null)
+    if (!chosen) return setScratchError("Choose the customer first")
+    startScratchCheck(async () => {
+      const response = await previewScratchCode({ code: scratchInput, leadId: chosen.id, saleTotal: total })
+      if (response.ok) {
+        if (response.data) setScratchPreview(response.data)
+      } else {
+        setScratchError(response.message ?? "That card could not be used")
+      }
+    })
+  }
+
   function submit(event: React.FormEvent) {
     event.preventDefault()
     setError(null)
@@ -106,6 +132,7 @@ export function SoldDialog({
         leadId: mode === "crm" ? chosen?.id : null,
         buyerLabel: mode === "other" ? buyerLabel : "",
         note,
+        scratchCode: mode === "crm" ? scratchInput.trim() : "",
       })
       if (!result.ok) {
         setError(result.message ?? "Could not record the sale")
@@ -152,7 +179,14 @@ export function SoldDialog({
 
           {total !== null && count > 0 && (
             <p className="rounded-xl bg-[#F5F8FF] px-3 py-2 text-xs font-semibold text-[#243053]">
-              Total {formatINR(total, { maximumFractionDigits: 0 })}
+              {scratchPreview && scratchPreview.newTotal !== null ? (
+                <>
+                  <span className="line-through opacity-60">{formatINR(total, { maximumFractionDigits: 0 })}</span> {formatINR(scratchPreview.newTotal, { maximumFractionDigits: 0 })}
+                  <span className="text-emerald-700"> · {scratchPreview.campaignName} applied</span>
+                </>
+              ) : (
+                <>Total {formatINR(total, { maximumFractionDigits: 0 })}</>
+              )}
               {profit !== null && <span className={profit >= 0 ? "text-emerald-700" : "text-red-700"}> · Profit {formatINR(profit, { maximumFractionDigits: 0 })}</span>}
             </p>
           )}
@@ -193,6 +227,21 @@ export function SoldDialog({
             </label>
             {mode === "other" && <Input value={buyerLabel} onChange={(e) => setBuyerLabel(e.target.value)} maxLength={80} placeholder="Name or note (optional), for example: ABC Traders, bulk order" aria-label="Who bought it" className={inputClass} />}
           </fieldset>
+
+          {mode === "crm" && chosen && (
+            <div className="space-y-1.5">
+              <Label htmlFor="sale-scratch" className="text-xs font-semibold text-neutral-700">Scratch card or coupon code (optional)</Label>
+              <div className="flex gap-2">
+                <Input id="sale-scratch" value={scratchInput} onChange={(e) => { setScratchInput(e.target.value); setScratchError(null) }} placeholder="For example: K7QM-4TX9" maxLength={40} autoCapitalize="characters" className={`${inputClass} font-mono tracking-wider`} />
+                <Button type="button" variant="outline" onClick={checkScratch} disabled={checkingScratch || scratchInput.trim() === ""} className="h-10 rounded-xl border-[#C7D1EE] bg-white px-4 text-xs font-semibold hover:bg-[#ECF1FF]">
+                  {checkingScratch ? <Loader2 className="size-4 animate-spin" /> : "Apply"}
+                </Button>
+              </div>
+              {scratchError && <p className="text-[11px] text-red-600">{scratchError}</p>}
+              {scratchPreview && <p className="text-[11px] text-emerald-700">{scratchPreview.prize}. Takes off {formatINR(scratchPreview.discount, { maximumFractionDigits: 0 })}.</p>}
+              <p className="text-[11px] text-neutral-500">Only works for {chosen.name}. Cards cannot be used by anyone else.</p>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="sale-note" className="text-xs font-semibold text-neutral-700">Note (optional)</Label>

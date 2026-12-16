@@ -51,6 +51,7 @@ export function PublicLeadForm({
   const [pending, setPending] = React.useState(false);
   const [complete, setComplete] = React.useState(false);
   const [interested, setInterested] = React.useState<FinderResult | null>(null);
+  const [scratchUrl, setScratchUrl] = React.useState<string | null>(null);
   const [website, setWebsite] = React.useState("");
   const [typedStaffId, setTypedStaffId] = React.useState("");
   const [turnstileToken, setTurnstileToken] = React.useState("");
@@ -88,9 +89,11 @@ export function PublicLeadForm({
         field?: string;
         message?: string;
         interested?: FinderResult;
+        scratchCard?: { url: string } | null;
       };
       if (result.ok) {
         setInterested(result.interested ?? null);
+        setScratchUrl(result.scratchCard?.url ?? null);
         setComplete(true);
         return;
       }
@@ -154,6 +157,15 @@ export function PublicLeadForm({
                     {kind === "LEAD_CAPTURE" ? "Your response has been recorded" : "Check your inbox"}
                   </h2>
                   <p className="mt-2 max-w-prose text-sm leading-6 opacity-80">{definition.successMessage}</p>
+                  {scratchUrl && (
+                    <a
+                      href={scratchUrl}
+                      className="mt-4 inline-flex items-center rounded-xl px-4 py-2 text-sm font-semibold text-white"
+                      style={{ backgroundColor: definition.theme.accent }}
+                    >
+                      Scratch to reveal your reward
+                    </a>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
