@@ -32,8 +32,9 @@ describe("discountFor", () => {
 
 describe("checkScratchCard", () => {
   const now = new Date("2026-12-16T10:00:00Z")
-  const active = { status: "ACTIVE" as const, startsAt: null, endsAt: null }
-  const check = (card: { status: "ISSUED" | "REDEEMED" | "VOID"; redeemedAt: Date | null }, campaign = active) =>
+  type Campaign = { status: "ACTIVE" | "PAUSED" | "ARCHIVED"; startsAt: Date | null; endsAt: Date | null }
+  const active: Campaign = { status: "ACTIVE", startsAt: null, endsAt: null }
+  const check = (card: { status: "ISSUED" | "REDEEMED" | "VOID"; redeemedAt: Date | null }, campaign: Campaign = active) =>
     checkScratchCard({ card, campaign, now, formatDay: fmt }).state
 
   it("is valid when issued to an active campaign", () => {
