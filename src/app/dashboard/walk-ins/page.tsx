@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db"
 import { campaignPublicBase } from "@/lib/campaign-delivery"
 import { ensureStaffCodes } from "@/lib/staff-link"
 import { AskStaffIdToggle, CopyLink } from "@/components/walk-ins/walk-in-controls"
+import { WhatsAppShareLink } from "@/components/share/whatsapp-share-link"
 
 export const metadata: Metadata = { title: "Walk-in links" }
 export const dynamic = "force-dynamic"
@@ -60,6 +61,7 @@ export default async function WalkInsPage({ searchParams }: { searchParams: Prom
                 <p className="mt-3 break-all text-center text-[10px] text-neutral-500">{row.link}</p>
                 <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                   <CopyLink link={row.link} />
+                  <WhatsAppShareLink text={`Hi, this is ${row.user.name ?? "your contact"} from ${organization.name}. Share your details here so I can help with your enquiry: ${row.link}`} />
                   <a href={row.qr} download={`${row.user.name ?? "staff"}-${row.staffCode}.png`} className="inline-flex h-8 items-center rounded-lg border border-[#C7D1EE] px-2.5 text-[11px] font-semibold text-foreground hover:bg-[#F5F8FF]">Download QR</a>
                 </div>
               </li>

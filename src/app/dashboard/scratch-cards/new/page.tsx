@@ -16,7 +16,7 @@ export default async function NewScratchCampaignPage() {
         <Link href="/dashboard/scratch-cards" className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-600 hover:underline"><ChevronLeft className="size-4" /> Scratch cards</Link>
         <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-foreground">New campaign</h1>
       </div>
-      <CampaignForm initial={{ name: "", headline: "Scratch to win", prize: "", terms: "", discountType: "PERCENT", discountValue: "", startsOn: "", endsOn: "", status: "ACTIVE" }} />
+      <CampaignForm initial={{ name: "", headline: "Scratch to win", prize: "", terms: "", discountType: "PERCENT", discountMin: "", discountMax: "", theme: "CLASSIC", startsOn: "", endsOn: "", status: "ACTIVE" }} />
     </div>
   )
 }

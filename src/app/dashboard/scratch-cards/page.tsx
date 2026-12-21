@@ -5,13 +5,20 @@ import { Gift, Plus } from "lucide-react"
 import { requireOrg } from "@/lib/auth"
 import { prisma } from "@/lib/db"
 import { formatINR } from "@/lib/currency"
-import { describeDiscount } from "@/lib/scratch-card"
+import { campaignRange, describeDiscount } from "@/lib/scratch-card"
 import { formatDayShort } from "@/lib/timezone"
 import { EmptyState } from "@/components/empty-state"
 import { Button } from "@/components/ui/button"
 
 export const metadata: Metadata = { title: "Scratch cards" }
 export const dynamic = "force-dynamic"
+
+function rangeText(campaign: { discountType: "PERCENT" | "AMOUNT"; discountValue: { toString(): string }; discountMin: { toString(): string } | null; discountMax: { toString(): string } | null }) {
+  const range = campaignRange({ discountValue: Number(campaign.discountValue), discountMin: campaign.discountMin === null ? null : Number(campaign.discountMin), discountMax: campaign.discountMax === null ? null : Number(campaign.discountMax) })
+  const low = describeDiscount({ discountType: campaign.discountType, discountValue: range.min })
+  const high = describeDiscount({ discountType: campaign.discountType, discountValue: range.max })
+  return range.min === range.max ? low : `${low} to ${high}`
+}
 
 export default async function ScratchCardsPage() {
   const { organization, membership } = await requireOrg()
@@ -66,7 +73,7 @@ export default async function ScratchCardsPage() {
                     <div><dt className="text-[11px] text-neutral-500">Discount given</dt><dd className="text-lg font-bold text-foreground">{formatINR(entry.given, { maximumFractionDigits: 0 })}</dd></div>
                   </dl>
                   <p className="mt-3 text-[11px] text-neutral-500">
-                    {describeDiscount({ discountType: campaign.discountType, discountValue: Number(campaign.discountValue) })}
+                    {rangeText(campaign)}
                     {campaign.endsAt ? ` · ends ${formatDayShort(campaign.endsAt, organization.timezone)}` : ""}
                   </p>
                 </Link>

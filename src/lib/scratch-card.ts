@@ -26,6 +26,26 @@ export function describeDiscount(campaign: { discountType: "PERCENT" | "AMOUNT";
   return campaign.discountType === "PERCENT" ? `${campaign.discountValue}% off` : `₹${campaign.discountValue} off`
 }
 
+/**
+ * The range a campaign draws from. A campaign with no range set uses its single value for both ends, so older campaigns keep working.
+ */
+export function campaignRange(campaign: { discountValue: number; discountMin?: number | null; discountMax?: number | null }): { min: number; max: number } {
+  const min = campaign.discountMin ?? campaign.discountValue
+  const max = campaign.discountMax ?? campaign.discountValue
+  return { min: Math.min(min, max), max: Math.max(min, max) }
+}
+
+/**
+ * A random discount within the range. Percentages are whole numbers. Rupee amounts are whole rupees too, so a card never shows
+ * paise the counter cannot explain. `random` returns a number from 0 up to, but not including, 1.
+ */
+export function drawPrize(range: { min: number; max: number }, random: () => number = Math.random): number {
+  const low = Math.ceil(range.min)
+  const high = Math.floor(range.max)
+  if (high <= low) return roundMoney(range.min)
+  return low + Math.floor(random() * (high - low + 1))
+}
+
 export type CardCheckState = "valid" | "used" | "void" | "paused" | "expired" | "not_started"
 
 /**
@@ -49,6 +69,8 @@ export function checkScratchCard(input: {
 
 const day = z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a valid date")]).default("")
 
+const amountText = z.union([z.string(), z.number()]).transform((value) => String(value).trim())
+
 export const scratchCampaignInputSchema = z
   .object({
     id: z.string().optional(),
@@ -57,18 +79,21 @@ export const scratchCampaignInputSchema = z
     prize: z.string().trim().min(1, "Say what the customer wins").max(160, "Keep it under 160 characters"),
     terms: z.string().trim().max(2000, "Keep the terms under 2000 characters").default(""),
     discountType: z.enum(["PERCENT", "AMOUNT"]),
-    discountValue: z.union([z.string(), z.number()]).transform((value) => String(value).trim()),
+    discountMin: amountText,
+    discountMax: amountText,
+    theme: z.enum(["CLASSIC", "CHRISTMAS"]).default("CLASSIC"),
     startsOn: day,
     endsOn: day,
     status: z.enum(["ACTIVE", "PAUSED", "ARCHIVED"]).default("ACTIVE"),
   })
   .superRefine((value, ctx) => {
-    const number = Number(value.discountValue)
-    if (!/^\d+(\.\d{1,2})?$/.test(value.discountValue) || !(number > 0)) {
-      ctx.addIssue({ code: "custom", path: ["discountValue"], message: "Enter the discount as a number above zero" })
-    } else if (value.discountType === "PERCENT" && number > 100) {
-      ctx.addIssue({ code: "custom", path: ["discountValue"], message: "A percentage cannot be more than 100" })
-    }
+    const low = Number(value.discountMin)
+    const high = Number(value.discountMax)
+    const valid = (text: string) => /^\d+(\.\d{1,2})?$/.test(text) && Number(text) > 0
+    if (!valid(value.discountMin)) ctx.addIssue({ code: "custom", path: ["discountMin"], message: "Enter the smallest discount as a number above zero" })
+    if (!valid(value.discountMax)) ctx.addIssue({ code: "custom", path: ["discountMax"], message: "Enter the largest discount as a number above zero" })
+    if (valid(value.discountMin) && valid(value.discountMax) && low > high) ctx.addIssue({ code: "custom", path: ["discountMax"], message: "The largest discount is smaller than the smallest" })
+    if (value.discountType === "PERCENT" && valid(value.discountMax) && high > 100) ctx.addIssue({ code: "custom", path: ["discountMax"], message: "A percentage cannot be more than 100" })
     if (value.startsOn && value.endsOn && value.endsOn < value.startsOn) ctx.addIssue({ code: "custom", path: ["endsOn"], message: "The end date is before the start date" })
   })
 export type ScratchCampaignInput = z.input<typeof scratchCampaignInputSchema>

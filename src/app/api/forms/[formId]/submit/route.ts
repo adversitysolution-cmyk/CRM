@@ -25,8 +25,6 @@ import {
 import { findStaffByRef } from "@/lib/staff-link";
 import { logLeadEvent } from "@/lib/lead-events";
 import { notify } from "@/lib/notifications";
-import { issueScratchCard } from "@/lib/scratch-cards";
-import { campaignToken } from "@/lib/campaign-delivery";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -463,26 +461,8 @@ export async function POST(
       await enroll(); // not inside a web request (for example in a test)
     }
   }
-  // A customer who registers with a phone number gets their scratch card for the active campaign, if there is one. A failure here
-  // never undoes the registration: they can still be helped at the counter.
-  let scratchCard: { url: string } | null = null;
-  if (createdLeadId) {
-    const card = await issueScratchCard({
-      organizationId: form.organizationId,
-      leadId: createdLeadId,
-      phone,
-    }).catch((error) => {
-      console.error("scratch_card_issue_failed", error);
-      return null;
-    });
-    if (card)
-      scratchCard = {
-        url: `/sc/${card.id}?token=${campaignToken("scratch-view", card.id)}`,
-      };
-  }
   revalidatePath("/dashboard/forms");
   revalidatePath("/dashboard/leads");
   revalidatePath("/dashboard/sources");
-  revalidatePath("/dashboard/scratch-cards");
-  return reply({ ok: true, scratchCard }, 201);
+  return reply({ ok: true }, 201);
 }

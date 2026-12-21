@@ -7,7 +7,7 @@ import * as React from "react"
  * half of the layer is gone, the rest clears by itself. This is a reveal, not a lock: the card only works at the counter when
  * the customer being billed has the same phone number.
  */
-export function ScratchReveal({ code, accent = "#1212C8" }: { code: string; accent?: string }) {
+export function ScratchReveal({ code, won, accent = "#1212C8" }: { code: string; won: string; accent?: string }) {
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const wrapRef = React.useRef<HTMLDivElement>(null);
   const drawing = React.useRef(false);
@@ -88,8 +88,9 @@ export function ScratchReveal({ code, accent = "#1212C8" }: { code: string; acce
     <div className="space-y-3">
       <div ref={wrapRef} className="relative h-44 w-full overflow-hidden rounded-2xl border border-[#DCE3F5] bg-white">
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-4 text-center">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7390]">Your code</p>
-          <p className="font-mono text-3xl font-bold tracking-[0.2em]" style={{ color: accent }}>{code}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7390]">You won</p>
+          <p className="text-2xl font-extrabold" style={{ color: accent }}>{won}</p>
+          <p className="mt-1 font-mono text-xl font-bold tracking-[0.2em]" style={{ color: accent }}>{code}</p>
         </div>
         <canvas
           ref={canvasRef}
