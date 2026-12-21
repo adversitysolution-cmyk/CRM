@@ -3,7 +3,7 @@ import { randomInt } from "node:crypto"
 import { Prisma } from "@prisma/client"
 import { prisma } from "@/lib/db"
 import { generateOfferCode, normalizeOfferCode } from "@/lib/offer"
-import { checkScratchCard, discountFor, phoneKey } from "@/lib/scratch-card"
+import { campaignRange, checkScratchCard, describeDiscount, discountFor, drawPrize, phoneKey } from "@/lib/scratch-card"
 import { formatDayShort } from "@/lib/timezone"
 
 /**
@@ -15,44 +15,50 @@ export async function issueScratchCard({
   organizationId,
   leadId,
   phone,
+  campaignId = null,
   now = new Date(),
 }: {
   organizationId: string
   leadId: string
   phone: string | null | undefined
+  /** The campaign the customer signed up through. Empty means the newest active campaign. */
+  campaignId?: string | null
   now?: Date
-}): Promise<{ id: string; code: string; prize: string; headline: string; alreadyHad: boolean } | null> {
+}): Promise<{ id: string; code: string; prize: string; headline: string; alreadyHad: boolean; theme: string } | null> {
   const key = phoneKey(phone)
   if (!key) return null
   const campaign = await prisma.scratchCardCampaign.findFirst({
     where: {
       organizationId,
       status: "ACTIVE",
+      ...(campaignId ? { id: campaignId } : {}),
       AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gte: now } }] }],
     },
     orderBy: { createdAt: "desc" },
-    select: { id: true, prize: true, headline: true },
+    select: { id: true, prize: true, headline: true, discountType: true, discountValue: true, discountMin: true, discountMax: true, theme: true },
   })
   if (!campaign) return null
 
-  const existing = await prisma.scratchCard.findUnique({ where: { campaignId_phoneKey: { campaignId: campaign.id, phoneKey: key } }, select: { id: true, code: true } })
-  if (existing) return { id: existing.id, code: existing.code, prize: campaign.prize, headline: campaign.headline, alreadyHad: true }
+  const existing = await prisma.scratchCard.findUnique({ where: { campaignId_phoneKey: { campaignId: campaign.id, phoneKey: key } }, select: { id: true, code: true, prizeValue: true } })
+  if (existing) return { id: existing.id, code: existing.code, prize: describeCardPrize(campaign, existing.prizeValue), headline: campaign.headline, alreadyHad: true, theme: campaign.theme }
+  // Each new card gets its own random discount within the campaign's range. A repeat registration keeps the discount it already has.
+  const prizeValue = drawPrize(campaignRange(campaignValues(campaign)))
 
   for (let attempt = 0; attempt < 6; attempt++) {
     const code = generateOfferCode((max) => randomInt(max))
     try {
       const card = await prisma.scratchCard.create({
-        data: { organizationId, campaignId: campaign.id, code, phoneKey: key, leadId },
+        data: { organizationId, campaignId: campaign.id, code, phoneKey: key, leadId, prizeValue },
         select: { id: true, code: true },
       })
-      return { id: card.id, code: card.code, prize: campaign.prize, headline: campaign.headline, alreadyHad: false }
+      return { id: card.id, code: card.code, prize: describeCardPrize(campaign, prizeValue), headline: campaign.headline, alreadyHad: false, theme: campaign.theme }
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         const target = String(error.meta?.target ?? "")
         // Two submissions from the same phone number at the same moment: the second one takes the card the first one made.
         if (target.includes("phoneKey")) {
           const raced = await prisma.scratchCard.findUnique({ where: { campaignId_phoneKey: { campaignId: campaign.id, phoneKey: key } }, select: { id: true, code: true } })
-          if (raced) return { id: raced.id, code: raced.code, prize: campaign.prize, headline: campaign.headline, alreadyHad: true }
+          if (raced) return { id: raced.id, code: raced.code, prize: describeCardPrize(campaign, null), headline: campaign.headline, alreadyHad: true, theme: campaign.theme }
         }
         // A code clash is rare: try again with a new code.
         if (target.includes("code")) continue
@@ -61,6 +67,20 @@ export async function issueScratchCard({
     }
   }
   return null
+}
+
+type CampaignValues = { discountType: "PERCENT" | "AMOUNT"; discountValue: { toString(): string } | number; discountMin: { toString(): string } | number | null; discountMax: { toString(): string } | number | null }
+
+const num = (value: { toString(): string } | number | null | undefined) => (value === null || value === undefined ? null : Number(value.toString()))
+
+function campaignValues(campaign: CampaignValues) {
+  return { discountType: campaign.discountType, discountValue: Number(campaign.discountValue), discountMin: num(campaign.discountMin), discountMax: num(campaign.discountMax) }
+}
+
+/** What a card says it is worth. Uses the card's own drawn value, or the campaign's single value for older cards. */
+function describeCardPrize(campaign: CampaignValues, prizeValue: { toString(): string } | number | null) {
+  const value = num(prizeValue) ?? Number(campaign.discountValue)
+  return `${describeDiscount({ discountType: campaign.discountType, discountValue: value })}`
 }
 
 /** Accepts a typed code in any shape and returns the stored form, or null when it cannot be a scratch-card code. */
@@ -72,6 +92,11 @@ export function parseScratchCode(input: string): string | null {
 export class ScratchCardError extends Error {}
 
 type CardWithCampaign = Prisma.ScratchCardGetPayload<{ include: { campaign: true } }>
+
+/** The discount this card gives: its own drawn value, or the campaign's single value for cards issued before ranges. */
+function cardValue(card: CardWithCampaign): number {
+  return num(card.prizeValue) ?? Number(card.campaign.discountValue)
+}
 
 /** Checks a card against a customer and a sale total, the same way at the preview and at the final sale. */
 async function assessScratchCard(
@@ -92,7 +117,7 @@ async function assessScratchCard(
   })
   if (check.state !== "valid") throw new ScratchCardError(`${check.title}. ${check.detail}`)
   if (input.saleTotal === null || input.saleTotal <= 0) throw new ScratchCardError("Enter the price first, so the discount can be worked out")
-  const { discount, newTotal } = discountFor(input.saleTotal, { discountType: card.campaign.discountType, discountValue: Number(card.campaign.discountValue) })
+  const { discount, newTotal } = discountFor(input.saleTotal, { discountType: card.campaign.discountType, discountValue: cardValue(card) })
   return { card, discount, newTotal, campaignName: card.campaign.name }
 }
 
@@ -100,7 +125,7 @@ async function assessScratchCard(
 export async function previewScratchCard(input: { organization: { id: string; timezone: string }; code: string; leadId: string; saleTotal: number | null }) {
   try {
     const { card, discount, newTotal, campaignName } = await assessScratchCard(prisma, { ...input, now: new Date() })
-    return { ok: true as const, code: card.code, campaignName, discountType: card.campaign.discountType, discountValue: Number(card.campaign.discountValue), discount, newTotal, prize: card.campaign.prize }
+    return { ok: true as const, code: card.code, campaignName, discountType: card.campaign.discountType, discountValue: cardValue(card), discount, newTotal, prize: card.campaign.prize }
   } catch (error) {
     if (error instanceof ScratchCardError) return { ok: false as const, message: error.message }
     throw error

@@ -19,7 +19,9 @@ export type CampaignDraft = {
   prize: string
   terms: string
   discountType: "PERCENT" | "AMOUNT"
-  discountValue: string
+  discountMin: string
+  discountMax: string
+  theme: "CLASSIC" | "CHRISTMAS"
   startsOn: string
   endsOn: string
   status: "ACTIVE" | "PAUSED"
@@ -78,7 +80,7 @@ export function CampaignForm({ initial }: { initial: CampaignDraft }) {
 
       <section className="space-y-4 rounded-2xl border border-[#DCE3F5] bg-white p-5">
         <h2 className="text-sm font-bold text-foreground">How much it takes off at the counter</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-1.5">
             <Label htmlFor="sc-type" className="text-xs font-semibold text-neutral-700">Discount type</Label>
             <select id="sc-type" value={draft.discountType} onChange={(e) => update({ discountType: e.target.value as CampaignDraft["discountType"] })} className={selectClass}>
@@ -87,9 +89,21 @@ export function CampaignForm({ initial }: { initial: CampaignDraft }) {
             </select>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="sc-value" className="text-xs font-semibold text-neutral-700">{draft.discountType === "PERCENT" ? "Percent (1 to 100)" : "Amount in rupees"}</Label>
-            <Input id="sc-value" value={draft.discountValue} onChange={(e) => update({ discountValue: e.target.value })} inputMode="decimal" placeholder={draft.discountType === "PERCENT" ? "10" : "500"} className={inputClass} />
+            <Label htmlFor="sc-min" className="text-xs font-semibold text-neutral-700">Smallest {draft.discountType === "PERCENT" ? "%" : "₹"}</Label>
+            <Input id="sc-min" value={draft.discountMin} onChange={(e) => update({ discountMin: e.target.value })} inputMode="decimal" placeholder={draft.discountType === "PERCENT" ? "5" : "100"} className={inputClass} />
           </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="sc-max" className="text-xs font-semibold text-neutral-700">Largest {draft.discountType === "PERCENT" ? "%" : "₹"}</Label>
+            <Input id="sc-max" value={draft.discountMax} onChange={(e) => update({ discountMax: e.target.value })} inputMode="decimal" placeholder={draft.discountType === "PERCENT" ? "30" : "500"} className={inputClass} />
+          </div>
+        </div>
+        <p className="text-[11px] text-neutral-500">Each customer&apos;s card gets a random discount between these two numbers. They see it when they scratch the card.</p>
+        <div className="space-y-1.5">
+          <Label htmlFor="sc-theme" className="text-xs font-semibold text-neutral-700">Look of the card and the sign-up page</Label>
+          <select id="sc-theme" value={draft.theme} onChange={(e) => update({ theme: e.target.value as CampaignDraft["theme"] })} className={selectClass}>
+            <option value="CLASSIC">Classic</option>
+            <option value="CHRISTMAS">Christmas</option>
+          </select>
         </div>
       </section>
 

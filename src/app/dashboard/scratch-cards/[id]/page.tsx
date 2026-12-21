@@ -7,7 +7,10 @@ import { prisma } from "@/lib/db"
 import { formatINR } from "@/lib/currency"
 import { maskPhone } from "@/lib/mask"
 import { formatDateInZone } from "@/lib/timezone"
+import QRCode from "qrcode"
 import { CampaignForm, CampaignStatusControls } from "@/components/scratch-cards/campaign-form"
+import { CopyLink } from "@/components/walk-ins/walk-in-controls"
+import { campaignPublicBase } from "@/lib/campaign-delivery"
 
 export const metadata: Metadata = { title: "Scratch-card campaign" }
 export const dynamic = "force-dynamic"
@@ -25,6 +28,8 @@ export default async function ScratchCampaignPage({ params }: { params: Promise<
     include: { lead: { select: { id: true, name: true, phone: true } } },
   })
   const tz = organization.timezone
+  const joinUrl = `${campaignPublicBase()}/scratch/${campaign.id}`;
+  const qrDataUrl = campaign.status === "ACTIVE" ? await QRCode.toDataURL(joinUrl, { width: 320, margin: 2, errorCorrectionLevel: "M" }) : null;
   const tzDay = (date: Date | null) => (date ? formatDateInZone(date, tz) : null)
 
   return (
@@ -35,6 +40,23 @@ export default async function ScratchCampaignPage({ params }: { params: Promise<
         <div className="mt-3"><CampaignStatusControls campaignId={campaign.id} status={campaign.status} /></div>
       </div>
 
+      <section className="space-y-3 rounded-2xl border border-[#DCE3F5] bg-white p-5">
+        <h2 className="text-sm font-bold text-foreground">Sign-up link and QR</h2>
+        <p className="text-xs text-neutral-600">Put this QR in the shop, or send the link to a customer. Only people who sign up here get a scratch card. Walk-in and lead forms never give one.</p>
+        {campaign.status === "ACTIVE" ? (
+          <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={qrDataUrl ?? undefined} alt="QR code for the scratch-card sign-up" width={160} height={160} className="size-40 rounded-lg border border-[#E5EBFA]" />
+            <div className="min-w-0 space-y-2">
+              <p className="break-all text-[11px] text-neutral-500">{joinUrl}</p>
+              <CopyLink link={joinUrl} />
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs text-amber-900">This campaign is not active, so its sign-up link is off. Make it active to share it.</p>
+        )}
+      </section>
+
       <CampaignForm
         initial={{
           id: campaign.id,
@@ -43,7 +65,9 @@ export default async function ScratchCampaignPage({ params }: { params: Promise<
           prize: campaign.prize,
           terms: campaign.terms,
           discountType: campaign.discountType,
-          discountValue: String(Number(campaign.discountValue)),
+          discountMin: String(Number(campaign.discountMin ?? campaign.discountValue)),
+          discountMax: String(Number(campaign.discountMax ?? campaign.discountValue)),
+          theme: campaign.theme,
           startsOn: campaign.startsAt ? (tzDay(campaign.startsAt) ?? "") : "",
           endsOn: campaign.endsAt ? (tzDay(campaign.endsAt) ?? "") : "",
           status: campaign.status === "ARCHIVED" ? "PAUSED" : campaign.status,

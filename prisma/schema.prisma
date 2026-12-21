@@ -2248,6 +2248,11 @@ enum ScratchDiscountType {
   AMOUNT
 }
 
+enum ScratchCampaignTheme {
+  CLASSIC
+  CHRISTMAS
+}
+
 enum ScratchCardStatus {
   ISSUED
   REDEEMED
@@ -2267,8 +2272,12 @@ model ScratchCardCampaign {
   prize          String
   terms          String               @default("")
   discountType   ScratchDiscountType
-  /// PERCENT: 1 to 100. AMOUNT: rupees off the sale.
+  /// PERCENT: 1 to 100. AMOUNT: rupees off the sale. Legacy single value, used only when no range is set.
   discountValue  Decimal              @db.Decimal(12, 2)
+  /// The smallest and largest discount a card can get. Each customer's card gets a random value between them.
+  discountMin    Decimal?             @db.Decimal(12, 2)
+  discountMax    Decimal?             @db.Decimal(12, 2)
+  theme          ScratchCampaignTheme @default(CLASSIC)
   startsAt       DateTime?
   endsAt         DateTime?
   status         ScratchCampaignStatus @default(ACTIVE)
@@ -2304,6 +2313,8 @@ model ScratchCard {
   saleId         String?
   /// The rupees taken off that sale.
   discountAmount Decimal?            @db.Decimal(12, 2)
+  /// The discount this card was given when it was issued: a random value within the campaign's range. Percent or rupees, per the campaign.
+  prizeValue     Decimal?            @db.Decimal(12, 2)
 
   @@unique([organizationId, code])
   @@unique([campaignId, phoneKey])

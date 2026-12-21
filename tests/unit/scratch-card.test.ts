@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { checkScratchCard, discountFor, phoneKey, scratchWindow } from "@/lib/scratch-card"
+import { campaignRange, checkScratchCard, discountFor, drawPrize, phoneKey, scratchCampaignInputSchema, scratchWindow } from "@/lib/scratch-card"
 
 const fmt = (date: Date) => date.toISOString().slice(0, 10)
 
@@ -62,5 +62,43 @@ describe("scratchWindow", () => {
   })
   it("leaves open ends open", () => {
     expect(scratchWindow("", "", "Asia/Kolkata")).toEqual({ startsAt: null, endsAt: null })
+  })
+})
+
+describe("campaignRange and drawPrize", () => {
+  it("uses the single value when no range is set", () => {
+    expect(campaignRange({ discountValue: 10, discountMin: null, discountMax: null })).toEqual({ min: 10, max: 10 })
+  })
+  it("orders the range even when entered backwards", () => {
+    expect(campaignRange({ discountValue: 0, discountMin: 30, discountMax: 5 })).toEqual({ min: 5, max: 30 })
+  })
+  it("draws a whole number inside the range, both ends included", () => {
+    const range = { min: 5, max: 30 }
+    expect(drawPrize(range, () => 0)).toBe(5)
+    expect(drawPrize(range, () => 0.999999)).toBe(30)
+    for (let i = 0; i < 200; i++) {
+      const value = drawPrize(range)
+      expect(Number.isInteger(value) && value >= 5 && value <= 30).toBe(true)
+    }
+  })
+  it("returns the single value when the range is one number", () => {
+    expect(drawPrize({ min: 15, max: 15 }, () => 0.7)).toBe(15)
+  })
+})
+
+describe("scratchCampaignInputSchema range rules", () => {
+  const base = { name: "Christmas", headline: "Merry Christmas", prize: "A surprise discount", discountType: "PERCENT" as const, startsOn: "", endsOn: "" }
+  it("accepts a valid range", () => {
+    expect(scratchCampaignInputSchema.safeParse({ ...base, discountMin: "5", discountMax: "30" }).success).toBe(true)
+  })
+  it("refuses a range that runs backwards", () => {
+    const result = scratchCampaignInputSchema.safeParse({ ...base, discountMin: "40", discountMax: "10" })
+    expect(result.success).toBe(false)
+  })
+  it("refuses a percentage above 100", () => {
+    expect(scratchCampaignInputSchema.safeParse({ ...base, discountMin: "5", discountMax: "150" }).success).toBe(false)
+  })
+  it("refuses an empty smallest value", () => {
+    expect(scratchCampaignInputSchema.safeParse({ ...base, discountMin: "", discountMax: "30" }).success).toBe(false)
   })
 })

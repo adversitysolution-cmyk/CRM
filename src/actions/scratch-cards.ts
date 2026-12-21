@@ -38,7 +38,11 @@ export async function saveScratchCampaign(input: unknown): Promise<ActionResult<
     prize: data.prize,
     terms: data.terms,
     discountType: data.discountType,
-    discountValue: data.discountValue,
+    // The single value is kept in step with the range's top end, for anything that still reads it.
+    discountValue: data.discountMax,
+    discountMin: data.discountMin,
+    discountMax: data.discountMax,
+    theme: data.theme,
     startsAt: window.startsAt,
     endsAt: window.endsAt,
     status: data.status,
