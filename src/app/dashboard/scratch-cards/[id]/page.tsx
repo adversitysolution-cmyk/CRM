@@ -10,6 +10,7 @@ import { formatDateInZone } from "@/lib/timezone"
 import QRCode from "qrcode"
 import { CampaignForm, CampaignStatusControls } from "@/components/scratch-cards/campaign-form"
 import { CopyLink } from "@/components/walk-ins/walk-in-controls"
+import { WhatsAppShareLink } from "@/components/share/whatsapp-share-link"
 import { campaignPublicBase } from "@/lib/campaign-delivery"
 
 export const metadata: Metadata = { title: "Scratch-card campaign" }
@@ -50,6 +51,7 @@ export default async function ScratchCampaignPage({ params }: { params: Promise<
             <div className="min-w-0 space-y-2">
               <p className="break-all text-[11px] text-neutral-500">{joinUrl}</p>
               <CopyLink link={joinUrl} />
+              <WhatsAppShareLink text={`Hi, ${organization.name} is giving a scratch card to new customers. Get yours here: ${joinUrl}`} />
             </div>
           </div>
         ) : (
