@@ -399,6 +399,7 @@ model Organization {
   offerRedemptions       OfferRedemption[]
   scratchCardCampaigns   ScratchCardCampaign[]
   scratchCards           ScratchCard[]
+  scratchCardTiers       ScratchCardTier[]
   qrChannels             QrChannel[]
   productEnquiries       ProductEnquiry[]
   /// What this company calls the things it sells (Products, Courses, Properties), shown in the menu and pages.
@@ -1895,6 +1896,7 @@ model Product {
   siteViews      SitePageView[]
   sales          ProductSale[]
   trackedLinks   TrackedLink[]
+  scratchCampaigns ScratchCardCampaign[]
 
   @@index([organizationId, deletedAt, createdAt(sort: Desc)])
 }
@@ -2278,6 +2280,16 @@ model ScratchCardCampaign {
   discountMin    Decimal?             @db.Decimal(12, 2)
   discountMax    Decimal?             @db.Decimal(12, 2)
   theme          ScratchCampaignTheme @default(CLASSIC)
+  /// The card's look: colours, font, layout and decorations. Empty means the preset's defaults. Validated in lib/scratch-design.ts.
+  design         Json                 @default("{}")
+  /// Stored images for the card: a background photo and a logo. Ids of StoredFile rows.
+  backgroundFileId String?
+  logoFileId     String?
+  /// When set, the cards of this campaign work only on this product, and only for customers who asked about it.
+  productId      String?
+  product        Product?             @relation(fields: [productId], references: [id], onDelete: SetNull)
+  /// Budget tiers. When a telecaller gives a card, the customer's budget picks the tier, and the discount is random within it.
+  tiers          ScratchCardTier[]
   startsAt       DateTime?
   endsAt         DateTime?
   status         ScratchCampaignStatus @default(ACTIVE)
@@ -2287,6 +2299,24 @@ model ScratchCardCampaign {
   cards          ScratchCard[]
 
   @@index([organizationId, status])
+  @@index([productId])
+}
+
+/// A budget band and the discount range for customers in it, in rupees. Example: budget 15,000 to 25,000 gives 1,500 to 2,000 off.
+model ScratchCardTier {
+  id             String              @id @default(cuid())
+  organizationId String
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  campaignId     String
+  campaign       ScratchCardCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  budgetMin      Decimal             @db.Decimal(12, 2)
+  budgetMax      Decimal             @db.Decimal(12, 2)
+  discountMin    Decimal             @db.Decimal(12, 2)
+  discountMax    Decimal             @db.Decimal(12, 2)
+  position       Int                 @default(0)
+  cards          ScratchCard[]
+
+  @@index([campaignId, position])
 }
 
 /// One scratch card for one person in one campaign. It belongs to a phone number, so it cannot be handed to someone else:
@@ -2313,6 +2343,13 @@ model ScratchCard {
   saleId         String?
   /// The rupees taken off that sale.
   discountAmount Decimal?            @db.Decimal(12, 2)
+  /// The budget the telecaller entered for this customer, when the card was given by a telecaller.
+  budget         Decimal?            @db.Decimal(12, 2)
+  /// The budget tier the card was drawn from, when the card was given by a telecaller.
+  tierId         String?
+  tier           ScratchCardTier?    @relation(fields: [tierId], references: [id], onDelete: SetNull)
+  /// The telecaller who gave the card. Empty for cards from the sign-up link.
+  issuedById     String?
   /// The discount this card was given when it was issued: a random value within the campaign's range. Percent or rupees, per the campaign.
   prizeValue     Decimal?            @db.Decimal(12, 2)
 

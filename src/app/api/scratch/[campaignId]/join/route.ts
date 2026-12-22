@@ -35,7 +35,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   const normalizedPhone = normalizePhone(phone);
 
   const campaign = await prisma.scratchCardCampaign.findFirst({
-    where: { id: campaignId, status: "ACTIVE", organization: { subscriptionStatus: { not: "SUSPENDED" } } },
+    where: { id: campaignId, status: "ACTIVE", productId: null, tiers: { none: {} }, organization: { subscriptionStatus: { not: "SUSPENDED" } } },
     select: { id: true, name: true, organizationId: true, organization: { select: { timezone: true } }, startsAt: true, endsAt: true },
   });
   const now = new Date();

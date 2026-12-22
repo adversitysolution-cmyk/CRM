@@ -12,8 +12,12 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 
+export type TierDraft = { budgetMin: string; budgetMax: string; discountMin: string; discountMax: string }
+
 export type CampaignDraft = {
   id?: string
+  productId: string | null
+  tiers: TierDraft[]
   name: string
   headline: string
   prize: string
@@ -31,12 +35,14 @@ const inputClass = "h-10 rounded-xl border-[#C7D1EE] bg-white text-sm text-foreg
 const selectClass = "h-10 w-full rounded-xl border border-[#C7D1EE] bg-white px-3 text-sm text-foreground"
 
 /** Create or edit a scratch-card campaign. This is the content the customer sees on their card, and the discount the counter applies. */
-export function CampaignForm({ initial }: { initial: CampaignDraft }) {
+export function CampaignForm({ initial, products }: { initial: CampaignDraft; products: { id: string; name: string }[] }) {
   const router = useRouter()
   const [draft, setDraft] = React.useState(initial)
   const [error, setError] = React.useState<string | null>(null)
   const [pending, startTransition] = React.useTransition()
   const update = (patch: Partial<CampaignDraft>) => setDraft((current) => ({ ...current, ...patch }))
+  const hasTiers = draft.tiers.length > 0
+  const updateTier = (index: number, patch: Partial<TierDraft>) => setDraft((current) => ({ ...current, tiers: current.tiers.map((tier, i) => (i === index ? { ...tier, ...patch } : tier)) }))
 
   function save(event: React.FormEvent) {
     event.preventDefault()
@@ -79,7 +85,39 @@ export function CampaignForm({ initial }: { initial: CampaignDraft }) {
       </section>
 
       <section className="space-y-4 rounded-2xl border border-[#DCE3F5] bg-white p-5">
+        <h2 className="text-sm font-bold text-foreground">Who it is for</h2>
+        <div className="space-y-1.5">
+          <Label htmlFor="sc-product" className="text-xs font-semibold text-neutral-700">Product</Label>
+          <select id="sc-product" value={draft.productId ?? ""} onChange={(e) => update({ productId: e.target.value || null })} className={selectClass}>
+            <option value="">All products (general campaign)</option>
+            {products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
+          </select>
+          <p className="text-[11px] text-neutral-500">Pick one laptop or product to run a campaign for it alone. Its cards work only on that product, and only for customers who asked about it.</p>
+        </div>
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-semibold text-neutral-700">Budget tiers (optional)</h3>
+            <Button type="button" variant="outline" onClick={() => update({ tiers: [...draft.tiers, { budgetMin: "", budgetMax: "", discountMin: "", discountMax: "" }], discountType: "AMOUNT" })} className="h-8 rounded-lg border-[#C7D1EE] bg-white px-3 text-xs font-semibold hover:bg-[#ECF1FF]">Add a tier</Button>
+          </div>
+          <p className="text-[11px] text-neutral-500">A telecaller enters the customer&apos;s budget. The matching tier sets a random rupee discount inside its range. Example: budget ₹15,000 to ₹25,000 gives ₹1,500 to ₹2,000 off. Tiers give rupee amounts, so the type is set to fixed amount.</p>
+          {draft.tiers.map((tier, index) => (
+            <div key={index} className="grid gap-2 rounded-xl border border-[#E5EBFA] p-3 sm:grid-cols-5">
+              <Input aria-label={`Tier ${index + 1} smallest budget`} value={tier.budgetMin} onChange={(e) => updateTier(index, { budgetMin: e.target.value })} inputMode="decimal" placeholder="Budget from ₹" className={inputClass} />
+              <Input aria-label={`Tier ${index + 1} largest budget`} value={tier.budgetMax} onChange={(e) => updateTier(index, { budgetMax: e.target.value })} inputMode="decimal" placeholder="Budget to ₹" className={inputClass} />
+              <Input aria-label={`Tier ${index + 1} smallest discount`} value={tier.discountMin} onChange={(e) => updateTier(index, { discountMin: e.target.value })} inputMode="decimal" placeholder="Off from ₹" className={inputClass} />
+              <Input aria-label={`Tier ${index + 1} largest discount`} value={tier.discountMax} onChange={(e) => updateTier(index, { discountMax: e.target.value })} inputMode="decimal" placeholder="Off to ₹" className={inputClass} />
+              <Button type="button" variant="outline" onClick={() => update({ tiers: draft.tiers.filter((_, i) => i !== index) })} className="h-10 rounded-xl border-[#C7D1EE] bg-white text-xs font-semibold text-red-700 hover:bg-red-50">Remove</Button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="space-y-4 rounded-2xl border border-[#DCE3F5] bg-white p-5">
         <h2 className="text-sm font-bold text-foreground">How much it takes off at the counter</h2>
+        {hasTiers ? (
+          <p className="text-[11px] text-neutral-500">The budget tiers above set the discount, so the single range is not used.</p>
+        ) : (
+        <>
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-1.5">
             <Label htmlFor="sc-type" className="text-xs font-semibold text-neutral-700">Discount type</Label>
@@ -98,6 +136,8 @@ export function CampaignForm({ initial }: { initial: CampaignDraft }) {
           </div>
         </div>
         <p className="text-[11px] text-neutral-500">Each customer&apos;s card gets a random discount between these two numbers. They see it when they scratch the card.</p>
+        </>
+        )}
         <div className="space-y-1.5">
           <Label htmlFor="sc-theme" className="text-xs font-semibold text-neutral-700">Look of the card and the sign-up page</Label>
           <select id="sc-theme" value={draft.theme} onChange={(e) => update({ theme: e.target.value as CampaignDraft["theme"] })} className={selectClass}>

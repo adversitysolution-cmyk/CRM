@@ -20,7 +20,8 @@ export default async function ScratchCampaignPage({ params }: { params: Promise<
   const { organization, membership } = await requireOrg()
   if (membership.role !== "OWNER" && membership.role !== "ADMIN") redirect("/dashboard")
   const { id } = await params
-  const campaign = await prisma.scratchCardCampaign.findFirst({ where: { id, organizationId: organization.id } })
+  const campaign = await prisma.scratchCardCampaign.findFirst({ where: { id, organizationId: organization.id }, include: { tiers: { orderBy: { position: "asc" } } } })
+  const products = await prisma.product.findMany({ where: { organizationId: organization.id, deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true }, take: 300 })
   if (!campaign) notFound()
   const cards = await prisma.scratchCard.findMany({
     where: { campaignId: campaign.id },
@@ -38,7 +39,7 @@ export default async function ScratchCampaignPage({ params }: { params: Promise<
       <div>
         <Link href="/dashboard/scratch-cards" className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-600 hover:underline"><ChevronLeft className="size-4" /> Scratch cards</Link>
         <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-foreground">{campaign.name}</h1>
-        <div className="mt-3"><CampaignStatusControls campaignId={campaign.id} status={campaign.status} /></div>
+        <div className="mt-3 flex flex-wrap items-center gap-2"><CampaignStatusControls campaignId={campaign.id} status={campaign.status} /><Link href={`/dashboard/scratch-cards/${campaign.id}/design`} className="inline-flex h-9 items-center rounded-lg border border-[#C7D1EE] bg-white px-3 text-xs font-semibold hover:bg-[#F5F8FF]">Design the card</Link></div>
       </div>
 
       <section className="space-y-3 rounded-2xl border border-[#DCE3F5] bg-white p-5">
@@ -60,8 +61,11 @@ export default async function ScratchCampaignPage({ params }: { params: Promise<
       </section>
 
       <CampaignForm
+        products={products}
         initial={{
           id: campaign.id,
+          productId: campaign.productId,
+          tiers: campaign.tiers.map((tier) => ({ budgetMin: String(Number(tier.budgetMin)), budgetMax: String(Number(tier.budgetMax)), discountMin: String(Number(tier.discountMin)), discountMax: String(Number(tier.discountMax)) })),
           name: campaign.name,
           headline: campaign.headline,
           prize: campaign.prize,

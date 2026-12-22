@@ -19,9 +19,10 @@ const jitsiOrigin = (() => {
 const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isProduction ? "" : " 'unsafe-eval'"}`,
-  "style-src 'self' 'unsafe-inline'",
+  // Google Fonts: the stylesheet and font files for the scratch-card fonts. Nothing else from Google is allowed.
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "img-src 'self' data: blob: https:",
-  "font-src 'self' data:",
+  "font-src 'self' data: https://fonts.gstatic.com",
   "connect-src 'self' https: wss:",
   "object-src 'none'",
   "base-uri 'self'",

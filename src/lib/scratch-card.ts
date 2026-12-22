@@ -70,6 +70,42 @@ export function checkScratchCard(input: {
 const day = z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a valid date")]).default("")
 
 const amountText = z.union([z.string(), z.number()]).transform((value) => String(value).trim())
+const rupees = (text: string) => /^\d+(\.\d{1,2})?$/.test(text) && Number(text) > 0
+
+export const scratchTierInputSchema = z.object({
+  budgetMin: amountText,
+  budgetMax: amountText,
+  discountMin: amountText,
+  discountMax: amountText,
+})
+export type ScratchTierInput = z.input<typeof scratchTierInputSchema>
+
+export type TierBand = { budgetMin: number; budgetMax: number; discountMin: number; discountMax: number }
+
+/**
+ * The tier a customer's budget falls in. Bands are inclusive at both ends. Returns null when no band covers the budget, which means
+ * no card can be given for that budget.
+ */
+export function tierFor<T extends TierBand>(tiers: T[], budget: number): T | null {
+  if (!Number.isFinite(budget) || budget <= 0) return null
+  return tiers.find((tier) => budget >= tier.budgetMin && budget <= tier.budgetMax) ?? null
+}
+
+/** Checks a list of budget tiers: each band and each discount is valid, and the bands do not overlap. */
+export function tierProblems(tiers: { budgetMin: string; budgetMax: string; discountMin: string; discountMax: string }[]): string | null {
+  const bands: { low: number; high: number }[] = []
+  for (const [index, tier] of tiers.entries()) {
+    const label = `Tier ${index + 1}`
+    if (!rupees(tier.budgetMin) || !rupees(tier.budgetMax)) return `${label}: enter the budget range as numbers above zero`
+    if (!rupees(tier.discountMin) || !rupees(tier.discountMax)) return `${label}: enter the discount range as numbers above zero`
+    if (Number(tier.budgetMin) > Number(tier.budgetMax)) return `${label}: the largest budget is smaller than the smallest`
+    if (Number(tier.discountMin) > Number(tier.discountMax)) return `${label}: the largest discount is smaller than the smallest`
+    bands.push({ low: Number(tier.budgetMin), high: Number(tier.budgetMax) })
+  }
+  const sorted = [...bands].sort((a, b) => a.low - b.low)
+  for (let i = 1; i < sorted.length; i++) if (sorted[i].low <= sorted[i - 1].high) return "Two budget ranges overlap. Make each budget range start after the one before it ends"
+  return null
+}
 
 export const scratchCampaignInputSchema = z
   .object({
@@ -80,8 +116,11 @@ export const scratchCampaignInputSchema = z
     terms: z.string().trim().max(2000, "Keep the terms under 2000 characters").default(""),
     discountType: z.enum(["PERCENT", "AMOUNT"]),
     discountMin: amountText,
-    discountMax: amountText,
+    discountMax: amountText.default(""),
     theme: z.enum(["CLASSIC", "CHRISTMAS"]).default("CLASSIC"),
+    /// Empty when the campaign is for one product only, or when a single range is used instead of budget tiers.
+    productId: z.string().nullable().default(null),
+    tiers: z.array(scratchTierInputSchema).max(12).default([]),
     startsOn: day,
     endsOn: day,
     status: z.enum(["ACTIVE", "PAUSED", "ARCHIVED"]).default("ACTIVE"),
@@ -90,6 +129,13 @@ export const scratchCampaignInputSchema = z
     const low = Number(value.discountMin)
     const high = Number(value.discountMax)
     const valid = (text: string) => /^\d+(\.\d{1,2})?$/.test(text) && Number(text) > 0
+    if (value.tiers.length > 0) {
+      const problem = tierProblems(value.tiers)
+      if (problem) ctx.addIssue({ code: "custom", path: ["tiers"], message: problem })
+      if (value.discountType !== "AMOUNT") ctx.addIssue({ code: "custom", path: ["discountType"], message: "Budget tiers give rupee amounts. Choose fixed amount off" })
+      if (value.endsOn && value.startsOn && value.endsOn < value.startsOn) ctx.addIssue({ code: "custom", path: ["endsOn"], message: "The end date is before the start date" })
+      return
+    }
     if (!valid(value.discountMin)) ctx.addIssue({ code: "custom", path: ["discountMin"], message: "Enter the smallest discount as a number above zero" })
     if (!valid(value.discountMax)) ctx.addIssue({ code: "custom", path: ["discountMax"], message: "Enter the largest discount as a number above zero" })
     if (valid(value.discountMin) && valid(value.discountMax) && low > high) ctx.addIssue({ code: "custom", path: ["discountMax"], message: "The largest discount is smaller than the smallest" })

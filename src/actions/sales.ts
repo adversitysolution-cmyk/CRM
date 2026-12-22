@@ -75,7 +75,7 @@ export async function recordSale(input: unknown): Promise<ActionResult<{ after: 
         let unitPrice = price.price
         let card: Awaited<ReturnType<typeof redeemScratchCardInTx>> | null = null
         if (scratchCode && lead) {
-          card = await redeemScratchCardInTx(tx, { organization, code: scratchCode, leadId: lead.id, saleTotal: baseTotal })
+          card = await redeemScratchCardInTx(tx, { organization, code: scratchCode, leadId: lead.id, productId: variant.product.id, saleTotal: baseTotal })
           unitPrice = roundMoney((card.newTotal ?? 0) / quantity)
           usedCard.current = { discount: card.discount, newTotal: card.newTotal, campaignName: card.campaignName }
         }

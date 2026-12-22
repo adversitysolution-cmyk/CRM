@@ -110,7 +110,7 @@ export function SoldDialog({
     setScratchError(null)
     if (!chosen) return setScratchError("Choose the customer first")
     startScratchCheck(async () => {
-      const response = await previewScratchCode({ code: scratchInput, leadId: chosen.id, saleTotal: total })
+      const response = await previewScratchCode({ code: scratchInput, leadId: chosen.id, variantId: version?.id ?? "", saleTotal: total })
       if (response.ok) {
         if (response.data) setScratchPreview(response.data)
       } else {
