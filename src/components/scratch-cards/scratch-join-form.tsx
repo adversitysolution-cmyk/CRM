@@ -64,7 +64,7 @@ export function ScratchJoinForm({
         <section className="overflow-hidden rounded-3xl shadow-[0_30px_70px_-30px_rgba(0,0,0,0.6)]" style={{ background: style.card }}>
           <div className="px-6 py-5 text-center" style={{ background: style.band, color: style.bandText }}>
             <Gift className="mx-auto size-8" />
-            <h1 className="mt-2 text-2xl font-extrabold tracking-tight">{headline}</h1>
+            <h1 className={`mt-2 text-2xl font-extrabold tracking-tight ${style.headingFont}`}>{headline}</h1>
             <p className="mt-1 text-sm opacity-90">{prize}</p>
           </div>
           <div className="space-y-5 p-6">

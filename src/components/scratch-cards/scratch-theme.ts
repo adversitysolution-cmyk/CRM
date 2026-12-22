@@ -3,7 +3,7 @@ export type ScratchTheme = "CLASSIC" | "CHRISTMAS";
 
 export const SCRATCH_THEMES: Record<
   ScratchTheme,
-  { pageBackground: string; card: string; accent: string; accentText: string; ink: string; muted: string; band: string; bandText: string; snow: boolean; button: string }
+  { pageBackground: string; card: string; accent: string; accentText: string; ink: string; muted: string; band: string; bandText: string; snow: boolean; button: string; headingFont: string }
 > = {
   CLASSIC: {
     pageBackground: "linear-gradient(180deg, #F5F8FF 0%, #E9EFFF 100%)",
@@ -16,17 +16,20 @@ export const SCRATCH_THEMES: Record<
     bandText: "#FFFFFF",
     snow: false,
     button: "#1212C8",
+    headingFont: "",
   },
   CHRISTMAS: {
-    pageBackground: "radial-gradient(ellipse at top, #1F6B45 0%, #0F3D2A 60%, #08241A 100%)",
-    card: "#FFF8EC",
-    accent: "#B91C1C",
+    // Deep emerald background, white card with an emerald band, serif headings. Taken from the approved Christmas references.
+    pageBackground: "linear-gradient(180deg, #13603F 0%, #0B4A31 55%, #073323 100%)",
+    card: "#FFFFFF",
+    accent: "#0E5A3C",
     accentText: "#FFFFFF",
-    ink: "#1F2937",
-    muted: "#6B5B4B",
-    band: "#B91C1C",
-    bandText: "#FDE68A",
-    snow: true,
-    button: "#B91C1C",
+    ink: "#0E3B29",
+    muted: "#4E6B5C",
+    band: "#0E5A3C",
+    bandText: "#FFFFFF",
+    snow: false,
+    button: "#0E5A3C",
+    headingFont: "font-serif tracking-wide",
   },
 };

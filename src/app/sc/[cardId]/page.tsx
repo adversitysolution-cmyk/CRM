@@ -39,7 +39,7 @@ export default async function ScratchCardPage({ params, searchParams }: { params
         <section className="overflow-hidden rounded-3xl shadow-[0_30px_70px_-30px_rgba(0,0,0,0.6)]" style={{ background: style.card }}>
           <div className="px-6 py-5 text-center" style={{ background: style.band, color: style.bandText }}>
             <p className="text-xs font-semibold uppercase tracking-wider opacity-90">{card.campaign.name}</p>
-            <h1 className="mt-1 text-2xl font-extrabold tracking-tight">{card.campaign.headline}</h1>
+            <h1 className={`mt-1 text-2xl font-extrabold tracking-tight ${style.headingFont}`}>{card.campaign.headline}</h1>
           </div>
           <div className="space-y-5 p-6">
             {showCode && canScratch ? (

@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Get your scratch card", robots: { in
 export default async function ScratchJoinPage({ params }: { params: Promise<{ campaignId: string }> }) {
   const { campaignId } = await params;
   const campaign = await prisma.scratchCardCampaign.findFirst({
-    where: { id: campaignId, status: "ACTIVE", organization: { subscriptionStatus: { not: "SUSPENDED" } } },
+    where: { id: campaignId, status: "ACTIVE", productId: null, tiers: { none: {} }, organization: { subscriptionStatus: { not: "SUSPENDED" } } },
     include: { organization: { select: { name: true } } },
   });
   if (!campaign) notFound();

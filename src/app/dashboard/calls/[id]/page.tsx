@@ -28,6 +28,7 @@ import { LogCallForm } from "@/components/calls/log-call-form"
 import { AiScriptPanel } from "@/components/calls/ai-script-panel"
 import { ReassignLeadForm } from "@/components/calls/reassign-lead-form"
 import { CallLeadButton } from "@/components/calls/call-lead-button"
+import { GiveScratchCard } from "@/components/calls/give-scratch-card"
 import { MessageLeadPanel } from "@/components/calls/message-lead-panel"
 import { QuotationPanel } from "@/components/calls/quotation-panel"
 import { MeetingPanel } from "@/components/calls/meeting-panel"
@@ -419,6 +420,8 @@ export default async function CallLeadPage({
               </div>
               <LogCallForm leadId={lead.id} stages={callStages} currentStageId={lead.stageId} />
             </div>
+
+            {lead.phone && <GiveScratchCard leadId={lead.id} customerName={lead.name ?? "there"} companyName={organization.name} />}
 
             <div className="rounded-2xl border border-[#DCE3F5] bg-white p-6 shadow-2xs space-y-4">
               <h3 className="text-base font-bold text-foreground">Activity</h3>

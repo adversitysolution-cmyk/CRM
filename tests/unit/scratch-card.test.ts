@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { campaignRange, checkScratchCard, discountFor, drawPrize, phoneKey, scratchCampaignInputSchema, scratchWindow } from "@/lib/scratch-card"
+import { campaignRange, checkScratchCard, discountFor, drawPrize, phoneKey, scratchCampaignInputSchema, scratchWindow, tierFor, tierProblems } from "@/lib/scratch-card"
 
 const fmt = (date: Date) => date.toISOString().slice(0, 10)
 
@@ -100,5 +100,35 @@ describe("scratchCampaignInputSchema range rules", () => {
   })
   it("refuses an empty smallest value", () => {
     expect(scratchCampaignInputSchema.safeParse({ ...base, discountMin: "", discountMax: "30" }).success).toBe(false)
+  })
+})
+
+describe("budget tiers", () => {
+  const tiers = [
+    { budgetMin: 15000, budgetMax: 25000, discountMin: 1500, discountMax: 2000 },
+    { budgetMin: 25001, budgetMax: 40000, discountMin: 2000, discountMax: 3000 },
+    { budgetMin: 40001, budgetMax: 100000, discountMin: 4000, discountMax: 5000 },
+  ]
+  it("picks the tier that covers the budget, with both ends included", () => {
+    expect(tierFor(tiers, 15000)?.discountMax).toBe(2000)
+    expect(tierFor(tiers, 25000)?.discountMax).toBe(2000)
+    expect(tierFor(tiers, 30000)?.discountMin).toBe(2000)
+    expect(tierFor(tiers, 60000)?.discountMin).toBe(4000)
+  })
+  it("returns nothing for a budget no tier covers", () => {
+    expect(tierFor(tiers, 5000)).toBeNull()
+    expect(tierFor(tiers, 0)).toBeNull()
+  })
+  it("refuses tiers whose budget ranges overlap, or whose ranges run backwards", () => {
+    expect(tierProblems([{ budgetMin: "15000", budgetMax: "25000", discountMin: "1500", discountMax: "2000" }, { budgetMin: "20000", budgetMax: "30000", discountMin: "2000", discountMax: "3000" }])).toMatch(/overlap/)
+    expect(tierProblems([{ budgetMin: "30000", budgetMax: "20000", discountMin: "1500", discountMax: "2000" }])).toMatch(/largest budget/)
+    expect(tierProblems([{ budgetMin: "15000", budgetMax: "25000", discountMin: "2000", discountMax: "1500" }])).toMatch(/largest discount/)
+    expect(tierProblems([{ budgetMin: "15000", budgetMax: "25000", discountMin: "1500", discountMax: "2000" }])).toBeNull()
+  })
+  it("requires fixed rupee amounts when tiers are used", () => {
+    const base = { name: "Laptop", headline: "Win", prize: "Off", startsOn: "", endsOn: "", discountMin: "", discountMax: "" }
+    const tier = { budgetMin: "15000", budgetMax: "25000", discountMin: "1500", discountMax: "2000" }
+    expect(scratchCampaignInputSchema.safeParse({ ...base, discountType: "AMOUNT", tiers: [tier] }).success).toBe(true)
+    expect(scratchCampaignInputSchema.safeParse({ ...base, discountType: "PERCENT", tiers: [tier] }).success).toBe(false)
   })
 })

@@ -20,7 +20,8 @@ export default async function ScratchCampaignPage({ params }: { params: Promise<
   const { organization, membership } = await requireOrg()
   if (membership.role !== "OWNER" && membership.role !== "ADMIN") redirect("/dashboard")
   const { id } = await params
-  const campaign = await prisma.scratchCardCampaign.findFirst({ where: { id, organizationId: organization.id } })
+  const campaign = await prisma.scratchCardCampaign.findFirst({ where: { id, organizationId: organization.id }, include: { tiers: { orderBy: { position: "asc" } } } })
+  const products = await prisma.product.findMany({ where: { organizationId: organization.id, deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true }, take: 300 })
   if (!campaign) notFound()
   const cards = await prisma.scratchCard.findMany({
     where: { campaignId: campaign.id },
@@ -60,8 +61,11 @@ export default async function ScratchCampaignPage({ params }: { params: Promise<
       </section>
 
       <CampaignForm
+        products={products}
         initial={{
           id: campaign.id,
+          productId: campaign.productId,
+          tiers: campaign.tiers.map((tier) => ({ budgetMin: String(Number(tier.budgetMin)), budgetMax: String(Number(tier.budgetMax)), discountMin: String(Number(tier.discountMin)), discountMax: String(Number(tier.discountMax)) })),
           name: campaign.name,
           headline: campaign.headline,
           prize: campaign.prize,
