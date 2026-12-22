@@ -27,6 +27,17 @@ export const SCRATCH_FONTS = [
 export type FontKey = (typeof SCRATCH_FONTS)[number]["key"];
 export const FONT_KEYS = SCRATCH_FONTS.map((font) => font.key) as [FontKey, ...FontKey[]];
 
+/** Every piece of text on a card that can have its own font. */
+export const TEXT_ELEMENTS = [
+  { key: "headline", label: "Headline" },
+  { key: "prize", label: "Prize line" },
+  { key: "body", label: "Text and labels" },
+  { key: "terms", label: "Terms and conditions" },
+  { key: "code", label: "Discount code" },
+  { key: "button", label: "Buttons" },
+] as const;
+export type TextElement = (typeof TEXT_ELEMENTS)[number]["key"];
+
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Choose a colour");
 
 export const scratchDesignSchema = z.object({
@@ -48,7 +59,19 @@ export const scratchDesignSchema = z.object({
       ink: hex.optional(),
     })
     .default({}),
+  /** The card's font. Used for any text element that has no font of its own. */
   font: z.enum(FONT_KEYS).optional(),
+  /** A font for each text element. Empty means the card's font. */
+  fonts: z
+    .object({
+      headline: z.enum(FONT_KEYS).optional(),
+      prize: z.enum(FONT_KEYS).optional(),
+      body: z.enum(FONT_KEYS).optional(),
+      terms: z.enum(FONT_KEYS).optional(),
+      code: z.enum(FONT_KEYS).optional(),
+      button: z.enum(FONT_KEYS).optional(),
+    })
+    .default({}),
   layout: z.enum(["BANNER", "CENTERED"]).default("BANNER"),
   decorations: z
     .object({ snow: z.boolean().default(false), ribbon: z.boolean().default(false), frame: z.boolean().default(false) })
@@ -101,6 +124,10 @@ export type ResolvedDesign = {
   decorations: { snow: boolean; ribbon: boolean; frame: boolean };
   hasPhoto: boolean;
   hasLogo: boolean;
+  /** The CSS font-family to use for each text element. */
+  fontFamilies: Record<TextElement, string>;
+  /** Every font the card uses, for loading. */
+  fontKeys: FontKey[];
 };
 
 /** Parses a saved design. Anything that does not match the rules is dropped, so a bad saved value falls back to the preset. */
@@ -121,8 +148,11 @@ export function resolveScratchDesign(input: { theme: "CLASSIC" | "CHRISTMAS" | "
   const background = { ...preset.background, ...stripUndefined(saved.background) };
   const chosen = saved.background.mode ?? preset.background.mode;
   const mode = chosen === "PHOTO" && input.hasPhoto ? "PHOTO" : chosen === "GRADIENT" ? "GRADIENT" : "COLOR";
-  const fontKey = saved.font ?? preset.font;
-  const font = SCRATCH_FONTS.find((item) => item.key === fontKey) ?? SCRATCH_FONTS[0];
+  const fontOf = (key: FontKey) => SCRATCH_FONTS.find((item) => item.key === key) ?? SCRATCH_FONTS[0];
+  const card = fontOf(saved.font ?? preset.font);
+  const elementFont = (element: TextElement) => fontOf(saved.fonts[element] ?? saved.font ?? preset.font);
+  const fontFamilies = Object.fromEntries(TEXT_ELEMENTS.map(({ key }) => [key, `'${elementFont(key).family}', system-ui, sans-serif`])) as Record<TextElement, string>;
+  const fontKeys = [...new Set([card.key, ...TEXT_ELEMENTS.map(({ key }) => elementFont(key).key)])] as FontKey[];
   return {
     preset: presetKey,
     background: {
@@ -132,8 +162,10 @@ export function resolveScratchDesign(input: { theme: "CLASSIC" | "CHRISTMAS" | "
       to: background.to ?? "#073323",
     },
     colors: { ...colors, muted: mixWithInk(colors.ink) },
-    font: font.key,
-    fontFamily: `'${font.family}', system-ui, sans-serif`,
+    font: card.key,
+    fontFamily: fontFamilies.body,
+    fontFamilies,
+    fontKeys,
     layout: saved.layout ?? preset.layout,
     decorations: { ...preset.decorations, ...saved.decorations },
     hasPhoto: input.hasPhoto,
@@ -158,6 +190,15 @@ function mixWithInk(ink: string): string {
 export function googleFontHref(key: FontKey): string {
   const font = SCRATCH_FONTS.find((item) => item.key === key) ?? SCRATCH_FONTS[0];
   return `https://fonts.googleapis.com/css2?family=${encodeURIComponent(font.family).replace(/%20/g, "+")}:wght@${font.weights}&display=swap`;
+}
+
+/** One stylesheet link that loads the fonts a card uses. */
+export function googleFontsHrefFor(keys: FontKey[]): string {
+  const families = keys.map((key) => {
+    const font = SCRATCH_FONTS.find((item) => item.key === key) ?? SCRATCH_FONTS[0];
+    return `family=${encodeURIComponent(font.family).replace(/%20/g, "+")}:wght@${font.weights}`;
+  });
+  return `https://fonts.googleapis.com/css2?${families.join("&")}&display=swap`;
 }
 
 /** One stylesheet link that loads every font, for the owner's designer where each font is shown. */

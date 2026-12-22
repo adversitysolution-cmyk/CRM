@@ -21,7 +21,7 @@ export function ScratchFace({
   logoUrl?: string | null;
   children: React.ReactNode;
 }) {
-  const { colors, decorations, layout, fontFamily } = design;
+  const { colors, decorations, layout, fontFamilies } = design;
   const background =
     design.background.mode === "PHOTO" && backgroundUrl
       ? `url("${backgroundUrl}") center / cover no-repeat`
@@ -32,7 +32,7 @@ export function ScratchFace({
   const onDark = design.background.mode !== "COLOR" || isDark(design.background.color);
 
   return (
-    <div className="relative min-h-full overflow-hidden px-4 py-10" style={{ background, fontFamily, color: colors.ink }}>
+    <div className="relative min-h-full overflow-hidden px-4 py-10" style={{ background, fontFamily: fontFamilies.body, color: colors.ink }}>
       {design.background.mode === "PHOTO" && backgroundUrl && <div aria-hidden="true" className="absolute inset-0 bg-black/35" />}
       {decorations.snow && <Snowfall />}
       <div className="relative mx-auto max-w-md space-y-5">
@@ -50,11 +50,11 @@ export function ScratchFace({
           {decorations.ribbon && <div aria-hidden="true" className="h-3 w-full" style={{ background: colors.accent }} />}
           {banded ? (
             <div className="px-6 py-6 text-center" style={{ background: colors.band, color: colors.bandText }}>
-              <h1 className="text-2xl font-extrabold tracking-tight">{headline}</h1>
+              <h1 className="text-2xl font-extrabold tracking-tight" style={{ fontFamily: fontFamilies.headline }}>{headline}</h1>
             </div>
           ) : (
             <div className="px-6 pt-7 text-center">
-              <h1 className="text-2xl font-extrabold tracking-tight" style={{ color: colors.accent }}>{headline}</h1>
+              <h1 className="text-2xl font-extrabold tracking-tight" style={{ color: colors.accent, fontFamily: fontFamilies.headline }}>{headline}</h1>
             </div>
           )}
           <div className="space-y-5 p-6">{children}</div>

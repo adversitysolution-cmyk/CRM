@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { saveScratchDesign, uploadScratchImage } from "@/actions/scratch-design";
-import { PRESETS, SCRATCH_FONTS, resolveScratchDesign, type FontKey, type ScratchDesign } from "@/lib/scratch-design";
+import { PRESETS, SCRATCH_FONTS, TEXT_ELEMENTS, resolveScratchDesign, type FontKey, type ScratchDesign, type TextElement } from "@/lib/scratch-design";
 import { ScratchFace } from "@/components/scratch-cards/scratch-face";
 import { Button } from "@/components/ui/button";
 
@@ -23,6 +23,20 @@ type Props = {
 const chip = "rounded-xl border px-3 py-2 text-xs font-semibold";
 const on = "border-brand bg-[#ECF1FF] text-foreground";
 const off = "border-[#C7D1EE] bg-white text-neutral-700 hover:bg-[#F5F8FF]";
+
+/** A font picker. Each choice is shown in its own face. */
+function FontSelect({ value, onChange, placeholder }: { value: string; onChange: (font: FontKey | "") => void; placeholder?: string }) {
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value as FontKey | "")} className="h-9 w-full rounded-xl border border-[#C7D1EE] bg-white px-3 text-sm">
+      {placeholder !== undefined && <option value="">{placeholder}</option>}
+      {SCRATCH_FONTS.map((font) => (
+        <option key={font.key} value={font.key} style={{ fontFamily: `'${font.family}', system-ui, sans-serif` }}>
+          {font.label} · {font.kind}
+        </option>
+      ))}
+    </select>
+  );
+}
 
 /** Owner-only designer: a starting look, then colours, font, layout, decorations and two pictures. The preview is the real card. */
 export function CardDesigner(props: Props) {
@@ -48,6 +62,7 @@ export function CardDesigner(props: Props) {
       background: { mode: preset.background.mode, color: preset.background.color, from: preset.background.from, to: preset.background.to },
       colors: { ...preset.colors },
       font: preset.font,
+      fonts: {},
       decorations: { ...preset.decorations },
     });
   }
@@ -175,14 +190,24 @@ export function CardDesigner(props: Props) {
           </div>
         </section>
 
-        <section className="space-y-3 rounded-2xl border border-[#DCE3F5] bg-white p-5">
-          <h2 className="text-sm font-bold text-foreground">Font</h2>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {SCRATCH_FONTS.map((font) => (
-              <button key={font.key} type="button" onClick={() => set({ font: font.key as FontKey })} className={`rounded-xl border px-3 py-2 text-left ${resolved.font === font.key ? on : off}`}>
-                <span className="block text-lg leading-tight" style={{ fontFamily: `'${font.family}', system-ui, sans-serif` }}>Aa Merry Night</span>
-                <span className="block text-[11px] text-neutral-500">{font.label} · {font.kind}</span>
-              </button>
+        <section className="space-y-4 rounded-2xl border border-[#DCE3F5] bg-white p-5">
+          <h2 className="text-sm font-bold text-foreground">Fonts</h2>
+          <p className="text-[11px] text-neutral-500">Choose a font for each part of the card. Any part left on &ldquo;Card font&rdquo; uses the card font below.</p>
+          <div className="space-y-3">
+            <div className="grid items-center gap-2 sm:grid-cols-[160px_1fr]">
+              <span className="text-xs font-semibold text-neutral-700">Card font</span>
+              <FontSelect value={resolved.font} onChange={(font) => font && set({ font })} />
+            </div>
+            {TEXT_ELEMENTS.map((element) => (
+              <div key={element.key} className="grid items-center gap-2 sm:grid-cols-[160px_1fr]">
+                <span className="text-xs font-semibold text-neutral-700">{element.label}</span>
+                <div className="flex flex-col gap-1">
+                  <FontSelect value={draft.fonts?.[element.key] ?? ""} placeholder="Card font" onChange={(font) => set({ fonts: { ...draft.fonts, [element.key]: (font || undefined) as FontKey | undefined } })} />
+                  <span className="truncate px-1 text-base" style={{ fontFamily: resolved.fontFamilies[element.key] }}>
+                    {element.key === "terms" ? "Valid once, for the customer named on the card." : element.key === "code" ? "ABCD-1234" : element.key === "headline" ? "Merry Christmas" : element.key === "prize" ? "₹2,500 off" : element.key === "button" ? "Get my scratch card" : "Your name, mobile number and email"}
+                  </span>
+                </div>
+              </div>
             ))}
           </div>
         </section>

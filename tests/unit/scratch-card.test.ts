@@ -170,3 +170,17 @@ describe("card design", () => {
     expect(googleFontHref("playfair")).toContain("family=Playfair+Display:wght@400;700");
   });
 });
+
+describe("per-element fonts", () => {
+  it("uses each element's own font, and the card font for the rest", () => {
+    const design = resolveScratchDesign({ theme: "CLASSIC", design: { font: "montserrat", fonts: { headline: "greatvibes", terms: "cinzel" } }, hasPhoto: false, hasLogo: false });
+    expect(design.fontFamilies.headline).toContain("Great Vibes");
+    expect(design.fontFamilies.terms).toContain("Cinzel");
+    expect(design.fontFamilies.body).toContain("Montserrat");
+    expect(design.fontFamilies.button).toContain("Montserrat");
+  });
+  it("loads every font the card uses, once each", () => {
+    const design = resolveScratchDesign({ theme: "CLASSIC", design: { font: "montserrat", fonts: { headline: "greatvibes", terms: "greatvibes" } }, hasPhoto: false, hasLogo: false });
+    expect(design.fontKeys.sort()).toEqual(["greatvibes", "montserrat"]);
+  });
+});

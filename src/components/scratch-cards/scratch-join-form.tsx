@@ -63,7 +63,7 @@ export function ScratchJoinForm({
 
   return (
     <ScratchFace design={design} organizationName={organizationName} headline={headline} backgroundUrl={backgroundUrl} logoUrl={logoUrl}>
-      <div className="flex items-center justify-center gap-2 text-sm font-semibold" style={{ color: colors.accent }}>
+      <div className="flex items-center justify-center gap-2 text-sm font-semibold" style={{ color: colors.accent, fontFamily: design.fontFamilies.prize }}>
         <Gift className="size-5" /> {prize}
       </div>
       {open ? (
@@ -89,7 +89,7 @@ export function ScratchJoinForm({
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={field} style={{ color: colors.ink }} />
             </label>
             {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
-            <button type="submit" disabled={pending} className="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold shadow-md disabled:opacity-60" style={{ background: colors.accent, color: "#FFFFFF" }}>
+            <button type="submit" disabled={pending} className="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold shadow-md disabled:opacity-60" style={{ background: colors.accent, color: "#FFFFFF", fontFamily: design.fontFamilies.button }}>
               {pending ? <Loader2 className="size-4 animate-spin" /> : "Get my scratch card"}
             </button>
           </form>
@@ -100,7 +100,7 @@ export function ScratchJoinForm({
       {terms && (
         <div className="border-t border-black/10 pt-4">
           <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: colors.muted }}>Terms</p>
-          <p className="mt-1 whitespace-pre-line text-xs leading-relaxed" style={{ color: colors.muted }}>{terms}</p>
+          <p className="mt-1 whitespace-pre-line text-xs leading-relaxed" style={{ color: colors.muted, fontFamily: design.fontFamilies.terms }}>{terms}</p>
         </div>
       )}
     </ScratchFace>

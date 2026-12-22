@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { ScratchJoinForm } from "@/components/scratch-cards/scratch-join-form";
 import { campaignRange, describeDiscount } from "@/lib/scratch-card";
-import { googleFontHref, resolveScratchDesign } from "@/lib/scratch-design";
+import { googleFontsHrefFor, resolveScratchDesign } from "@/lib/scratch-design";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Get your scratch card", robots: { index: false, follow: false } };
@@ -25,7 +25,7 @@ export default async function ScratchJoinPage({ params }: { params: Promise<{ ca
 
   return (
     <>
-      <link rel="stylesheet" href={googleFontHref(design.font)} precedence="default" />
+      <link rel="stylesheet" href={googleFontsHrefFor(design.fontKeys)} precedence="default" />
       <ScratchJoinForm
         campaignId={campaign.id}
         organizationName={campaign.organization.name}

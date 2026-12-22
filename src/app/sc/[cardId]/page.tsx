@@ -6,7 +6,7 @@ import { checkScratchCard, describeDiscount } from "@/lib/scratch-card";
 import { formatDayShort } from "@/lib/timezone";
 import { ScratchReveal } from "@/components/scratch-cards/scratch-reveal";
 import { ScratchFace } from "@/components/scratch-cards/scratch-face";
-import { googleFontHref, resolveScratchDesign } from "@/lib/scratch-design";
+import { googleFontsHrefFor, resolveScratchDesign } from "@/lib/scratch-design";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Your scratch card", robots: { index: false, follow: false } };
@@ -33,7 +33,7 @@ export default async function ScratchCardPage({ params, searchParams }: { params
 
   return (
     <>
-      <link rel="stylesheet" href={googleFontHref(design.font)} precedence="default" />
+      <link rel="stylesheet" href={googleFontsHrefFor(design.fontKeys)} precedence="default" />
       <ScratchFace
         design={design}
         organizationName={card.organization.name}
@@ -41,28 +41,28 @@ export default async function ScratchCardPage({ params, searchParams }: { params
         backgroundUrl={design.hasPhoto ? `/api/scratch/assets/${card.campaign.id}/background` : null}
         logoUrl={design.hasLogo ? `/api/scratch/assets/${card.campaign.id}/logo` : null}
       >
-        <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: design.colors.muted }}>{card.campaign.name}</p>
+        <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: design.colors.muted, fontFamily: design.fontFamilies.body }}>{card.campaign.name}</p>
         {showCode && canScratch ? (
-          <ScratchReveal code={card.code} won={won} accent={design.colors.accent} />
+          <ScratchReveal code={card.code} won={won} accent={design.colors.accent} prizeFont={design.fontFamilies.prize} codeFont={design.fontFamilies.code} />
         ) : (
           showCode && (
             <div className="rounded-2xl p-4 text-center" style={{ background: "rgba(0,0,0,0.04)" }}>
               <p className="text-xs font-semibold" style={{ color: design.colors.muted }}>You won</p>
-              <p className="mt-1 text-2xl font-extrabold" style={{ color: design.colors.accent }}>{won}</p>
-              <p className="mt-2 font-mono text-lg font-bold tracking-[0.2em] line-through decoration-2" style={{ color: design.colors.muted }}>{card.code}</p>
+              <p className="mt-1 text-2xl font-extrabold" style={{ color: design.colors.accent, fontFamily: design.fontFamilies.prize }}>{won}</p>
+              <p className="mt-2 text-lg font-bold tracking-[0.2em] line-through decoration-2" style={{ color: design.colors.muted, fontFamily: design.fontFamilies.code }}>{card.code}</p>
             </div>
           )
         )}
         <p className={`rounded-xl px-3 py-2 text-sm font-semibold ${canScratch ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>
           {canScratch ? `This card is valid${card.campaign.endsAt ? `, until ${formatDayShort(card.campaign.endsAt, tz)}` : ""}.` : `${check.title}. ${check.detail}`}
         </p>
-        <p className="text-sm" style={{ color: design.colors.muted }}>
+        <p className="text-sm" style={{ color: design.colors.muted, fontFamily: design.fontFamilies.body }}>
           This card is yours alone. It is tied to your mobile number, so it cannot be given to anyone else. Show this code at {card.organization.name} when you pay. It works once.
         </p>
         {card.campaign.terms && (
           <div className="border-t border-black/10 pt-4">
-            <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: design.colors.muted }}>Terms</p>
-            <p className="mt-1 whitespace-pre-line text-xs leading-relaxed" style={{ color: design.colors.muted }}>{card.campaign.terms}</p>
+            <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: design.colors.muted, fontFamily: design.fontFamilies.terms }}>Terms</p>
+            <p className="mt-1 whitespace-pre-line text-xs leading-relaxed" style={{ color: design.colors.muted, fontFamily: design.fontFamilies.terms }}>{card.campaign.terms}</p>
           </div>
         )}
       </ScratchFace>
