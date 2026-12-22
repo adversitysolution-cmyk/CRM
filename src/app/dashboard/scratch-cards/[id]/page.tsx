@@ -39,7 +39,7 @@ export default async function ScratchCampaignPage({ params }: { params: Promise<
       <div>
         <Link href="/dashboard/scratch-cards" className="inline-flex items-center gap-1 text-xs font-semibold text-neutral-600 hover:underline"><ChevronLeft className="size-4" /> Scratch cards</Link>
         <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-foreground">{campaign.name}</h1>
-        <div className="mt-3"><CampaignStatusControls campaignId={campaign.id} status={campaign.status} /></div>
+        <div className="mt-3 flex flex-wrap items-center gap-2"><CampaignStatusControls campaignId={campaign.id} status={campaign.status} /><Link href={`/dashboard/scratch-cards/${campaign.id}/design`} className="inline-flex h-9 items-center rounded-lg border border-[#C7D1EE] bg-white px-3 text-xs font-semibold hover:bg-[#F5F8FF]">Design the card</Link></div>
       </div>
 
       <section className="space-y-3 rounded-2xl border border-[#DCE3F5] bg-white p-5">

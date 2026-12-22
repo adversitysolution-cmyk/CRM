@@ -132,3 +132,41 @@ describe("budget tiers", () => {
     expect(scratchCampaignInputSchema.safeParse({ ...base, discountType: "PERCENT", tiers: [tier] }).success).toBe(false)
   })
 })
+
+import { googleFontHref, parseScratchDesign, resolveScratchDesign, SCRATCH_FONTS } from "@/lib/scratch-design"
+
+describe("card design", () => {
+  it("uses the preset when nothing is saved", () => {
+    const design = resolveScratchDesign({ theme: "CHRISTMAS", design: {}, hasPhoto: false, hasLogo: false });
+    expect(design.preset).toBe("CHRISTMAS");
+    expect(design.colors.accent).toBe("#0E5A3C");
+    expect(design.background.mode).toBe("GRADIENT");
+  });
+  it("applies the owner's changes on top of the preset", () => {
+    const design = resolveScratchDesign({ theme: "CLASSIC", design: { preset: "CLASSIC", colors: { accent: "#B91C1C" }, font: "greatvibes" }, hasPhoto: false, hasLogo: false });
+    expect(design.colors.accent).toBe("#B91C1C");
+    expect(design.font).toBe("greatvibes");
+    expect(design.fontFamily).toContain("Great Vibes");
+  });
+  it("falls back to a solid background when the photo is missing", () => {
+    const design = resolveScratchDesign({ theme: "CLASSIC", design: { background: { mode: "PHOTO" } }, hasPhoto: false, hasLogo: false });
+    expect(design.background.mode).toBe("COLOR");
+  });
+  it("uses the photo only when the file exists", () => {
+    const design = resolveScratchDesign({ theme: "CLASSIC", design: { background: { mode: "PHOTO" } }, hasPhoto: true, hasLogo: true });
+    expect(design.background.mode).toBe("PHOTO");
+    expect(design.hasLogo).toBe(true);
+  });
+  it("drops invalid saved values and keeps the defaults", () => {
+    const parsed = parseScratchDesign({ colors: { accent: "red" }, font: "comic-sans" });
+    expect(parsed.colors.accent).toBeUndefined();
+    expect(parsed.font).toBeUndefined();
+  });
+  it("offers at least ten fonts, each with a unique key", () => {
+    expect(SCRATCH_FONTS.length).toBeGreaterThanOrEqual(10);
+    expect(new Set(SCRATCH_FONTS.map((font) => font.key)).size).toBe(SCRATCH_FONTS.length);
+  });
+  it("builds a font link for the chosen family only", () => {
+    expect(googleFontHref("playfair")).toContain("family=Playfair+Display:wght@400;700");
+  });
+});

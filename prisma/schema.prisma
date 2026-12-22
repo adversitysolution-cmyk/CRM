@@ -2280,6 +2280,11 @@ model ScratchCardCampaign {
   discountMin    Decimal?             @db.Decimal(12, 2)
   discountMax    Decimal?             @db.Decimal(12, 2)
   theme          ScratchCampaignTheme @default(CLASSIC)
+  /// The card's look: colours, font, layout and decorations. Empty means the preset's defaults. Validated in lib/scratch-design.ts.
+  design         Json                 @default("{}")
+  /// Stored images for the card: a background photo and a logo. Ids of StoredFile rows.
+  backgroundFileId String?
+  logoFileId     String?
   /// When set, the cards of this campaign work only on this product, and only for customers who asked about it.
   productId      String?
   product        Product?             @relation(fields: [productId], references: [id], onDelete: SetNull)
