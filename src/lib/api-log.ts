@@ -6,6 +6,16 @@ import { prisma } from "@/lib/db"
  * callers and never throws into the request path — a logging failure must
  * not affect the API response.
  */
+const pendingWrites = new Set<Promise<unknown>>()
+
+/**
+ * Waits for every log write still in flight. Tests call this before they clear tables, so a late log row cannot lock a table
+ * that is being truncated. Production never needs it.
+ */
+export async function flushApiLogs(): Promise<void> {
+  while (pendingWrites.size > 0) await Promise.allSettled([...pendingWrites])
+}
+
 export function logApiRequest(entry: {
   organizationId: string
   apiKeyId: string | null
@@ -14,9 +24,13 @@ export function logApiRequest(entry: {
   statusCode: number
   latencyMs: number
 }) {
-  prisma.apiRequestLog.create({ data: entry }).catch((err) => {
-    console.error(
-      JSON.stringify({ event: "api_log_write_failed", error: err instanceof Error ? err.message : "unknown" })
-    )
-  })
+  const write = prisma.apiRequestLog
+    .create({ data: entry })
+    .catch((err) => {
+      console.error(
+        JSON.stringify({ event: "api_log_write_failed", error: err instanceof Error ? err.message : "unknown" })
+      )
+    })
+    .finally(() => pendingWrites.delete(write))
+  pendingWrites.add(write)
 }

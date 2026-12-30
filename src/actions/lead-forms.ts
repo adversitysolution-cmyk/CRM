@@ -56,6 +56,8 @@ export async function createLeadForm(input: {
       ? await prisma.productType.findFirst({ where: { id: input.productTypeId, organizationId: organization.id }, select: { id: true } })
       : null;
   const baseDefinition = defaultLeadFormDefinition(kind.data, organization.name);
+  // New public forms get a bot check when the server has Turnstile configured. Forms that already exist keep their setting.
+  if (process.env.TURNSTILE_SITE_KEY && process.env.TURNSTILE_SECRET_KEY) baseDefinition.spamProtection = "TURNSTILE";
   const form = await prisma.$transaction(async (tx) => {
     const source = await tx.leadSource.create({
       data: {
