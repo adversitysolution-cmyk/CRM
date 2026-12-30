@@ -36,13 +36,13 @@ export async function POST(request: Request) {
   if (!isTrackingKey(body.k) || !isVisitorKey(body.v)) return reply(400)
 
   const ip = getClientIp(request)
-  if (!rateLimit(`track:${body.k}:${ip}`, 120, 60_000).allowed) return reply(429)
+  if (!(await rateLimit(`track:${body.k}:${ip}`, 120, 60_000)).allowed) return reply(429)
 
   const organization = await prisma.organization.findUnique({ where: { trackingKey: body.k }, select: { id: true, timezone: true, trackingDomains: true, subscriptionStatus: true } })
   if (!organization || organization.subscriptionStatus === "SUSPENDED" || !hostAllowed(organization.trackingDomains, originHost)) return reply(403)
 
   if (body.t === "identify") {
-    if (!rateLimit(`track-id:${body.k}:${body.v}`, 10, 10 * 60_000).allowed) return reply(429)
+    if (!(await rateLimit(`track-id:${body.k}:${body.v}`, 10, 10 * 60_000)).allowed) return reply(429)
     await identifyByContact(organization, body.v, { email: body.email, phone: body.phone })
   } else if (body.t === "view") {
     await recordPageView(organization, { visitorKey: body.v, url: body.url, title: body.title, referrer: body.ref, utmSource: body.utm, linkToken: body.lhv })

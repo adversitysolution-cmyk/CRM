@@ -51,7 +51,7 @@ export async function POST(
   if (!request.headers.get("content-type")?.startsWith("application/json"))
     return reply({ ok: false, message: "Invalid request" }, 415);
   const clientIp = getClientIp(request);
-  const limited = rateLimit(
+  const limited = await rateLimit(
     `meeting-book:${organizationId}:${clientIp}`,
     clientIp === "unknown" ? 100 : 12,
     60 * 60 * 1000,

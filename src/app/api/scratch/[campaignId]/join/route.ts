@@ -18,7 +18,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cam
   if (!hasTrustedMutationOrigin(request, process.env.APP_URL)) return reply({ ok: false, message: "Invalid request." }, 403);
   if (!request.headers.get("content-type")?.startsWith("application/json")) return reply({ ok: false, message: "Invalid request." }, 415);
   const ip = getClientIp(request);
-  if (!rateLimit(`scratch-join:${ip}`, 10, 60 * 60_000).allowed) return reply({ ok: false, message: "Too many tries. Please wait a while." }, 429);
+  if (!(await rateLimit(`scratch-join:${ip}`, 10, 60 * 60_000)).allowed) return reply({ ok: false, message: "Too many tries. Please wait a while." }, 429);
   let body: unknown;
   try {
     body = JSON.parse(await readRequestText(request, MAX_BODY_BYTES));

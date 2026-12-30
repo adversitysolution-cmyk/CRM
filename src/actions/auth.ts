@@ -32,7 +32,7 @@ export async function logIn(_prev: unknown, formData: FormData): Promise<ActionR
   const hdrs = await headers()
   const ip = hdrs.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown"
   const userAgent = hdrs.get("user-agent")
-  const limited = rateLimit(
+  const limited = await rateLimit(
     `login:${ip}:${email}`,
     RATE_LIMITS.login.limit,
     RATE_LIMITS.login.windowMs

@@ -1,23 +1,11 @@
+import "server-only"
+import { prisma } from "@/lib/db"
+
 /**
- * In-memory sliding-window rate limiter. Correct for a single container;
- * move to Redis only if the app is ever scaled to several instances.
+ * Fixed-window rate limiter kept in Postgres. Every server instance shares the same counters, so a limit holds
+ * across several servers and survives a deploy. Each check is one atomic statement, so two requests at once
+ * cannot both slip under the limit.
  */
-
-type Bucket = { hits: number[] }
-
-const buckets = new Map<string, Bucket>()
-
-// Periodically drop buckets that have been empty for a while to avoid unbounded growth.
-let lastSweep = Date.now()
-function sweep(now: number) {
-  if (now - lastSweep < 60_000) return
-  lastSweep = now
-  for (const [key, bucket] of buckets) {
-    if (bucket.hits.length === 0 || now - bucket.hits[bucket.hits.length - 1] > 15 * 60_000) {
-      buckets.delete(key)
-    }
-  }
-}
 
 export type RateLimitResult = {
   allowed: boolean
@@ -25,29 +13,36 @@ export type RateLimitResult = {
   retryAfterSeconds: number
 }
 
-export function rateLimit(key: string, limit: number, windowMs: number): RateLimitResult {
-  const now = Date.now()
-  sweep(now)
-  let bucket = buckets.get(key)
-  if (!bucket) {
-    bucket = { hits: [] }
-    buckets.set(key, bucket)
+/** Counters older than this are no longer needed and are removed now and then. */
+const KEEP_MS = 24 * 60 * 60_000
+
+export async function rateLimit(key: string, limit: number, windowMs: number): Promise<RateLimitResult> {
+  const now = new Date()
+  const windowStartIfNew = new Date(now.getTime())
+  try {
+    // A key whose window has ended starts a new window at 1. Otherwise its count goes up by 1.
+    const rows = await prisma.$queryRaw<{ count: number; windowStart: Date }[]>`
+      INSERT INTO "RateLimitCounter" ("key", "windowStart", "count")
+      VALUES (${key}, ${windowStartIfNew}, 1)
+      ON CONFLICT ("key") DO UPDATE SET
+        "count" = CASE WHEN "RateLimitCounter"."windowStart" <= ${new Date(now.getTime() - windowMs)} THEN 1 ELSE "RateLimitCounter"."count" + 1 END,
+        "windowStart" = CASE WHEN "RateLimitCounter"."windowStart" <= ${new Date(now.getTime() - windowMs)} THEN ${windowStartIfNew} ELSE "RateLimitCounter"."windowStart" END
+      RETURNING "count", "windowStart"`
+    const row = rows[0]
+    if (Math.random() < 0.01) {
+      void prisma.rateLimitCounter.deleteMany({ where: { windowStart: { lt: new Date(now.getTime() - KEEP_MS) } } }).catch(() => undefined)
+    }
+    const count = Number(row.count)
+    if (count > limit) {
+      const retryAfterSeconds = Math.max(1, Math.ceil((new Date(row.windowStart).getTime() + windowMs - now.getTime()) / 1000))
+      return { allowed: false, remaining: 0, retryAfterSeconds }
+    }
+    return { allowed: true, remaining: limit - count, retryAfterSeconds: 0 }
+  } catch (error) {
+    // If the counters cannot be read, the request is allowed and the failure is logged. A database outage affects the whole app anyway.
+    console.error(JSON.stringify({ event: "rate_limit_unavailable", error: error instanceof Error ? error.message : "unknown" }))
+    return { allowed: true, remaining: limit, retryAfterSeconds: 0 }
   }
-  const windowStart = now - windowMs
-  bucket.hits = bucket.hits.filter((t) => t > windowStart)
-
-  if (bucket.hits.length >= limit) {
-    const oldest = bucket.hits[0]
-    const retryAfterSeconds = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000))
-    return { allowed: false, remaining: 0, retryAfterSeconds }
-  }
-
-  bucket.hits.push(now)
-  return { allowed: true, remaining: limit - bucket.hits.length, retryAfterSeconds: 0 }
-}
-
-export function resetRateLimit(key: string) {
-  buckets.delete(key)
 }
 
 export function getClientIp(request: Request): string {

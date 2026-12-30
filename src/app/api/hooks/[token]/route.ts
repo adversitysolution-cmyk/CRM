@@ -87,7 +87,7 @@ export async function POST(
   if (source.type === "FORM") return json({ ok: false, error: "not_found" }, 404)
   if (!source.active) return json({ ok: false, error: "source_paused" }, 403)
 
-  const limited = rateLimit(`webhook:${token}`, RATE_LIMITS.webhook.limit, RATE_LIMITS.webhook.windowMs)
+  const limited = await rateLimit(`webhook:${token}`, RATE_LIMITS.webhook.limit, RATE_LIMITS.webhook.windowMs)
   if (!limited.allowed) {
     return new Response(JSON.stringify({ ok: false, error: "rate_limited" }), {
       status: 429,

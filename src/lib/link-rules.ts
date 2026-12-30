@@ -26,3 +26,10 @@ export function timesPhrase(count: number): string {
 
 /** Two opens within this many seconds are one: someone refreshing the page. */
 export const REFRESH_WINDOW_MS = 30_000
+
+/** True when a link may still be opened: it has not been turned off and has not passed its expiry. */
+export function linkIsOpen(link: { revokedAt: Date | null; expiresAt: Date | null }, now = new Date()): boolean {
+  if (link.revokedAt) return false
+  if (link.expiresAt && link.expiresAt <= now) return false
+  return true
+}

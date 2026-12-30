@@ -39,7 +39,7 @@ export async function requestCallback(
 
   const hdrs = await headers();
   const ip = hdrs.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-  const limited = rateLimit(
+  const limited = await rateLimit(
     `callback-request:${ip}`,
     RATE_LIMITS.callbackRequest.limit,
     RATE_LIMITS.callbackRequest.windowMs,

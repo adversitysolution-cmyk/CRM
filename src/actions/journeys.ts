@@ -169,7 +169,7 @@ export async function sendJourneyTestEmail(journeyId: string, input: unknown, to
   if (!sender) return { ok: false, message: "Choose a verified sender" }
   const compiled = compileEmailDesign(parsed.data.design)
   if (!compiled.ok) return { ok: false, message: compiled.message }
-  const limited = rateLimit(`journey-test:${organization.id}`, 10, 60 * 60_000)
+  const limited = await rateLimit(`journey-test:${organization.id}`, 10, 60 * 60_000)
   if (!limited.allowed) return { ok: false, message: "Test email limit reached. Try again later" }
   const result = await sendMail({
     to: address.data,

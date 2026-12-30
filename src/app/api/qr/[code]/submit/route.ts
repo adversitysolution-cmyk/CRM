@@ -13,7 +13,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cod
   if (!hasTrustedMutationOrigin(request, process.env.APP_URL)) return reply({ ok: false, message: "Invalid request." }, 403)
   if (!request.headers.get("content-type")?.startsWith("application/json")) return reply({ ok: false, message: "Invalid request." }, 415)
   const ip = getClientIp(request)
-  if (!rateLimit(`qr-ip:${ip}`, 12, 60 * 60_000).allowed) return reply({ ok: false, message: "Too many requests. Please try again later." }, 429)
+  if (!(await rateLimit(`qr-ip:${ip}`, 12, 60 * 60_000)).allowed) return reply({ ok: false, message: "Too many requests. Please try again later." }, 429)
   let body: unknown
   try {
     body = JSON.parse(await readRequestText(request, MAX_BODY_BYTES))
@@ -24,7 +24,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ cod
   if (body && typeof body === "object" && typeof (body as { website?: unknown }).website === "string" && (body as { website: string }).website) return reply({ ok: true, result: { outcome: "NOT_IN_CATALOGUE", matches: [] } }, 200)
   const parsed = finderSubmissionSchema.safeParse(body)
   if (!parsed.success) return reply({ ok: false, message: parsed.error.issues[0]?.message ?? "Check your answers and try again." }, 400)
-  if (!rateLimit(`qr-email:${code}:${parsed.data.email}`, 4, 60 * 60_000).allowed) return reply({ ok: false, message: "You have already sent this a few times. Please wait a while." }, 429)
+  if (!(await rateLimit(`qr-email:${code}:${parsed.data.email}`, 4, 60 * 60_000)).allowed) return reply({ ok: false, message: "You have already sent this a few times. Please wait a while." }, 429)
 
   const channel = await prisma.qrChannel.findFirst({
     where: { code, status: "ACTIVE", organization: { subscriptionStatus: { not: "SUSPENDED" } } },

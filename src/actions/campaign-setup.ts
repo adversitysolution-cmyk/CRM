@@ -113,7 +113,7 @@ export async function sendSenderTestEmail(senderId: string): Promise<ActionResul
   if (!sender) return { ok: false, message: "Sender not found" }
   if (!sender.verifiedAt) return { ok: false, message: "Verify this sender first" }
   if (!emailSendingConfigured()) return { ok: false, message: "Email sending is not switched on for your workspace yet. Ask LeadHub support to enable it." }
-  const limited = rateLimit(`sender-test:${organization.id}`, 10, 60 * 60_000)
+  const limited = await rateLimit(`sender-test:${organization.id}`, 10, 60 * 60_000)
   if (!limited.allowed) return { ok: false, message: "Test email limit reached. Try again later" }
   const result = await sendMail({
     to: user.email,
@@ -226,7 +226,7 @@ export async function sendCampaignTestEmail(campaignId: string, to: string): Pro
   if (!email) return { ok: false, message: "Editable email campaign not found" }
   if (!email.sender?.verifiedAt || !email.senderEmail) return { ok: false, message: "Choose a verified sender first" }
   if (!email.subject?.trim() || !email.html?.trim()) return { ok: false, message: "Save a subject and design first" }
-  const limited = rateLimit(`campaign-test:${organization.id}`, 10, 60 * 60_000)
+  const limited = await rateLimit(`campaign-test:${organization.id}`, 10, 60 * 60_000)
   if (!limited.allowed) return { ok: false, message: "Test email limit reached. Try again later" }
   const result = await sendMail({
     to: parsed.data,

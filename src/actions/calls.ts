@@ -590,7 +590,7 @@ export async function placeCallForLead(
   // No telephony provider: the call is made from the SIM in the telecaller's own phone. The number reaches the browser only now, for this one
   // lead, and only for its owner, and every tap is written on the lead's timeline, so a call that was started can always be asked about.
   if (!process.env.TELEPHONY_PROVIDER) {
-    if (!rateLimit(`dial:${user.id}`, 30, 60_000).allowed) return { ok: false, message: "You have started a lot of calls in a minute. Wait a moment." };
+    if (!(await rateLimit(`dial:${user.id}`, 30, 60_000)).allowed) return { ok: false, message: "You have started a lot of calls in a minute. Wait a moment." };
     const e164 = leadPhoneE164(lead.phone, organization.timezone);
     if (!e164) return { ok: false, message: "This lead's phone number does not look right. Ask an admin to correct it." };
     await logLeadEvent({ organizationId: organization.id, leadId: lead.id, type: "CALL_STARTED", actorId: user.id, ownerId: user.id, summary: "Started a call from their phone" }).catch(() => undefined);

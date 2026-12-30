@@ -114,7 +114,7 @@ export async function POST(
     );
   const { emailNormalized, name, phone, answers, leadData } = validated.value;
   const ip = getClientIp(request);
-  const limited = rateLimit(
+  const limited = await rateLimit(
     `form:${formId}:${ip === "unknown" ? emailNormalized : ip}`,
     10,
     15 * 60_000,

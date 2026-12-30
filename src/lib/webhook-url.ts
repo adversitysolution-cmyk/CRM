@@ -2,6 +2,9 @@ import "server-only"
 
 import { isIP } from "node:net"
 import { lookup } from "node:dns/promises"
+import { request as httpRequest } from "node:http"
+import { request as httpsRequest } from "node:https"
+import type { LookupFunction } from "node:net"
 
 function isPrivateIpv4(address: string) {
   const parts = address.split(".").map(Number)
@@ -33,7 +36,7 @@ function isPrivateIp(address: string) {
   return false
 }
 
-export async function validateWebhookUrl(input: string): Promise<{ ok: true; url: string } | { ok: false; message: string }> {
+export async function validateWebhookUrl(input: string): Promise<{ ok: true; url: string; address: string } | { ok: false; message: string }> {
   let url: URL
   try {
     url = new URL(input)
@@ -51,6 +54,7 @@ export async function validateWebhookUrl(input: string): Promise<{ ok: true; url
     return { ok: false, message: "Webhook URLs cannot target a local address" }
   }
 
+  let address: string
   try {
     const addresses = isIP(hostname)
       ? [{ address: hostname }]
@@ -58,9 +62,53 @@ export async function validateWebhookUrl(input: string): Promise<{ ok: true; url
     if (addresses.length === 0 || addresses.some(({ address }) => isPrivateIp(address))) {
       return { ok: false, message: "Webhook URLs cannot target a private or reserved network" }
     }
+    address = addresses[0].address
   } catch {
     return { ok: false, message: "Webhook hostname could not be resolved" }
   }
 
-  return { ok: true, url: url.toString() }
+  return { ok: true, url: url.toString(), address }
+}
+
+/**
+ * Sends a webhook to the address that validateWebhookUrl approved. The hostname stays in the request (for TLS and the Host header),
+ * but the connection goes to the approved address, so a DNS change between the check and the send cannot point it at an internal
+ * service.
+ */
+export function postToPinnedAddress(input: {
+  url: string
+  address: string
+  body: string
+  headers: Record<string, string>
+  timeoutMs: number
+}): Promise<{ status: number }> {
+  const url = new URL(input.url)
+  const family = input.address.includes(":") ? 6 : 4
+  // Connect to the approved address only, whatever name the lookup is asked for.
+  const pinned: LookupFunction = (_host, options, callback) => {
+    if (options.all) callback(null, [{ address: input.address, family }]);
+    else callback(null, input.address, family);
+  };
+  const send = url.protocol === "https:" ? httpsRequest : httpRequest;
+  return new Promise((resolve, reject) => {
+    const req = send(
+      {
+        method: "POST",
+        hostname: url.hostname.replace(/^\[|\]$/g, ""),
+        port: url.port || undefined,
+        path: `${url.pathname}${url.search}`,
+        headers: { ...input.headers, host: url.host, "content-length": Buffer.byteLength(input.body) },
+        timeout: input.timeoutMs,
+        lookup: pinned,
+      },
+      (res) => {
+        res.resume();
+        res.on("end", () => resolve({ status: res.statusCode ?? 0 }));
+        res.on("error", reject);
+      },
+    );
+    req.on("timeout", () => req.destroy(new Error("Webhook request timed out")));
+    req.on("error", reject);
+    req.end(input.body);
+  });
 }

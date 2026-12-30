@@ -6,7 +6,7 @@ import { sendWhatsAppMessage } from "@/lib/providers/whatsapp"
 import { hmacSha256Hex } from "@/lib/crypto"
 import { notifyOrganizationRoles } from "@/lib/notifications"
 import { buildLeadOnboardingPayload } from "@/lib/lead-payload"
-import { validateWebhookUrl } from "@/lib/webhook-url"
+import { postToPinnedAddress, validateWebhookUrl } from "@/lib/webhook-url"
 import { fireJourneyTriggers } from "@/lib/journeys/triggers"
 import type { AutomationActionType } from "@prisma/client"
 
@@ -273,14 +273,14 @@ async function sendWebhook(
     const checkedUrl = await validateWebhookUrl(webhook.url)
     if (!checkedUrl.ok) return { ok: false, error: checkedUrl.message }
 
-    const res = await fetch(checkedUrl.url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-LeadHub-Signature": `sha256=${signature}` },
+    const res = await postToPinnedAddress({
+      url: checkedUrl.url,
+      address: checkedUrl.address,
       body,
-      signal: AbortSignal.timeout(8000),
-      redirect: "error",
+      headers: { "Content-Type": "application/json", "X-LeadHub-Signature": `sha256=${signature}` },
+      timeoutMs: 8000,
     })
-    if (!res.ok) return { ok: false, error: `Webhook responded with status ${res.status}` }
+    if (res.status < 200 || res.status > 299) return { ok: false, error: `Webhook responded with status ${res.status}` }
     return { ok: true }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "Webhook request failed" }

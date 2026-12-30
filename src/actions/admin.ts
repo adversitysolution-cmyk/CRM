@@ -38,7 +38,7 @@ export async function adminLogIn(
   const ip = hdrs.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
   const userAgent = hdrs.get("user-agent");
 
-  const limited = rateLimit(
+  const limited = await rateLimit(
     `admin-login:${ip}:${email}`,
     RATE_LIMITS.login.limit,
     RATE_LIMITS.login.windowMs,
