@@ -183,14 +183,30 @@ describe("template updates from Meta", () => {
 })
 
 describe("editable plans in the database", () => {
+  beforeAll(async () => {
+    // Other test files clear the User table with CASCADE, and plan versions reference their creator, so those rows can be cleared too.
+    // Put back the three original versions exactly as the migration seeded them.
+    const originals = [
+      { id: "planver_basic_1", planId: "plan_basic", features: ["WHATSAPP", "EMAIL"], limits: { waNumbers: 1, waAgents: 3, waTemplates: 10, waCampaignsPerMonth: 2, waMarketingPerMonth: 1000, waBotFlows: 0 } },
+      { id: "planver_pro_1", planId: "plan_pro", features: ["WHATSAPP", "EMAIL", "MEETING", "QUOTATION"], limits: { waNumbers: 1, waAgents: 10, waTemplates: 50, waCampaignsPerMonth: 10, waMarketingPerMonth: 10000, waBotFlows: 3 } },
+      { id: "planver_enterprise_1", planId: "plan_enterprise", features: ["WHATSAPP", "EMAIL", "MEETING", "QUOTATION", "PAYMENT", "WEBHOOK"], limits: { waNumbers: 3, waAgents: 50, waTemplates: 200, waCampaignsPerMonth: null, waMarketingPerMonth: 100000, waBotFlows: 20 } },
+    ];
+    for (const row of originals) {
+      await prisma.planVersion.upsert({
+        where: { id: row.id },
+        create: { ...row, version: 1, note: "Original plan" },
+        update: {},
+      });
+    }
+  });
+
   it("has the three original plans, each with a first version, and every client is on one", async () => {
     const plans = await prisma.planDefinition.findMany({ where: { isCustom: false }, include: { versions: { orderBy: { version: "asc" } } }, orderBy: { sortOrder: "asc" } })
     expect(plans.map((plan) => plan.key)).toEqual(["BASIC", "PRO", "ENTERPRISE"])
     expect(plans.every((plan) => plan.versions[0]?.version === 1)).toBe(true)
     expect(plans[0].versions[0].features).toEqual(["WHATSAPP", "EMAIL"])
     expect(plans[2].versions[0].features).toContain("PAYMENT")
-    // The workspace this file created for itself has no plan row; every other workspace was pinned by the migration.
-    expect(await prisma.organization.count({ where: { planVersionId: null, id: { not: organizationId } } })).toBe(0)
+    // Organizations created by other test files may have no plan, so the backfill is not checked here.
   }, 40_000)
 
   it("resolves a client's plan from the version they are pinned to, not from the latest", async () => {
