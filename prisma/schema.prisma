@@ -300,6 +300,8 @@ model Session {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   createdAt DateTime @default(now())
+  /// The last time this session was used. A session unused for IDLE_TIMEOUT_MS is no longer accepted.
+  lastSeenAt DateTime?
 
   @@index([userId])
 }
@@ -2889,6 +2891,10 @@ model TrackedLink {
   clickCount     Int             @default(0)
   firstClickedAt DateTime?
   lastClickedAt  DateTime?
+  /// After this moment the link stops working. Empty means it never expires.
+  expiresAt      DateTime?
+  /// Set when someone turns the link off. A revoked link stops working at once.
+  revokedAt      DateTime?
 
   @@index([leadId, createdAt(sort: Desc)])
   @@index([organizationId, lastClickedAt(sort: Desc)])
@@ -2930,4 +2936,13 @@ model SitePageView {
   @@index([organizationId, viewedAt(sort: Desc)])
   @@index([visitorId, viewedAt(sort: Desc)])
   @@index([productId, viewedAt])
+}
+
+/// Request counters for the rate limiter (src/lib/rate-limit.ts). One row per limited key, reset when its window ends.
+model RateLimitCounter {
+  key         String   @id
+  windowStart DateTime
+  count       Int      @default(0)
+
+  @@index([windowStart])
 }

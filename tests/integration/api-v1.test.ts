@@ -1,9 +1,12 @@
+import { flushApiLogs } from "@/lib/api-log"
 import { describe, expect, it, beforeEach } from "vitest"
 import { prisma } from "@/lib/db"
 import { createOrg, createApiKey } from "../helpers"
 import { GET, POST } from "@/app/api/v1/leads/route"
 
 async function truncateAll() {
+  // Late request-log writes from earlier tests must finish first, or they can deadlock the TRUNCATE below.
+  await flushApiLogs()
   await prisma.$executeRawUnsafe(
     'TRUNCATE "Lead", "LeadSource", "ApiKey", "Membership", "Session", "Organization", "User" RESTART IDENTITY CASCADE'
   )

@@ -86,7 +86,7 @@ export async function POST(
     return response({ message: "Invalid request" }, 403);
   if (!request.headers.get("content-type")?.startsWith("application/json"))
     return response({ message: "Invalid request" }, 415);
-  const limited = rateLimit(
+  const limited = await rateLimit(
     `meeting-manage:${hash}:${getClientIp(request)}`,
     20,
     60 * 60 * 1000,

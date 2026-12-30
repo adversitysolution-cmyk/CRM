@@ -7,6 +7,10 @@ import { env } from "@/lib/env"
 
 export { SESSION_COOKIE }
 const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000
+/** A session that has not been used for this long is signed out, even inside the 30-day lifetime. */
+export const IDLE_TIMEOUT_MS = 7 * 24 * 60 * 60 * 1000
+/** How often "last used" is written back, so ordinary requests do not each write to the database. */
+const LAST_SEEN_WRITE_MS = 60 * 60 * 1000
 
 export async function createSession(userId: string) {
   const token = randomToken(32)
@@ -51,7 +55,16 @@ export const getSession = cache(async () => {
     where: { tokenHash },
     include: { user: true },
   })
-  if (!session || !session.user.active || session.expiresAt < new Date()) return null
+  const now = new Date()
+  if (!session || !session.user.active || session.expiresAt < now) return null
+  const lastSeen = session.lastSeenAt ?? session.createdAt
+  if (now.getTime() - lastSeen.getTime() > IDLE_TIMEOUT_MS) {
+    await prisma.session.deleteMany({ where: { id: session.id } }).catch(() => undefined)
+    return null
+  }
+  if (now.getTime() - lastSeen.getTime() > LAST_SEEN_WRITE_MS) {
+    await prisma.session.updateMany({ where: { id: session.id }, data: { lastSeenAt: now } }).catch(() => undefined)
+  }
 
   return session
 })

@@ -21,7 +21,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const limited = rateLimit(
+  const limited = await rateLimit(
     `meta:${getClientIp(request)}`,
     RATE_LIMITS.meta.limit,
     RATE_LIMITS.meta.windowMs

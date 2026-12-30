@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db"
 import { formatINR } from "@/lib/currency"
 import { formatDay } from "@/lib/after-sales-rules"
 import { recordView } from "@/lib/tracked-links"
+import { linkIsOpen } from "@/lib/link-rules"
 
 export const dynamic = "force-dynamic"
 
@@ -14,11 +15,13 @@ async function load(token: string) {
     where: { token },
     select: {
       kind: true,
+      revokedAt: true,
+      expiresAt: true,
       organization: { select: { id: true, name: true, timezone: true, reviewUrl: true, subscriptionStatus: true } },
       sale: { select: { productName: true, variantLabel: true, quantity: true, unitPrice: true, createdAt: true, warrantyUntil: true } },
     },
   })
-  if (!link || link.kind !== "RECEIPT" || !link.sale || link.organization.subscriptionStatus === "SUSPENDED") return null
+  if (!link || link.kind !== "RECEIPT" || !link.sale || link.organization.subscriptionStatus === "SUSPENDED" || !linkIsOpen(link)) return null
   const account = await prisma.whatsAppAccount.findFirst({ where: { organizationId: link.organization.id, isTest: false, status: "CONNECTED" }, orderBy: { connectedAt: "asc" }, select: { displayPhone: true } })
   return { organization: link.organization, sale: link.sale, whatsappDigits: account?.displayPhone.replace(/\D/g, "") ?? null }
 }

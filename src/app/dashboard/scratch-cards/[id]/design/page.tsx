@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
 import { requireOrg } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { allFontsHref, parseScratchDesign } from "@/lib/scratch-design";
+import { parseScratchDesign, SCRATCH_FONTS_HREF } from "@/lib/scratch-design";
 import { CardDesigner } from "@/components/scratch-cards/card-designer";
 
 export const metadata: Metadata = { title: "Design the scratch card" };
@@ -24,7 +24,7 @@ export default async function ScratchDesignPage({ params }: { params: Promise<{ 
         <p className="mt-1 text-xs text-neutral-600">Pick a starting look, then change colours, font, layout and pictures. The preview is what customers see.</p>
       </div>
       {/* Every font is shown in the font picker, so all of them load here. */}
-      <link rel="stylesheet" href={allFontsHref()} precedence="default" />
+      <link rel="stylesheet" href={SCRATCH_FONTS_HREF} precedence="default" />
       <CardDesigner
         campaignId={campaign.id}
         organizationName={organization.name}

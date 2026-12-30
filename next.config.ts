@@ -16,28 +16,7 @@ const jitsiOrigin = (() => {
     return "https://meet.dotspeaks.com";
   }
 })();
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isProduction ? "" : " 'unsafe-eval'"}`,
-  // Google Fonts: the stylesheet and font files for the scratch-card fonts. Nothing else from Google is allowed.
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "img-src 'self' data: blob: https:",
-  "font-src 'self' data: https://fonts.gstatic.com",
-  "connect-src 'self' https: wss:",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  ...(servedOverHttps ? ["upgrade-insecure-requests"] : []),
-].join("; ");
-const videoRoomPolicy = contentSecurityPolicy
-  .replace("script-src 'self'", `script-src 'self' ${jitsiOrigin}`)
-  .replace(
-    "frame-ancestors 'none'",
-    `frame-ancestors 'none'; frame-src ${jitsiOrigin}`,
-  );
 const videoRoomHeaders = [
-  { key: "Content-Security-Policy", value: videoRoomPolicy },
   {
     key: "Permissions-Policy",
     value: `camera=(self "${jitsiOrigin}"), microphone=(self "${jitsiOrigin}"), geolocation=()`,
@@ -76,10 +55,6 @@ const nextConfig: NextConfig = {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=()",
           },
-          {
-            key: "Content-Security-Policy",
-            value: contentSecurityPolicy,
-          },
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
           { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
           ...(servedOverHttps
@@ -95,16 +70,6 @@ const nextConfig: NextConfig = {
       {
         source: "/f/:id",
         headers: [
-          {
-            key: "Content-Security-Policy",
-            value:
-              contentSecurityPolicy
-                .replace("frame-ancestors 'none'", "frame-ancestors *")
-                .replace(
-                  "script-src 'self'",
-                  "script-src 'self' https://challenges.cloudflare.com",
-                ) + "; frame-src https://challenges.cloudflare.com",
-          },
           { key: "Cross-Origin-Resource-Policy", value: "cross-origin" },
         ],
       },
@@ -133,6 +98,11 @@ const nextConfig: NextConfig = {
       {
         source: "/admin/:path*",
         headers: [{ key: "X-Frame-Options", value: "DENY" }],
+      },
+      {
+        // API responses are JSON or signed payloads, never pages, so they may not load anything at all.
+        source: "/api/:path*",
+        headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; frame-ancestors 'none'" }],
       },
       {
         source: "/api/hooks/:path*",

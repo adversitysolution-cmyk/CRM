@@ -133,7 +133,7 @@ describe("budget tiers", () => {
   })
 })
 
-import { googleFontHref, parseScratchDesign, resolveScratchDesign, SCRATCH_FONTS } from "@/lib/scratch-design"
+import { parseScratchDesign, resolveScratchDesign, SCRATCH_FONTS, SCRATCH_FONTS_HREF } from "@/lib/scratch-design"
 
 describe("card design", () => {
   it("uses the preset when nothing is saved", () => {
@@ -166,8 +166,8 @@ describe("card design", () => {
     expect(SCRATCH_FONTS.length).toBeGreaterThanOrEqual(10);
     expect(new Set(SCRATCH_FONTS.map((font) => font.key)).size).toBe(SCRATCH_FONTS.length);
   });
-  it("builds a font link for the chosen family only", () => {
-    expect(googleFontHref("playfair")).toContain("family=Playfair+Display:wght@400;700");
+  it("loads the fonts from this site", () => {
+    expect(SCRATCH_FONTS_HREF).toBe("/fonts/scratch/fonts.css");
   });
 });
 

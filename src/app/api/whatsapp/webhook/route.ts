@@ -38,7 +38,7 @@ export async function POST(request: Request) {
   // LeadHub's own app first. Only when that does not match are the secrets of the apps behind the numbers named in the request tried.
   let trusted = verifyWebhookSignature(raw, signature, env.WHATSAPP_APP_SECRET)
   if (!trusted && signature) {
-    if (!rateLimit(`wa-sig:${getClientIp(request)}`, 120, 60_000).allowed) return new NextResponse("Too many requests", { status: 429 })
+    if (!(await rateLimit(`wa-sig:${getClientIp(request)}`, 120, 60_000)).allowed) return new NextResponse("Too many requests", { status: 429 })
     trusted = (await secretsFor(payload, "")).some((secret) => verifyWebhookSignature(raw, signature, secret))
   }
   if (!trusted) return new NextResponse("Invalid signature", { status: 401 })

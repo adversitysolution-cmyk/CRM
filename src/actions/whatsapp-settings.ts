@@ -33,7 +33,7 @@ function refresh() {
 export async function connectWhatsAppNumber(input: { wabaId: string; phoneNumberId: string; token: string; appSecret?: string }): Promise<ActionResult<{ account: ConnectedNumber; warnings: string[]; reconnected: boolean }> & { field?: string }> {
   const context = await requireManager()
   if (!context) return DENIED
-  if (!rateLimit(`wa-connect:${context.organization.id}`, 8, 10 * 60_000).allowed) return { ok: false, message: "Too many attempts. Wait a few minutes and try again." }
+  if (!(await rateLimit(`wa-connect:${context.organization.id}`, 8, 10 * 60_000)).allowed) return { ok: false, message: "Too many attempts. Wait a few minutes and try again." }
   const result = await connectNumber({ organizationId: context.organization.id, entitlements: entitlementsOf(context.organization), fields: { ...input, appSecret: input.appSecret ?? null } })
   if (!result.ok) return { ok: false, message: result.message, field: result.field }
   refresh()
@@ -45,7 +45,7 @@ export async function connectWhatsAppNumber(input: { wabaId: string; phoneNumber
 export async function updateWhatsAppToken(accountId: string, input: { token: string; appSecret?: string }): Promise<ActionResult<{ warnings: string[] }>> {
   const context = await requireManager()
   if (!context) return DENIED
-  if (!rateLimit(`wa-connect:${context.organization.id}`, 8, 10 * 60_000).allowed) return { ok: false, message: "Too many attempts. Wait a few minutes and try again." }
+  if (!(await rateLimit(`wa-connect:${context.organization.id}`, 8, 10 * 60_000)).allowed) return { ok: false, message: "Too many attempts. Wait a few minutes and try again." }
   const result = await updateCredentials({ organizationId: context.organization.id, accountId, fields: { ...input, appSecret: input.appSecret ?? null } })
   if (!result.ok) return { ok: false, message: result.message }
   refresh()

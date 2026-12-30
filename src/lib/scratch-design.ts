@@ -186,23 +186,5 @@ function mixWithInk(ink: string): string {
   return `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
 }
 
-/** The one stylesheet link that loads the chosen font. Only the chosen family is fetched. */
-export function googleFontHref(key: FontKey): string {
-  const font = SCRATCH_FONTS.find((item) => item.key === key) ?? SCRATCH_FONTS[0];
-  return `https://fonts.googleapis.com/css2?family=${encodeURIComponent(font.family).replace(/%20/g, "+")}:wght@${font.weights}&display=swap`;
-}
-
-/** One stylesheet link that loads the fonts a card uses. */
-export function googleFontsHrefFor(keys: FontKey[]): string {
-  const families = keys.map((key) => {
-    const font = SCRATCH_FONTS.find((item) => item.key === key) ?? SCRATCH_FONTS[0];
-    return `family=${encodeURIComponent(font.family).replace(/%20/g, "+")}:wght@${font.weights}`;
-  });
-  return `https://fonts.googleapis.com/css2?${families.join("&")}&display=swap`;
-}
-
-/** One stylesheet link that loads every font, for the owner's designer where each font is shown. */
-export function allFontsHref(): string {
-  const families = SCRATCH_FONTS.map((font) => `family=${encodeURIComponent(font.family).replace(/%20/g, "+")}`).join("&");
-  return `https://fonts.googleapis.com/css2?${families}&display=swap`;
-}
+/** The stylesheet that loads every scratch-card font. It is served from this site, so no third party is contacted. */
+export const SCRATCH_FONTS_HREF = "/fonts/scratch/fonts.css";

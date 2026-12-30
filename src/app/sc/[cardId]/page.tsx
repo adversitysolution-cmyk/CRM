@@ -6,7 +6,7 @@ import { checkScratchCard, describeDiscount } from "@/lib/scratch-card";
 import { formatDayShort } from "@/lib/timezone";
 import { ScratchReveal } from "@/components/scratch-cards/scratch-reveal";
 import { ScratchFace } from "@/components/scratch-cards/scratch-face";
-import { googleFontsHrefFor, resolveScratchDesign } from "@/lib/scratch-design";
+import { resolveScratchDesign, SCRATCH_FONTS_HREF } from "@/lib/scratch-design";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Your scratch card", robots: { index: false, follow: false } };
@@ -33,7 +33,7 @@ export default async function ScratchCardPage({ params, searchParams }: { params
 
   return (
     <>
-      <link rel="stylesheet" href={googleFontsHrefFor(design.fontKeys)} precedence="default" />
+      <link rel="stylesheet" href={SCRATCH_FONTS_HREF} precedence="default" />
       <ScratchFace
         design={design}
         organizationName={card.organization.name}

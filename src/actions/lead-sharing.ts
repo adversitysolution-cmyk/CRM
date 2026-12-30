@@ -66,3 +66,17 @@ export async function recordReplyUse(leadId: string, replyId: string): Promise<A
   await prisma.quickReply.updateMany({ where: { id: replyId, organizationId: auth.organization.id }, data: { uses: { increment: 1 } } })
   return { ok: true }
 }
+
+/**
+ * Turns a sent product, price-list or receipt link off, so it stops working at once. The customer's own assignee, or an owner or admin,
+ * can do this. Links are never deleted, so the history on the lead stays intact.
+ */
+export async function revokeShareLink(linkId: string): Promise<ActionResult> {
+  const link = await prisma.trackedLink.findFirst({ where: { id: linkId }, select: { id: true, leadId: true, revokedAt: true } })
+  if (!link) return { ok: false, message: "Link not found" }
+  const auth = await authoriseLead(link.leadId)
+  if (!auth) return { ok: false, message: "Link not found" }
+  if (link.revokedAt) return { ok: true }
+  await prisma.trackedLink.updateMany({ where: { id: link.id, organizationId: auth.organization.id, revokedAt: null }, data: { revokedAt: new Date() } })
+  return { ok: true }
+}
